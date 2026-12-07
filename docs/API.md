@@ -1,0 +1,115 @@
+# مستندات کامل API سامانه رزرواسیون اقامتگاه مشهد
+
+تمام مسیرهای API خروجی `application/json` دارند (مگر مسیرهای دانلود فایل اکسل و ZIP). در صورت بروز خطا، کد وضعیت مناسب HTTP به همراه `{ "error": "پیام خطا" }` برگردانده می‌شود.
+
+---
+
+## ۱. مسیرهای عمومی (بدون نیاز به ورود مدیر)
+
+### `GET /api/bootstrap`
+دریافت اطلاعات اولیه برای راه‌اندازی صفحه اصلی شامل فهرست ویلاهای فعال، تنظیمات عمومی سامانه، تاریخ روز به وقت تهران (شمسی و میلادی) و فهرست ۳۱ استان.
+- **پاسخ `200`:** `{ villas, settings, today, provinces }`
+
+### `GET /api/availability?villaId=1&year=1405`
+دریافت بازه‌های اشغال‌شده و تاریخ‌های مسدودشده (Blackouts) یک ویلا برای سال شمسی مورد نظر (به همراه بافر انتقال سال نو).
+- **وضعیت‌های اشغال‌کننده تقویم:** `pending`، `confirmed`، `checked_in`.
+- **پاسخ `200`:** `{ villaId, year, occupied, blackouts }`
+
+### `POST /api/bookings/check-eligibility`
+بررسی صلاحیت و سهمیه باقی‌مانده همکار قبل از ثبت رزرو (دارای محدودکننده نرخ `lookupLimiter`).
+- **بدنه درخواست:** `{ national_id, personnel_code?, jalali_year? }`
+- **پاسخ `200`:** `{ eligible, used, allowed, reason?, prefill? }`
+
+### `POST /api/bookings`
+ثبت اتمیک رزرو جدید داخل تراکنش `BEGIN IMMEDIATE` (دارای `bookingLimiter`).
+- **بدنه درخواست:**
+  ```json
+  {
+    "villa_id": 1,
+    "checkin_jalali": "1405-05-10",
+    "nights": 3,
+    "full_name": "نام همکار",
+    "national_id": "0012345679",
+    "personnel_code": "P-1001",
+    "mobile": "09123456789",
+    "province": "تهران",
+    "department": "فناوری اطلاعات",
+    "guests_count": 4,
+    "companion_names": "...",
+    "notes": "...",
+    "idempotency_key": "optional_min_8_chars_key"
+  }
+  ```
+- **نکات کلیدی:**
+  - در صورت ارسال تکراری با `idempotency_key` و `national_id` یکسان، کد `200` با `{ booking, idempotent: true }` برمی‌گردد.
+  - در صورت تداخل تاریخ، پر بودن سهمیه سالانه یا تکراری بودن کد پرسنلی/موبایل، کد `409` صادر می‌شود.
+  - در حالت تعمیر (`maintenance_mode = true`) کد `503` برمی‌گردد.
+- **پاسخ `201`:** `{ booking: BookingPublicReceipt }`
+
+### `POST /api/bookings/lookup`
+پیگیری رزرو و نمایش وضعیت سهمیه سال جاری همکار. نیازمند کد ملی + (کد رهگیری یا شماره موبایل ثبت‌شده).
+- **بدنه درخواست:** `{ national_id, tracking_code?, mobile? }`
+- **پاسخ `200`:** `{ bookings, quota_summary: { jalali_year, used, allowed, remaining } }`
+
+### `POST /api/bookings/self-cancel`
+لغو آنلاین رزرو توسط همکار (در صورت فعال بودن `allow_self_cancel` و رعایت مهلت `self_cancel_deadline_days` روز مانده به ورود). بلافاصله سهمیه و تقویم را آزاد می‌کند.
+- **بدنه درخواست:** `{ national_id, tracking_code, mobile, reason? }`
+- **پاسخ `200`:** `{ ok: true }`
+
+---
+
+## ۲. احراز هویت پنل مدیریت (`/api/admin/auth/*`)
+
+تمام مسیرهای مدیریتی غیر از `status`، `bootstrap` و `login` نیازمند هدر زیر هستند:
+`Authorization: Bearer <token>`
+
+- `GET /api/admin/auth/status`: بررسی تنظیم شدن گذرواژه اولیه (`{ configured, envOverride }`).
+- `POST /api/admin/auth/bootstrap`: ثبت و قفل گذرواژه اولیه `admin` (فقط زمانی که هیچ کاربری ثبت نشده باشد؛ حداقل ۸ کاراکتر).
+- `POST /api/admin/auth/login`: ورود با `{ username?, password }` و دریافت `{ token, expiresAt, user }` با اعتبار ۱۲ ساعت.
+- `GET /api/admin/auth/me`: اطلاعات کاربر جاری متصل به توکن.
+- `POST /api/admin/auth/change-password`: تغییر گذرواژه کاربر جاری (`{ current_password, new_password }`).
+
+---
+
+## ۳. مدیریت کاربران و سطوح دسترسی (فقط `super_admin`)
+
+- `GET /api/admin/users`: فهرست کاربران پنل مدیریت.
+- `POST /api/admin/users`: ایجاد کاربر جدید (`username`, `full_name`, `role`, `password`).
+- `PATCH /api/admin/users/:id`: تغییر نقش، فعال/غیرفعال‌سازی (`is_active`) یا بازنشانی گذرواژه کاربر (با جلوگیری از حذف/غیرفعال‌سازی تنها مدیر کل فعال).
+
+---
+
+## ۴. عملیات رزروها، آمار و گزارش‌ها
+
+- `GET /api/admin/overview` *(همه نقش‌ها)*: آمار سالانه، تعداد رزروها به تفکیک وضعیت، آمار استانی، سهمیه و لاگ‌های اخیر. پارامتر اختیاری `?year=1405`.
+- `GET /api/admin/bookings` *(همه نقش‌ها)*: جستجو و فیلتر رزروها با `?status=...&year=...&search=...`.
+- `PATCH /api/admin/bookings/:id/status` *(`super_admin`, `manager`, `operator`)*: تغییر وضعیت رزرو (`pending`, `confirmed`, `checked_in`, `completed`, `cancelled`, `rejected`). هنگام فعال‌سازی مجدد یک رزرو لغو یا ردشده، سهمیه و تداخل تقویم به‌صورت اتمیک مجدداً بررسی می‌شود.
+- `PUT /api/admin/bookings/:id` *(`super_admin`, `manager`, `operator`)*: ویرایش و جابه‌جایی تاریخ/ویلا/تعداد نفرات رزرو با بررسی تداخل تاریخ و سهمیه سال مقصد.
+- `GET /api/admin/audit-logs` *(همه نقش‌ها)*: مشاهده ۳۰۰ رویداد امنیتی و عملیاتی اخیر.
+
+---
+
+## ۵. تنظیمات، ظاهر سایت، مسدودی تقویم، استثناها و اقامتگاه‌ها
+
+- `GET /api/admin/settings` *(همه نقش‌ها)* / `PUT /api/admin/settings` *(`super_admin`, `manager`)*: خواندن و به‌روزرسانی کامل قواعد رزرواسیون و محتوای متنی/تصویری صفحه اصلی (`site_content`).
+- `POST /api/admin/upload-image` *(`super_admin`, `manager`)*: آپلود امن تصویر به صورت Base64 (تا ۴ مگابایت، اعتبارسنجی Magic Bytes برای `jpg`/`png`/`webp`)؛ آدرس خروجی `/uploads/<filename>`.
+- `GET /api/admin/blackouts` *(همه نقش‌ها)* / `POST /api/admin/blackouts` / `DELETE /api/admin/blackouts/:id` *(`super_admin`, `manager`)*: مدیریت بازه‌های تعمیراتی یا مسدودسازی تقویم.
+- `GET /api/admin/exceptions` *(همه نقش‌ها)* / `POST /api/admin/exceptions` / `PATCH /api/admin/exceptions/:id/revoke` *(`super_admin`, `manager`)*: اعطا و لغو استثنای سهمیه (`extra_quota`, `unblock`, `whitelist_bypass`) با ثبت اجباری دلیل.
+- `GET /api/admin/villas` *(همه نقش‌ها)* / `POST /api/admin/villas` / `PUT /api/admin/villas/:id` *(`super_admin`, `manager`)*: ایجاد و ویرایش مشخصات اقامتگاه‌ها و گالری تصاویر.
+
+---
+
+## ۶. مدیریت پرسنل و ورود دسته‌جمعی
+
+- `GET /api/admin/employees?search=...` *(همه نقش‌ها)*: فهرست همکاران ثبت‌شده در بانک پرسنلی.
+- `POST /api/admin/employees` *(`super_admin`, `manager`)*: افزودن تکی همکار.
+- `POST /api/admin/employees/bulk` *(`super_admin`, `manager`)*: ورود دسته‌جمعی تا ۵۰۰۰ ردیف با حالت‌های `insert_only` یا `upsert` و گزینه‌ی `auto_pad_national_id` برای صفرگذاری کد ملی‌های ۹ رقمی/کمتر.
+- `PATCH /api/admin/employees/:id` / `DELETE /api/admin/employees/:id` *(`super_admin`, `manager`)*: مسدود/رفع مسدودسازی یا اعطای سهمیه پایه و حذف همکار.
+
+---
+
+## ۷. پشتیبان‌گیری، بازیابی و خروجی سورس
+
+- `GET /api/admin/export/full-json` *(`super_admin`, `manager`, `auditor`)*: دانلود کامل پشتیبان پایگاه‌داده (نسخه اسکیما ۲) بدون شامل کردن گذرواژه‌های ادمین.
+- `POST /api/admin/import/restore-json` *(`super_admin`)*: بازیابی کامل و اتمیک تنظیمات، ویلاها، رزروها، پرسنل، استثناها و مسدودسازی‌ها از فایل پشتیبان JSON.
+- `GET /api/admin/export/project-zip` *(`super_admin`, `manager`)*: بسته‌بندی کامل سورس‌کد، تست‌ها، مستندات و تصاویر آپلودشده در قالب فایل ZIP آماده استقرار.

@@ -1,0 +1,282 @@
+export type BookingStatus =
+  | 'confirmed'
+  | 'pending'
+  | 'cancelled'
+  | 'checked_in'
+  | 'completed'
+  | 'rejected';
+
+export type AdminRole = 'super_admin' | 'manager' | 'operator' | 'auditor';
+
+export type QuotaScope = 'national_id_and_personnel' | 'national_id_only';
+
+export interface AdminUserRecord {
+  id: number;
+  username: string;
+  full_name: string;
+  role: AdminRole;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminSessionInfo {
+  userId: number;
+  username: string;
+  fullName: string;
+  role: AdminRole;
+}
+
+export type ExceptionType = 'extra_quota' | 'unblock' | 'whitelist_bypass';
+
+export interface QuotaExceptionRecord {
+  id: number;
+  national_id: string;
+  personnel_code: string;
+  full_name: string;
+  jalali_year: number;
+  exception_type: ExceptionType;
+  delta_quota: number;
+  reason: string;
+  granted_by: string;
+  is_active: boolean;
+  revoked_reason: string | null;
+  revoked_by: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface RuleItem {
+  num: string;
+  title: string;
+  desc: string;
+}
+
+export interface SiteContent {
+  brand_title: string;
+  nav_villa_label: string;
+  nav_booking_label: string;
+  nav_tracking_label: string;
+  nav_rules_label: string;
+  nav_admin_btn_label: string;
+
+  hero_image_url: string;
+  hero_title: string;
+  hero_description: string;
+  hero_cta_primary: string;
+  hero_cta_secondary: string;
+  hero_image_caption_title: string;
+  hero_image_caption_subtitle: string;
+  kpi_1_label: string;
+  kpi_2_label: string;
+  kpi_3_label: string;
+  kpi_4_label: string;
+
+  villa_section_kicker: string;
+  villa_address_label: string;
+  villa_amenities_title: string;
+
+  booking_section_kicker: string;
+  booking_section_title: string;
+  booking_section_subtitle: string;
+  booking_form_title: string;
+  booking_form_subtitle: string;
+  booking_submit_label: string;
+  booking_maintenance_title: string;
+  booking_maintenance_desc: string;
+  receipt_title_confirmed: string;
+  receipt_title_pending: string;
+  receipt_subtitle: string;
+
+  tracking_section_kicker: string;
+  tracking_section_title: string;
+  tracking_section_desc: string;
+  tracking_submit_label: string;
+
+  rules_section_kicker: string;
+  rules_section_title: string;
+  rules_items: RuleItem[];
+
+  footer_legal_text: string;
+  footer_support_prefix: string;
+}
+
+export interface Villa {
+  id: number;
+  slug: string;
+  name: string;
+  subtitle: string;
+  address: string;
+  distance_to_haram: string;
+  capacity: number;
+  bedrooms: number;
+  area_sqm: number;
+  amenities: string[];
+  image_url: string;
+  gallery: string[];
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface SystemSettings {
+  organization_name: string;
+  support_phone: string;
+  default_nights: number;
+  allow_custom_nights: boolean;
+  min_nights: number;
+  max_nights: number;
+  max_bookings_per_year: number;
+  quota_scope: QuotaScope;
+  enforce_strict_mobile_uniqueness: boolean;
+  enforce_whitelist: boolean;
+  booking_horizon_days: number;
+  min_advance_days: number;
+  auto_approve: boolean;
+  allow_same_day_turnover: boolean;
+  allow_self_cancel: boolean;
+  self_cancel_deadline_days: number;
+  checkin_time: string;
+  checkout_time: string;
+  maintenance_mode: boolean;
+  announcement_banner: string;
+  site_content: SiteContent;
+}
+
+export interface OccupiedRange {
+  checkin_iso: string;
+  checkout_iso: string;
+  checkin_jalali: string;
+  checkout_jalali: string;
+  status: BookingStatus;
+}
+
+export interface BlackoutRange {
+  id: number;
+  villa_id: number | null;
+  start_iso: string;
+  end_iso: string;
+  start_jalali: string;
+  end_jalali: string;
+  reason: string;
+  created_at: string;
+}
+
+export interface BookingPublicReceipt {
+  tracking_code: string;
+  villa_id: number;
+  villa_name: string;
+  villa_address: string;
+  distance_to_haram: string;
+  jalali_year: number;
+  checkin_jalali: string;
+  checkout_jalali: string;
+  checkin_iso: string;
+  checkout_iso: string;
+  nights: number;
+  full_name: string;
+  national_id_masked: string;
+  personnel_code: string;
+  mobile_masked: string;
+  province: string;
+  department: string;
+  guests_count: number;
+  companion_names: string;
+  notes: string;
+  status: BookingStatus;
+  cancel_reason: string | null;
+  checkin_time: string;
+  checkout_time: string;
+  created_at: string;
+}
+
+export interface AdminBookingRecord {
+  id: number;
+  tracking_code: string;
+  villa_id: number;
+  villa_name: string;
+  jalali_year: number;
+  checkin_jalali: string;
+  checkout_jalali: string;
+  checkin_iso: string;
+  checkout_iso: string;
+  nights: number;
+  full_name: string;
+  national_id: string;
+  personnel_code: string;
+  mobile: string;
+  province: string;
+  department: string;
+  guests_count: number;
+  companion_names: string;
+  notes: string;
+  status: BookingStatus;
+  cancel_reason: string | null;
+  client_ip: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmployeeRecord {
+  id: number;
+  national_id: string;
+  personnel_code: string;
+  full_name: string;
+  mobile: string;
+  province: string;
+  department: string;
+  extra_quota: number;
+  is_blocked: boolean;
+  block_reason: string;
+  created_at: string;
+}
+
+export interface BulkEmployeeRowInput {
+  rowNumber: number;
+  national_id: string;
+  personnel_code: string;
+  full_name: string;
+  mobile: string;
+  province: string;
+  department: string;
+  extra_quota: number;
+  is_blocked: boolean;
+  block_reason: string;
+  clientValid: boolean;
+  clientError?: string;
+}
+
+export interface BulkImportResult {
+  total: number;
+  inserted: number;
+  updated: number;
+  skipped: number;
+  errors: Array<{ row: number; national_id: string; reason: string }>;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  event_type: string;
+  actor_type: 'colleague' | 'admin' | 'system';
+  actor_ref: string;
+  national_id_masked: string;
+  ip_address: string;
+  details: string;
+  created_at: string;
+}
+
+export interface AdminStats {
+  total_bookings: number;
+  confirmed_bookings: number;
+  pending_bookings: number;
+  cancelled_bookings: number;
+  rejected_bookings: number;
+  occupied_nights_current_year: number;
+  total_capacity_nights: number;
+  remaining_capacity_nights: number;
+  active_villas_count: number;
+  occupancy_percent_current_year: number;
+  blocked_attempts_count: number;
+  current_jalali_year: number;
+  by_month: Array<{ month: number; name: string; count: number; nights: number }>;
+  by_province: Array<{ province: string; count: number }>;
+}

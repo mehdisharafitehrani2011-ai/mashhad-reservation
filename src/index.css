@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    --font-serif-display: 'Amiri', 'Vazirmatn', serif;
+    --font-mono-code: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+}
+
+.font-mashhad-serif {
+  font-family: var(--font-serif-display);
+}
+
+.font-code {
+  font-family: var(--font-mono-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Khorasan geometric tile hairline background */
+.khorasan-lattice {
+  background-image: radial-gradient(rgba(14, 107, 116, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

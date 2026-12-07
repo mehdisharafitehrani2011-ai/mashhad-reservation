@@ -1,0 +1,984 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Lock,
+  Printer,
+  ShieldAlert,
+  UserCheck,
+} from 'lucide-react';
+import { publicApi } from '../lib/api.ts';
+import { YEAR_QUOTA_POLICY_DESCRIPTION } from '../shared/bookingRules.ts';
+import {
+  JALALI_MONTH_NAMES,
+  PERSIAN_WEEKDAYS_SHORT,
+  addDaysIso,
+  diffDaysIso,
+  formatJalaliReadable,
+  formatJalaliString,
+  getPersianWeekdayIndex,
+  isoToJalali,
+  jalaliMonthLength,
+  jalaliToIso,
+  toPersianDigits,
+} from '../shared/jalali.ts';
+import {
+  isValidIranianMobile,
+  isValidIranianNationalId,
+  normalizeDigits,
+  normalizeNationalId,
+  normalizePersonnelCode,
+} from '../shared/validation.ts';
+import type {
+  BlackoutRange,
+  BookingPublicReceipt,
+  OccupiedRange,
+  SystemSettings,
+  Villa,
+} from '../shared/types.ts';
+
+interface BookingSectionProps {
+  villas: Villa[];
+  selectedVillaId: number;
+  onSelectVilla: (id: number) => void;
+  settings: SystemSettings;
+  today: { jy: number; jm: number; jd: number; iso: string };
+  provinces: string[];
+}
+
+export function BookingSection({
+  villas,
+  selectedVillaId,
+  onSelectVilla,
+  settings,
+  today,
+  provinces,
+}: BookingSectionProps) {
+  const activeVilla = villas.find((v) => v.id === selectedVillaId) ?? villas[0];
+
+  const [calYear, setCalYear] = useState(today.jy);
+  const [calMonth, setCalMonth] = useState(today.jm);
+  const [nights, setNights] = useState(settings.default_nights);
+
+  const [occupied, setOccupied] = useState<OccupiedRange[]>([]);
+  const [blackouts, setBlackouts] = useState<BlackoutRange[]>([]);
+  const [loadingCal, setLoadingCal] = useState(false);
+
+  const [selectedCheckinIso, setSelectedCheckinIso] = useState<string | null>(null);
+  const [calendarFeedback, setCalendarFeedback] = useState<string | null>(null);
+
+  // Form state
+  const [fullName, setFullName] = useState('');
+  const [nationalId, setNationalId] = useState('');
+  const [personnelCode, setPersonnelCode] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [province, setProvince] = useState(provinces[0] ?? 'تهران');
+  const [department, setDepartment] = useState('');
+  const [guestsCount, setGuestsCount] = useState(2);
+  const [companionNames, setCompanionNames] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const [eligibilityState, setEligibilityState] = useState<{
+    checked: boolean;
+    eligible: boolean;
+    message: string;
+  } | null>(null);
+  const [checkingEligibility, setCheckingEligibility] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmedReceipt, setConfirmedReceipt] = useState<BookingPublicReceipt | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const generateAttemptKey = () =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `bk-${crypto.randomUUID()}`
+      : `bk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(generateAttemptKey);
+
+  const availableYears = useMemo(() => {
+    const horizonIso = addDaysIso(today.iso, Math.max(7, settings.booking_horizon_days));
+    const maxYear = Math.max(today.jy, isoToJalali(horizonIso).jy);
+    const years: number[] = [];
+    for (let y = today.jy; y <= maxYear; y += 1) {
+      years.push(y);
+    }
+    return years;
+  }, [today.iso, today.jy, settings.booking_horizon_days]);
+
+  useEffect(() => {
+    setNights(settings.default_nights);
+  }, [settings.default_nights]);
+
+  const loadAvailability = useCallback(async () => {
+    if (!activeVilla) return;
+    setLoadingCal(true);
+    try {
+      const data = await publicApi.availability(activeVilla.id, calYear);
+      setOccupied(data.occupied);
+      setBlackouts(data.blackouts);
+    } catch {
+      // ignore transient
+    } finally {
+      setLoadingCal(false);
+    }
+  }, [activeVilla, calYear]);
+
+  useEffect(() => {
+    loadAvailability();
+  }, [loadAvailability]);
+
+  // Clear selected date and rotate attempt key when nights or villa changes
+  useEffect(() => {
+    setSelectedCheckinIso(null);
+    setCalendarFeedback(null);
+    setIdempotencyKey(generateAttemptKey());
+  }, [selectedVillaId, nights]);
+
+  const checkNightStatus = useCallback(
+    (nightIso: string): 'past' | 'beyond' | 'blackout' | 'occupied' | 'available' => {
+      const lead = diffDaysIso(today.iso, nightIso);
+      if (lead < settings.min_advance_days) return 'past';
+      if (lead > settings.booking_horizon_days) return 'beyond';
+
+      for (const b of blackouts) {
+        if (nightIso >= b.start_iso && nightIso < b.end_iso) {
+          return 'blackout';
+        }
+      }
+      for (const o of occupied) {
+        if (settings.allow_same_day_turnover) {
+          if (nightIso >= o.checkin_iso && nightIso < o.checkout_iso) {
+            return 'occupied';
+          }
+        } else {
+          if (nightIso >= o.checkin_iso && nightIso <= o.checkout_iso) {
+            return 'occupied';
+          }
+        }
+      }
+      return 'available';
+    },
+    [today.iso, settings, blackouts, occupied],
+  );
+
+  const canBookSpanFrom = useCallback(
+    (startIso: string, spanNights: number): { ok: boolean; reason?: string } => {
+      const lead = diffDaysIso(today.iso, startIso);
+      if (lead < settings.min_advance_days) {
+        return {
+          ok: false,
+          reason: `تاریخ ورود باید حداقل ${toPersianDigits(settings.min_advance_days)} روز بعد از امروز باشد.`,
+        };
+      }
+      if (lead > settings.booking_horizon_days) {
+        return {
+          ok: false,
+          reason: `تقویم حداکثر تا ${toPersianDigits(settings.booking_horizon_days)} روز آینده باز است.`,
+        };
+      }
+
+      const endIso = addDaysIso(startIso, spanNights);
+
+      for (const b of blackouts) {
+        if (b.start_iso < endIso && b.end_iso > startIso) {
+          return {
+            ok: false,
+            reason: b.reason
+              ? `بازه انتخابی با تاریخ مسدودشده (${b.reason}) تداخل دارد.`
+              : 'بازه انتخابی شامل روز مسدودشده توسط مدیریت است.',
+          };
+        }
+      }
+
+      for (const o of occupied) {
+        const overlaps = settings.allow_same_day_turnover
+          ? o.checkin_iso < endIso && o.checkout_iso > startIso
+          : o.checkin_iso <= endIso && o.checkout_iso >= startIso;
+        if (overlaps) {
+          return {
+            ok: false,
+            reason: `اقامت ${toPersianDigits(spanNights)} شب از این تاریخ با رزرو دیگری تداخل دارد.`,
+          };
+        }
+      }
+
+      return { ok: true };
+    },
+    [today.iso, settings, blackouts, occupied],
+  );
+
+  const monthDays = useMemo(() => {
+    const len = jalaliMonthLength(calYear, calMonth);
+    const firstIso = jalaliToIso(calYear, calMonth, 1);
+    const firstWeekday = getPersianWeekdayIndex(firstIso); // 0=Shanbeh..6=Jomeh
+
+    const cells: Array<{
+      jd: number;
+      iso: string;
+      status: 'past' | 'beyond' | 'blackout' | 'occupied' | 'available';
+    } | null> = [];
+
+    for (let i = 0; i < firstWeekday; i += 1) {
+      cells.push(null);
+    }
+
+    for (let jd = 1; jd <= len; jd += 1) {
+      const iso = jalaliToIso(calYear, calMonth, jd);
+      cells.push({
+        jd,
+        iso,
+        status: checkNightStatus(iso),
+      });
+    }
+    return cells;
+  }, [calYear, calMonth, checkNightStatus]);
+
+  const selectedCheckoutIso = useMemo(() => {
+    if (!selectedCheckinIso) return null;
+    return addDaysIso(selectedCheckinIso, nights);
+  }, [selectedCheckinIso, nights]);
+
+  const selectedCheckinJalali = useMemo(() => {
+    if (!selectedCheckinIso) return null;
+    const j = isoToJalali(selectedCheckinIso);
+    return formatJalaliString(j.jy, j.jm, j.jd);
+  }, [selectedCheckinIso]);
+
+  const selectedCheckinYear = useMemo(() => {
+    if (!selectedCheckinIso) return calYear;
+    return isoToJalali(selectedCheckinIso).jy;
+  }, [selectedCheckinIso, calYear]);
+
+  const normalizedNid = normalizeNationalId(nationalId);
+  const nidFormatValid = normalizedNid.length === 10 && isValidIranianNationalId(normalizedNid);
+
+  async function handleVerifyQuota() {
+    if (!nidFormatValid) {
+      setEligibilityState({
+        checked: true,
+        eligible: false,
+        message: 'لطفاً یک کد ملی ۱۰ رقمی معتبر وارد کنید.',
+      });
+      return;
+    }
+    setCheckingEligibility(true);
+    try {
+      const res = await publicApi.checkEligibility({
+        national_id: normalizedNid,
+        personnel_code: normalizePersonnelCode(personnelCode),
+        jalali_year: selectedCheckinYear,
+      });
+      if (res.eligible) {
+        setEligibilityState({
+          checked: true,
+          eligible: true,
+          message: `سهمیه سال ${toPersianDigits(selectedCheckinYear)} آزاد است و امکان رزرو دارید.`,
+        });
+        if (res.prefill) {
+          if (!fullName) setFullName(res.prefill.full_name);
+          if (res.prefill.province) setProvince(res.prefill.province);
+          if (!department && res.prefill.department) setDepartment(res.prefill.department);
+        }
+      } else {
+        setEligibilityState({
+          checked: true,
+          eligible: false,
+          message: res.reason || 'امکان رزرو برای این کد ملی وجود ندارد.',
+        });
+      }
+    } catch (err: any) {
+      setEligibilityState({
+        checked: true,
+        eligible: false,
+        message: err?.message || 'خطا در بررسی سهمیه',
+      });
+    } finally {
+      setCheckingEligibility(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!activeVilla) return;
+    if (!selectedCheckinJalali || !selectedCheckinIso) {
+      setFormError('ابتدا تاریخ ورود را از تقویم انتخاب کنید.');
+      return;
+    }
+    if (fullName.trim().length < 3) {
+      setFormError('نام و نام خانوادگی را به‌صورت کامل وارد کنید.');
+      return;
+    }
+    if (!nidFormatValid) {
+      setFormError('کد ملی وارد شده معتبر نیست.');
+      return;
+    }
+    if (normalizePersonnelCode(personnelCode).length < 2) {
+      setFormError('کد پرسنلی معتبر وارد نمایید.');
+      return;
+    }
+    if (!isValidIranianMobile(mobile)) {
+      setFormError('شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await publicApi.createBooking({
+        villa_id: activeVilla.id,
+        checkin_jalali: selectedCheckinJalali,
+        nights,
+        full_name: fullName.trim(),
+        national_id: normalizedNid,
+        personnel_code: normalizePersonnelCode(personnelCode),
+        mobile: normalizeDigits(mobile),
+        province,
+        department: department.trim(),
+        guests_count: guestsCount,
+        companion_names: companionNames.trim(),
+        notes: notes.trim(),
+        idempotency_key: idempotencyKey,
+      });
+      setConfirmedReceipt(res.booking);
+      setSelectedCheckinIso(null);
+      setIdempotencyKey(generateAttemptKey());
+      await loadAvailability();
+    } catch (err: any) {
+      setFormError(err?.message || 'ثبت رزرو انجام نشد.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function prevMonth() {
+    if (calMonth === 1) {
+      if (calYear > availableYears[0]) {
+        setCalYear((y) => y - 1);
+        setCalMonth(12);
+      }
+    } else {
+      setCalMonth((m) => m - 1);
+    }
+  }
+
+  function nextMonth() {
+    if (calMonth === 12) {
+      if (calYear < availableYears[availableYears.length - 1]) {
+        setCalYear((y) => y + 1);
+        setCalMonth(1);
+      }
+    } else {
+      setCalMonth((m) => m + 1);
+    }
+  }
+
+  function handleDayClick(cell: { jd: number; iso: string; status: string }) {
+    setCalendarFeedback(null);
+    const check = canBookSpanFrom(cell.iso, nights);
+    if (!check.ok) {
+      setSelectedCheckinIso(null);
+      setCalendarFeedback(check.reason || 'امکان رزرو در این تاریخ وجود ندارد.');
+      return;
+    }
+    setSelectedCheckinIso(cell.iso);
+    setEligibilityState(null);
+    setIdempotencyKey(generateAttemptKey());
+  }
+
+  if (confirmedReceipt) {
+    return (
+      <section id="booking-calendar" className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <div className="bg-white border border-[#E6E0D6] rounded-xl p-6 sm:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E6E0D6] pb-6">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-7 h-7 text-[#16A34A] shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917]">
+                  {confirmedReceipt.status === 'confirmed'
+                    ? settings.site_content.receipt_title_confirmed
+                    : settings.site_content.receipt_title_pending}
+                </h2>
+                <p className="text-sm text-[#57534E] mt-1">
+                  {settings.site_content.receipt_subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 no-print">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(confirmedReceipt.tracking_code);
+                  setCopiedCode(true);
+                  setTimeout(() => setCopiedCode(false), 2000);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#1C1917] bg-[#F2EFE9] rounded-lg hover:bg-[#E6E0D6] cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>{copiedCode ? 'کپی شد' : 'کپی کد'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>چاپ رسید</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
+            <div>
+              <p className="text-xs text-[#57534E]">کد رهگیری اختصاصی</p>
+              <p className="font-code text-lg font-bold text-[#0E6B74] mt-1">
+                {confirmedReceipt.tracking_code}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#57534E]">اقامتگاه</p>
+              <p className="font-semibold text-[#1C1917] mt-1">{confirmedReceipt.villa_name}</p>
+            </div>
+            <div>
+              <p className="text-xs text-[#57534E]">مدت اقامت</p>
+              <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
+                {toPersianDigits(confirmedReceipt.nights)} شب و{' '}
+                {toPersianDigits(confirmedReceipt.nights + 1)} روز
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#57534E]">تاریخ و ساعت ورود</p>
+              <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
+                {formatJalaliReadable(confirmedReceipt.checkin_jalali, true)} · ساعت{' '}
+                {confirmedReceipt.checkin_time}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#57534E]">تاریخ و ساعت خروج</p>
+              <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
+                {formatJalaliReadable(confirmedReceipt.checkout_jalali, true)} · ساعت{' '}
+                {confirmedReceipt.checkout_time}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#57534E]">نام همکار و کد ملی</p>
+              <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
+                {confirmedReceipt.full_name} ({toPersianDigits(confirmedReceipt.national_id_masked)})
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#57534E]">کد پرسنلی و استان</p>
+              <p className="font-semibold text-[#1C1917] mt-1">
+                {confirmedReceipt.personnel_code} · {confirmedReceipt.province}
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <p className="text-xs text-[#57534E]">نشانی اقامتگاه</p>
+              <p className="font-medium text-[#1C1917] mt-1">{confirmedReceipt.villa_address}</p>
+            </div>
+          </div>
+
+          <div className="mt-8 pt-5 border-t border-[#E6E0D6] flex justify-end no-print">
+            <button
+              type="button"
+              onClick={() => setConfirmedReceipt(null)}
+              className="px-4 py-2 text-sm font-medium text-[#0E6B74] hover:bg-[#F2EFE9] rounded-lg cursor-pointer"
+            >
+              بازگشت به تقویم رزرو
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      id="booking-calendar"
+      className="border-t border-b border-[#E6E0D6] bg-[#F2EFE9]/55 py-12 lg:py-16"
+    >
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-sm font-medium text-[#0E6B74]">
+              {settings.site_content.booking_section_kicker}
+            </p>
+            <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-[#1C1917]">
+              {settings.site_content.booking_section_title}
+            </h2>
+            <p className="mt-1.5 text-sm text-[#57534E]">
+              {settings.site_content.booking_section_subtitle}{' '}
+              <span className="font-semibold text-[#1C1917]">
+                ({toPersianDigits(nights)} شب و {toPersianDigits(nights + 1)} روز)
+              </span>
+            </p>
+          </div>
+
+          {/* Year & Duration Switchers */}
+          <div className="flex flex-wrap items-center gap-3">
+            {villas.length > 1 && activeVilla && (
+              <select
+                value={activeVilla.id}
+                onChange={(e) => onSelectVilla(Number(e.target.value))}
+                className="px-3 py-2 text-sm bg-white border border-[#E6E0D6] rounded-lg text-[#1C1917]"
+              >
+                {villas.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {settings.allow_custom_nights && (
+              <div className="flex items-center gap-2 bg-white border border-[#E6E0D6] rounded-lg px-3 py-1.5 text-sm">
+                <span className="text-[#57534E]">مدت:</span>
+                <select
+                  value={nights}
+                  onChange={(e) => setNights(Number(e.target.value))}
+                  className="font-semibold text-[#1C1917] bg-transparent focus:outline-none"
+                >
+                  {Array.from(
+                    { length: settings.max_nights - settings.min_nights + 1 },
+                    (_, i) => settings.min_nights + i,
+                  ).map((n) => (
+                    <option key={n} value={n}>
+                      {toPersianDigits(n)} شب ({toPersianDigits(n + 1)} روز)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1 p-1 bg-white border border-[#E6E0D6] rounded-lg">
+              {availableYears.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setCalYear(yr)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer tabular-nums ${
+                    calYear === yr
+                      ? 'bg-[#0E6B74] text-white'
+                      : 'text-[#57534E] hover:text-[#1C1917]'
+                  }`}
+                >
+                  سال {toPersianDigits(yr)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {settings.maintenance_mode ? (
+          <div className="bg-white border border-[#E6E0D6] rounded-xl p-8 text-center">
+            <ShieldAlert className="w-10 h-10 text-[#D97706] mx-auto mb-3" />
+            <h3 className="text-lg font-bold text-[#1C1917]">
+              {settings.site_content.booking_maintenance_title}
+            </h3>
+            <p className="text-sm text-[#57534E] mt-2">
+              {settings.site_content.booking_maintenance_desc}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Calendar Column */}
+            <div className="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6">
+              {/* 12 Months Bar */}
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mb-5">
+                {JALALI_MONTH_NAMES.map((mName, idx) => {
+                  const mNum = idx + 1;
+                  const active = calMonth === mNum;
+                  return (
+                    <button
+                      key={mName}
+                      type="button"
+                      onClick={() => setCalMonth(mNum)}
+                      className={`py-2 px-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#0E6B74] text-white border-[#0E6B74]'
+                          : 'bg-[#FAF8F5] text-[#57534E] border-[#E6E0D6] hover:text-[#1C1917]'
+                      }`}
+                    >
+                      {mName}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Month Header */}
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E6E0D6]">
+                <div className="flex items-center gap-2">
+                  <CalendarIcon className="w-4 h-4 text-[#0E6B74]" />
+                  <h3 className="text-base sm:text-lg font-bold text-[#1C1917] tabular-nums">
+                    {JALALI_MONTH_NAMES[calMonth - 1]} {toPersianDigits(calYear)}
+                  </h3>
+                  {loadingCal && (
+                    <span className="text-xs text-[#57534E]">در حال به‌روزرسانی...</span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={prevMonth}
+                    aria-label="ماه قبل"
+                    className="p-1.5 rounded-lg border border-[#E6E0D6] text-[#1C1917] hover:bg-[#FAF8F5] cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextMonth}
+                    aria-label="ماه بعد"
+                    className="p-1.5 rounded-lg border border-[#E6E0D6] text-[#1C1917] hover:bg-[#FAF8F5] cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Weekday Headers */}
+              <div className="grid grid-cols-7 gap-1.5 mb-2 text-center text-xs font-semibold text-[#57534E]">
+                {PERSIAN_WEEKDAYS_SHORT.map((wd) => (
+                  <div key={wd} className="py-1.5">
+                    {wd}
+                  </div>
+                ))}
+              </div>
+
+              {/* Days Grid */}
+              <div className="grid grid-cols-7 gap-1.5">
+                {monthDays.map((cell, idx) => {
+                  if (!cell) {
+                    return <div key={`empty-${idx}`} className="h-12 sm:h-14" />;
+                  }
+
+                  const isCheckin = selectedCheckinIso === cell.iso;
+                  const isCheckout = selectedCheckoutIso === cell.iso;
+                  const isInStayRange =
+                    selectedCheckinIso &&
+                    selectedCheckoutIso &&
+                    cell.iso > selectedCheckinIso &&
+                    cell.iso < selectedCheckoutIso;
+
+                  const isToday = cell.iso === today.iso;
+
+                  let cellStyle =
+                    'bg-[#FAF8F5] border-[#E6E0D6] text-[#1C1917] hover:border-[#0E6B74] hover:bg-[#0E6B74]/5 cursor-pointer';
+                  let subLabel = 'آزاد';
+
+                  if (cell.status === 'past' || cell.status === 'beyond') {
+                    cellStyle =
+                      'bg-[#FAF8F5]/50 border-transparent text-[#A8A29E] cursor-not-allowed';
+                    subLabel = '—';
+                  } else if (cell.status === 'blackout') {
+                    cellStyle =
+                      'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B] cursor-not-allowed';
+                    subLabel = 'مسدود';
+                  } else if (cell.status === 'occupied') {
+                    cellStyle =
+                      'bg-[#F5F5F4] border-[#D6D3D1] text-[#78716C] cursor-not-allowed';
+                    subLabel = 'رزرو';
+                  }
+
+                  if (isCheckin) {
+                    cellStyle =
+                      'bg-[#0E6B74] border-[#0E6B74] text-white cursor-pointer';
+                    subLabel = 'ورود';
+                  } else if (isInStayRange) {
+                    cellStyle =
+                      'bg-[#0E6B74]/15 border-[#0E6B74]/40 text-[#0A5259] cursor-pointer';
+                    subLabel = 'اقامت';
+                  } else if (isCheckout) {
+                    cellStyle =
+                      'bg-[#C59B27]/20 border-[#B8860B] text-[#1C1917] cursor-pointer';
+                    subLabel = 'خروج';
+                  }
+
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      disabled={cell.status === 'past' || cell.status === 'beyond'}
+                      onClick={() => handleDayClick(cell)}
+                      className={`h-12 sm:h-14 rounded-lg border flex flex-col items-center justify-center transition-colors relative ${cellStyle}`}
+                    >
+                      <span className="text-sm font-bold tabular-nums leading-none">
+                        {toPersianDigits(cell.jd)}
+                      </span>
+                      <span className="text-[10px] mt-1 leading-none opacity-85">
+                        {subLabel}
+                      </span>
+                      {isToday && !isCheckin && (
+                        <span className="sr-only">امروز</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Explicit Legend (never color-only) */}
+              <div className="mt-5 pt-4 border-t border-[#E6E0D6] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#57534E]">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#FAF8F5] border border-[#E6E0D6] inline-block" />
+                  <span>آزاد و قابل انتخاب</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#0E6B74] inline-block" />
+                  <span>روز ورود / بازه اقامت</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#C59B27]/30 border border-[#B8860B] inline-block" />
+                  <span>روز خروج</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#F5F5F4] border border-[#D6D3D1] inline-block" />
+                  <span>رزرو شده</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded bg-[#FEF2F2] border border-[#FECACA] inline-block" />
+                  <span>مسدود مدیریتی</span>
+                </div>
+              </div>
+
+              {calendarFeedback && (
+                <div className="mt-4 flex items-center gap-2 text-xs sm:text-sm text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3.5 py-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{calendarFeedback}</span>
+                </div>
+              )}
+
+              {selectedCheckinIso && selectedCheckoutIso && (
+                <div className="mt-4 bg-[#FAF8F5] border border-[#0E6B74]/30 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-[#0E6B74] font-semibold">بازه اقامت انتخاب‌شده</p>
+                    <p className="text-sm font-bold text-[#1C1917] mt-1 tabular-nums">
+                      ورود: {formatJalaliReadable(selectedCheckinIso)} · خروج:{' '}
+                      {formatJalaliReadable(selectedCheckoutIso)}
+                    </p>
+                  </div>
+                  <p className="text-xs font-semibold text-[#1C1917] bg-white border border-[#E6E0D6] rounded-md px-3 py-1.5 tabular-nums whitespace-nowrap">
+                    {toPersianDigits(nights)} شب و {toPersianDigits(nights + 1)} روز
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Booking Form Column */}
+            <form
+              onSubmit={handleSubmit}
+              className="lg:col-span-5 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6 space-y-4"
+            >
+              <div className="border-b border-[#E6E0D6] pb-3">
+                <h3 className="text-base font-bold text-[#1C1917]">
+                  {settings.site_content.booking_form_title}
+                </h3>
+                <p className="text-xs text-[#57534E] mt-1">
+                  {settings.site_content.booking_form_subtitle}
+                </p>
+                <p className="text-[11px] text-[#0E6B74] mt-1.5">{YEAR_QUOTA_POLICY_DESCRIPTION}</p>
+              </div>
+
+              {/* National ID + Quick Quota Check */}
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  کد ملی (۱۰ رقمی) *
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    dir="ltr"
+                    maxLength={12}
+                    value={nationalId}
+                    onChange={(e) => {
+                      setNationalId(e.target.value);
+                      setEligibilityState(null);
+                    }}
+                    placeholder="0012345678"
+                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={handleVerifyQuota}
+                    disabled={checkingEligibility}
+                    className="px-3 py-2 text-xs font-semibold text-[#0E6B74] bg-[#FAF8F5] border border-[#0E6B74]/40 rounded-lg hover:bg-[#0E6B74]/10 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {checkingEligibility ? 'بررسی...' : 'استعلام سهمیه'}
+                  </button>
+                </div>
+                {normalizedNid.length >= 10 && !nidFormatValid && (
+                  <p className="mt-1 text-xs text-[#B91C1C]">
+                    ساختار کد ملی صحیح نیست (عدم تطابق رقم کنترلی).
+                  </p>
+                )}
+                {eligibilityState && (
+                  <p
+                    className={`mt-1.5 text-xs flex items-center gap-1.5 ${
+                      eligibilityState.eligible ? 'text-[#15803D]' : 'text-[#B91C1C]'
+                    }`}
+                  >
+                    {eligibilityState.eligible ? (
+                      <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{eligibilityState.message}</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                    کد پرسنلی *
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={personnelCode}
+                    onChange={(e) => setPersonnelCode(e.target.value)}
+                    placeholder="EMP-4021"
+                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                    شماره همراه *
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    maxLength={13}
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                    placeholder="09123456789"
+                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  نام و نام خانوادگی *
+                </label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="نام کامل همکار"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                    استان محل خدمت *
+                  </label>
+                  <select
+                    value={province}
+                    onChange={(e) => setProvince(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  >
+                    {provinces.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                    تعداد نفرات (حداکثر {toPersianDigits(activeVilla?.capacity ?? 6)}) *
+                  </label>
+                  <select
+                    value={guestsCount}
+                    onChange={(e) => setGuestsCount(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  >
+                    {Array.from({ length: activeVilla?.capacity ?? 6 }, (_, i) => i + 1).map(
+                      (n) => (
+                        <option key={n} value={n}>
+                          {toPersianDigits(n)} نفر
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  واحد / اداره کل
+                </label>
+                <input
+                  type="text"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder="مثلاً: معاونت فنی یا امور شعب"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  اسامی همراهان (اختیاری)
+                </label>
+                <input
+                  type="text"
+                  value={companionNames}
+                  onChange={(e) => setCompanionNames(e.target.value)}
+                  placeholder="نام و نسبت همراهان جهت هماهنگی پذیرش"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  توضیحات تکمیلی (اختیاری)
+                </label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="ساعت تقریبی رسیدن یا درخواست ویژه"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                />
+              </div>
+
+              {formError && (
+                <div className="flex items-start gap-2 text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg p-3">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting || !selectedCheckinIso}
+                className="w-full py-3 px-4 text-sm font-semibold text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                {submitting
+                  ? 'در حال ثبت نهایی رزرو...'
+                  : selectedCheckinIso
+                    ? settings.site_content.booking_submit_label
+                    : 'ابتدا تاریخ ورود را از تقویم انتخاب کنید'}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

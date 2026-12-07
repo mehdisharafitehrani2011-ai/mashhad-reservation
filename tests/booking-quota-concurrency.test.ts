@@ -1,0 +1,556 @@
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import {
+  addDaysIso,
+  formatJalaliString,
+  isoToJalali,
+  jalaliToIso,
+} from '../src/shared/jalali.ts';
+import { isValidIranianNationalId } from '../src/shared/validation.ts';
+
+function getFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      if (!addr || typeof addr === 'string') {
+        srv.close(() => reject(new Error('Could not resolve ephemeral port')));
+        return;
+      }
+      const port = addr.port;
+      srv.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+function makeValidNationalId(seed: number): string {
+  const base = String(100000000 + (seed % 800000000)).padStart(9, '0');
+  let sum = 0;
+  for (let i = 0; i < 9; i += 1) {
+    sum += Number(base[i]) * (10 - i);
+  }
+  const rem = sum % 11;
+  const check = rem < 2 ? rem : 11 - rem;
+  const candidate = `${base}${check}`;
+  if (!isValidIranianNationalId(candidate)) {
+    throw new Error(`Generated invalid national id: ${candidate}`);
+  }
+  return candidate;
+}
+
+const ADMIN_PASSCODE = 'TestAdminPass#1405';
+
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mashhad-e2e-test-'));
+const tempDbPath = path.join(tempRoot, 'e2e.db');
+const tempDataDir = path.join(tempRoot, 'data');
+
+let baseUrl = '';
+let serverProc: ChildProcess | null = null;
+let serverLogs = '';
+let adminToken = '';
+let todayIso = '';
+let todayJy = 1405;
+
+async function waitForServerReady(timeoutMs = 20000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(`${baseUrl}/api/bootstrap`);
+      if (res.ok) return;
+    } catch {
+      // retry until ready
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Test server failed to start within ${timeoutMs}ms.\nLogs:\n${serverLogs}`);
+}
+
+async function apiJson<T = any>(
+  route: string,
+  options: RequestInit & { fakeIp?: string; token?: string } = {},
+): Promise<{ status: number; data: T }> {
+  const headers = new Headers(options.headers);
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (options.token) {
+    headers.set('Authorization', `Bearer ${options.token}`);
+  }
+  if (options.fakeIp) {
+    headers.set('X-Forwarded-For', options.fakeIp);
+  }
+  const res = await fetch(`${baseUrl}${route}`, { ...options, headers });
+  const data = (await res.json()) as T;
+  return { status: res.status, data };
+}
+
+describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite', () => {
+  before(async () => {
+    const testPort = await getFreePort();
+    baseUrl = `http://127.0.0.1:${testPort}`;
+    const tsxBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'tsx');
+    serverProc = spawn(tsxBin, ['server.ts'], {
+      cwd: process.cwd(),
+      detached: true,
+      env: {
+        ...process.env,
+        PORT: String(testPort),
+        DATA_DIR: tempDataDir,
+        DB_PATH: tempDbPath,
+        ADMIN_PASSCODE,
+        SESSION_SECRET: 'e2e-session-secret-key-for-automated-tests-987654',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    serverProc.stdout?.on('data', (chunk) => {
+      serverLogs += chunk.toString();
+    });
+    serverProc.stderr?.on('data', (chunk) => {
+      serverLogs += chunk.toString();
+    });
+
+    await waitForServerReady();
+
+    const boot = await apiJson('/api/bootstrap');
+    assert.equal(boot.status, 200);
+    todayIso = boot.data.today.iso;
+    todayJy = boot.data.today.jy;
+
+    const login = await apiJson('/api/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'admin', password: ADMIN_PASSCODE }),
+    });
+    assert.equal(login.status, 200);
+    adminToken = login.data.token;
+
+    // Expand booking horizon to 800 days so Nowruz cross-year tests always fit cleanly
+    const settingsRes = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      body: JSON.stringify({ booking_horizon_days: 800, min_advance_days: 1 }),
+    });
+    assert.equal(settingsRes.status, 200);
+  });
+
+  after(async () => {
+    if (serverProc && serverProc.pid) {
+      try {
+        process.kill(-serverProc.pid, 'SIGTERM');
+      } catch {
+        // ignore if already exited
+      }
+      await new Promise((r) => setTimeout(r, 250));
+      try {
+        process.kill(-serverProc.pid, 'SIGKILL');
+      } catch {
+        // ignore if already exited
+      }
+      serverProc.stdout?.destroy();
+      serverProc.stderr?.destroy();
+    }
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('enforces single annual quota across national ID, personnel code, mobile, and supports idempotency + self-cancel release', async () => {
+    const checkinIso = addDaysIso(todayIso, 20);
+    const checkinJ = isoToJalali(checkinIso);
+    const checkinJalali = formatJalaliString(checkinJ.jy, checkinJ.jm, checkinJ.jd);
+
+    const nid1 = makeValidNationalId(101);
+    const nid2 = makeValidNationalId(102);
+    const nid3 = makeValidNationalId(103);
+
+    // 1. Create primary booking with idempotency key
+    const createRes = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.1.1',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: checkinJalali,
+        nights: 3,
+        full_name: 'علی رضایی',
+        national_id: nid1,
+        personnel_code: 'EMP-501',
+        mobile: '09120000501',
+        province: 'تهران',
+        guests_count: 3,
+        idempotency_key: 'idem_booking_key_0001',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const trackingCode = createRes.data.booking.tracking_code;
+    assert.equal(createRes.data.booking.jalali_year, checkinJ.jy);
+    assert.equal(createRes.data.booking.status, 'confirmed');
+
+    // 2. Retry with identical idempotency key returns 200 without duplicating booking
+    const retryRes = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.1.1',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: checkinJalali,
+        nights: 3,
+        full_name: 'علی رضایی',
+        national_id: nid1,
+        personnel_code: 'EMP-501',
+        mobile: '09120000501',
+        province: 'تهران',
+        guests_count: 3,
+        idempotency_key: 'idem_booking_key_0001',
+      }),
+    });
+    assert.equal(retryRes.status, 200);
+    assert.equal(retryRes.data.idempotent, true);
+    assert.equal(retryRes.data.booking.tracking_code, trackingCode);
+
+    // 3. Different dates in same Jalali year: blocked by duplicate National ID, Personnel Code, and Mobile
+    const otherCheckinJ = isoToJalali(addDaysIso(checkinIso, 12));
+    const otherCheckin = formatJalaliString(otherCheckinJ.jy, otherCheckinJ.jm, otherCheckinJ.jd);
+    // Ensure same Jalali year check
+    if (otherCheckinJ.jy === checkinJ.jy) {
+      const dupNid = await apiJson('/api/bookings', {
+        method: 'POST',
+        fakeIp: '10.10.1.2',
+        body: JSON.stringify({
+          villa_id: 1,
+          checkin_jalali: otherCheckin,
+          nights: 3,
+          full_name: 'علی رضایی',
+          national_id: nid1,
+          personnel_code: 'EMP-999',
+          mobile: '09120000999',
+          province: 'تهران',
+          guests_count: 2,
+        }),
+      });
+      assert.equal(dupNid.status, 409);
+
+      const dupPcode = await apiJson('/api/bookings', {
+        method: 'POST',
+        fakeIp: '10.10.1.3',
+        body: JSON.stringify({
+          villa_id: 1,
+          checkin_jalali: otherCheckin,
+          nights: 3,
+          full_name: 'همکار دوم',
+          national_id: nid2,
+          personnel_code: 'EMP-501',
+          mobile: '09120000502',
+          province: 'تهران',
+          guests_count: 2,
+        }),
+      });
+      assert.equal(dupPcode.status, 409);
+
+      const dupMobile = await apiJson('/api/bookings', {
+        method: 'POST',
+        fakeIp: '10.10.1.4',
+        body: JSON.stringify({
+          villa_id: 1,
+          checkin_jalali: otherCheckin,
+          nights: 3,
+          full_name: 'همکار سوم',
+          national_id: nid3,
+          personnel_code: 'EMP-503',
+          mobile: '09120000501',
+          province: 'تهران',
+          guests_count: 2,
+        }),
+      });
+      assert.equal(dupMobile.status, 409);
+    }
+
+    // 4. Self-cancel frees quota AND date slot
+    const cancelRes = await apiJson('/api/bookings/self-cancel', {
+      method: 'POST',
+      fakeIp: '10.10.1.5',
+      body: JSON.stringify({
+        national_id: nid1,
+        tracking_code: trackingCode,
+        mobile: '09120000501',
+        reason: 'تغییر برنامه سفر',
+      }),
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.data.ok, true);
+
+    // 5. Same colleague can now re-book on the exact same previously occupied dates
+    const rebookRes = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.1.6',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: checkinJalali,
+        nights: 3,
+        full_name: 'علی رضایی',
+        national_id: nid1,
+        personnel_code: 'EMP-501',
+        mobile: '09120000501',
+        province: 'تهران',
+        guests_count: 3,
+      }),
+    });
+    assert.equal(rebookRes.status, 201);
+    assert.notEqual(rebookRes.data.booking.tracking_code, trackingCode);
+
+    // Cleanup via admin reject so dates are free for next tests
+    const listRes = await apiJson(`/api/admin/bookings?search=${rebookRes.data.booking.tracking_code}`, {
+      token: adminToken,
+    });
+    const bookingId = listRes.data.bookings[0].id;
+    const rejectRes = await apiJson(`/api/admin/bookings/${bookingId}/status`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: JSON.stringify({ status: 'rejected', cancel_reason: 'پاک‌سازی تست' }),
+    });
+    assert.equal(rejectRes.status, 200);
+  });
+
+  it('binds Nowruz-spanning stays strictly to check-in Jalali year', async () => {
+    // Find upcoming Esfand 29 after todayIso
+    let candidateYear = todayJy;
+    while (jalaliToIso(candidateYear, 12, 29) <= addDaysIso(todayIso, 2)) {
+      candidateYear += 1;
+    }
+    const crossCheckin = `${candidateYear}-12-29`;
+    const nid = makeValidNationalId(205);
+
+    const bookRes = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.2.1',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: crossCheckin,
+        nights: 3,
+        full_name: 'زهرا محمدی',
+        national_id: nid,
+        personnel_code: 'EMP-601',
+        mobile: '09130000601',
+        province: 'اصفهان',
+        guests_count: 4,
+      }),
+    });
+    assert.equal(bookRes.status, 201);
+    assert.equal(bookRes.data.booking.jalali_year, candidateYear);
+    assert.equal(bookRes.data.booking.checkout_jalali.startsWith(`${candidateYear + 1}-01-`), true);
+
+    // Year of check-in is consumed
+    const eligCurrent = await apiJson('/api/bookings/check-eligibility', {
+      method: 'POST',
+      fakeIp: '10.10.2.2',
+      body: JSON.stringify({ national_id: nid, jalali_year: candidateYear }),
+    });
+    assert.equal(eligCurrent.data.eligible, false);
+
+    // Following Jalali year remains completely free
+    const eligNext = await apiJson('/api/bookings/check-eligibility', {
+      method: 'POST',
+      fakeIp: '10.10.2.3',
+      body: JSON.stringify({ national_id: nid, jalali_year: candidateYear + 1 }),
+    });
+    assert.equal(eligNext.data.eligible, true);
+    assert.equal(eligNext.data.used, 0);
+  });
+
+  it('enforces blackout dates and quota exceptions + revoke flow', async () => {
+    const targetYear = todayJy + 1;
+    const startJalali = `${targetYear}-03-01`;
+    const endJalali = `${targetYear}-03-07`;
+
+    const blackoutRes = await apiJson('/api/admin/blackouts', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({
+        villa_id: 1,
+        start_jalali: startJalali,
+        end_jalali: endJalali,
+        reason: 'تعمیرات فصلی',
+      }),
+    });
+    assert.equal(blackoutRes.status, 201);
+
+    const nid = makeValidNationalId(305);
+    const blockedAttempt = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.3.1',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: startJalali,
+        nights: 3,
+        full_name: 'حسین کریمی',
+        national_id: nid,
+        personnel_code: 'EMP-701',
+        mobile: '09140000701',
+        province: 'فارس',
+        guests_count: 2,
+      }),
+    });
+    assert.equal(blockedAttempt.status, 409);
+
+    // Delete blackout -> booking succeeds
+    const delBlackout = await apiJson(`/api/admin/blackouts/${blackoutRes.data.id}`, {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(delBlackout.status, 200);
+
+    const firstBooking = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.3.2',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: startJalali,
+        nights: 3,
+        full_name: 'حسین کریمی',
+        national_id: nid,
+        personnel_code: 'EMP-701',
+        mobile: '09140000701',
+        province: 'فارس',
+        guests_count: 2,
+      }),
+    });
+    assert.equal(firstBooking.status, 201);
+
+    // Grant +1 extra_quota exception for targetYear
+    const excRes = await apiJson('/api/admin/exceptions', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({
+        national_id: nid,
+        jalali_year: targetYear,
+        exception_type: 'extra_quota',
+        delta_quota: 1,
+        reason: 'ماموریت ویژه اداری',
+      }),
+    });
+    assert.equal(excRes.status, 201);
+
+    const eligWithExc = await apiJson('/api/bookings/check-eligibility', {
+      method: 'POST',
+      fakeIp: '10.10.3.3',
+      body: JSON.stringify({ national_id: nid, jalali_year: targetYear }),
+    });
+    assert.equal(eligWithExc.data.eligible, true);
+    assert.equal(eligWithExc.data.allowed, 2);
+
+    // Revoke exception -> eligibility immediately drops back to blocked (1 used / 1 allowed)
+    const revRes = await apiJson(`/api/admin/exceptions/${excRes.data.id}/revoke`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: JSON.stringify({ reason: 'پایان ماموریت' }),
+    });
+    assert.equal(revRes.status, 200);
+
+    const eligAfterRevoke = await apiJson('/api/bookings/check-eligibility', {
+      method: 'POST',
+      fakeIp: '10.10.3.4',
+      body: JSON.stringify({ national_id: nid, jalali_year: targetYear }),
+    });
+    assert.equal(eligAfterRevoke.data.eligible, false);
+    assert.equal(eligAfterRevoke.data.allowed, 1);
+  });
+
+  it('enforces RBAC role boundaries across auditor, operator, and super_admin', async () => {
+    const createAuditor = await apiJson('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({
+        username: 'auditor_user',
+        full_name: 'ناظر سیستم',
+        role: 'auditor',
+        password: 'AuditorPass#1405',
+      }),
+    });
+    assert.equal(createAuditor.status, 201);
+
+    const loginAuditor = await apiJson('/api/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'auditor_user', password: 'AuditorPass#1405' }),
+    });
+    assert.equal(loginAuditor.status, 200);
+    const auditorToken = loginAuditor.data.token;
+
+    // Auditor can read overview
+    const ov = await apiJson('/api/admin/overview', { token: auditorToken });
+    assert.equal(ov.status, 200);
+
+    // Auditor CANNOT mutate settings or create blackouts or manage users
+    const deniedSettings = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: auditorToken,
+      body: JSON.stringify({ allow_self_cancel: false }),
+    });
+    assert.equal(deniedSettings.status, 403);
+
+    const deniedUsers = await apiJson('/api/admin/users', { token: auditorToken });
+    assert.equal(deniedUsers.status, 403);
+  });
+
+  it('serializes parallel concurrent booking attempts atomically with zero double-booking', async () => {
+    const targetYear = todayJy + 1;
+    const targetJalali = `${targetYear}-04-05`;
+
+    // Batch A: 10 distinct colleagues racing for the exact same dates in villa 1
+    const racers = Array.from({ length: 10 }, (_, idx) => {
+      const nid = makeValidNationalId(500 + idx);
+      return apiJson('/api/bookings', {
+        method: 'POST',
+        fakeIp: `10.20.0.${idx + 1}`,
+        body: JSON.stringify({
+          villa_id: 1,
+          checkin_jalali: targetJalali,
+          nights: 3,
+          full_name: `همکار همزمان ${idx + 1}`,
+          national_id: nid,
+          personnel_code: `RACE-${500 + idx}`,
+          mobile: `091500005${String(idx).padStart(2, '0')}`,
+          province: 'خراسان رضوی',
+          guests_count: 2,
+        }),
+      });
+    });
+
+    const raceResults = await Promise.all(racers);
+    const created = raceResults.filter((r) => r.status === 201);
+    const conflicts = raceResults.filter((r) => r.status === 409);
+
+    assert.equal(created.length, 1, `Expected strictly 1 winner, got ${created.length}`);
+    assert.equal(conflicts.length, 9, `Expected strictly 9 conflicts, got ${conflicts.length}`);
+
+    // Batch B: Same colleague racing 6 parallel requests on DIFFERENT available dates in targetYear-05
+    const selfNid = makeValidNationalId(777);
+    const selfRacers = Array.from({ length: 6 }, (_, idx) => {
+      const day = String(1 + idx * 5).padStart(2, '0');
+      return apiJson('/api/bookings', {
+        method: 'POST',
+        fakeIp: `10.30.0.${idx + 1}`,
+        body: JSON.stringify({
+          villa_id: 1,
+          checkin_jalali: `${targetYear}-05-${day}`,
+          nights: 3,
+          full_name: 'کاربر تست همزمانی سهمیه',
+          national_id: selfNid,
+          personnel_code: 'SELF-777',
+          mobile: '09160000777',
+          province: 'تهران',
+          guests_count: 2,
+        }),
+      });
+    });
+
+    const selfResults = await Promise.all(selfRacers);
+    const selfCreated = selfResults.filter((r) => r.status === 201);
+    const selfConflicts = selfResults.filter((r) => r.status === 409);
+
+    assert.equal(selfCreated.length, 1, `Expected strictly 1 quota win, got ${selfCreated.length}`);
+    assert.equal(selfConflicts.length, 5, `Expected strictly 5 quota rejections, got ${selfConflicts.length}`);
+  });
+});

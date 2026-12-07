@@ -1,0 +1,443 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_SITE_CONTENT } from '../src/shared/siteContentDefaults.ts';
+import type { SiteContent, SystemSettings, Villa } from '../src/shared/types.ts';
+
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+const rawDbPath = process.env.DB_PATH?.trim();
+const DB_PATH =
+  rawDbPath === ':memory:'
+    ? ':memory:'
+    : rawDbPath
+      ? path.resolve(rawDbPath)
+      : path.join(DATA_DIR, 'mashhad_villa.db');
+
+if (DB_PATH !== ':memory:') {
+  const dbParentDir = path.dirname(DB_PATH);
+  if (!fs.existsSync(dbParentDir)) {
+    fs.mkdirSync(dbParentDir, { recursive: true });
+  }
+}
+
+export const db = new DatabaseSync(DB_PATH);
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+  PRAGMA busy_timeout = 5000;
+`);
+
+export const DEFAULT_SETTINGS: SystemSettings = {
+  organization_name: 'سامانه سراسری رزرواسیون اقامتگاه‌های مشهد مقدس',
+  support_phone: '۰۵۱-۳۲۲۰۰۰۰۰',
+  default_nights: 3,
+  allow_custom_nights: false,
+  min_nights: 2,
+  max_nights: 5,
+  max_bookings_per_year: 1,
+  quota_scope: 'national_id_and_personnel',
+  enforce_strict_mobile_uniqueness: true,
+  enforce_whitelist: false,
+  booking_horizon_days: 365,
+  min_advance_days: 1,
+  auto_approve: true,
+  allow_same_day_turnover: true,
+  allow_self_cancel: true,
+  self_cancel_deadline_days: 3,
+  checkin_time: '۱۴:۰۰',
+  checkout_time: '۱۲:۰۰',
+  maintenance_mode: false,
+  announcement_banner: '',
+  site_content: DEFAULT_SITE_CONTENT,
+};
+
+export function initDatabase(): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS villas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      subtitle TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      distance_to_haram TEXT NOT NULL DEFAULT '',
+      capacity INTEGER NOT NULL DEFAULT 6,
+      bedrooms INTEGER NOT NULL DEFAULT 2,
+      area_sqm INTEGER NOT NULL DEFAULT 165,
+      amenities_json TEXT NOT NULL DEFAULT '[]',
+      image_url TEXT NOT NULL DEFAULT '',
+      gallery_json TEXT NOT NULL DEFAULT '[]',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS bookings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tracking_code TEXT NOT NULL UNIQUE,
+      villa_id INTEGER NOT NULL REFERENCES villas(id) ON DELETE RESTRICT,
+      jalali_year INTEGER NOT NULL,
+      checkin_jalali TEXT NOT NULL,
+      checkout_jalali TEXT NOT NULL,
+      checkin_iso TEXT NOT NULL,
+      checkout_iso TEXT NOT NULL,
+      nights INTEGER NOT NULL,
+      full_name TEXT NOT NULL,
+      national_id TEXT NOT NULL,
+      personnel_code TEXT NOT NULL,
+      mobile TEXT NOT NULL,
+      province TEXT NOT NULL,
+      department TEXT NOT NULL DEFAULT '',
+      guests_count INTEGER NOT NULL DEFAULT 1,
+      companion_names TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
+      cancel_reason TEXT,
+      idempotency_key TEXT,
+      client_ip TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Non-destructive migration if an existing database was created without 'rejected' or 'idempotency_key'
+  const bookingsTableMeta = db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bookings'`)
+    .get() as { sql: string } | undefined;
+
+  if (
+    bookingsTableMeta?.sql &&
+    (!bookingsTableMeta.sql.includes("'rejected'") || !bookingsTableMeta.sql.includes('idempotency_key'))
+  ) {
+    const hasIdemCol = bookingsTableMeta.sql.includes('idempotency_key');
+    db.exec(`PRAGMA foreign_keys = OFF;`);
+    db.exec(`BEGIN IMMEDIATE;`);
+    try {
+      db.exec(`
+        CREATE TABLE bookings_migrated (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          tracking_code TEXT NOT NULL UNIQUE,
+          villa_id INTEGER NOT NULL REFERENCES villas(id) ON DELETE RESTRICT,
+          jalali_year INTEGER NOT NULL,
+          checkin_jalali TEXT NOT NULL,
+          checkout_jalali TEXT NOT NULL,
+          checkin_iso TEXT NOT NULL,
+          checkout_iso TEXT NOT NULL,
+          nights INTEGER NOT NULL,
+          full_name TEXT NOT NULL,
+          national_id TEXT NOT NULL,
+          personnel_code TEXT NOT NULL,
+          mobile TEXT NOT NULL,
+          province TEXT NOT NULL,
+          department TEXT NOT NULL DEFAULT '',
+          guests_count INTEGER NOT NULL DEFAULT 1,
+          companion_names TEXT NOT NULL DEFAULT '',
+          notes TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
+          cancel_reason TEXT,
+          idempotency_key TEXT,
+          client_ip TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        INSERT INTO bookings_migrated (
+          id, tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
+          mobile, province, department, guests_count, companion_names, notes,
+          status, cancel_reason, idempotency_key, client_ip, created_at, updated_at
+        )
+        SELECT
+          id, tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
+          mobile, province, department, guests_count, companion_names, notes,
+          status, cancel_reason, ${hasIdemCol ? 'idempotency_key' : 'NULL'}, client_ip, created_at, updated_at
+        FROM bookings;
+
+        DROP TABLE bookings;
+        ALTER TABLE bookings_migrated RENAME TO bookings;
+      `);
+      db.exec(`COMMIT;`);
+    } catch (err) {
+      db.exec(`ROLLBACK;`);
+      throw err;
+    } finally {
+      db.exec(`PRAGMA foreign_keys = ON;`);
+    }
+  }
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_bookings_villa_dates
+      ON bookings (villa_id, status, checkin_iso, checkout_iso);
+
+    CREATE INDEX IF NOT EXISTS idx_bookings_year_nid
+      ON bookings (jalali_year, national_id, status);
+
+    CREATE INDEX IF NOT EXISTS idx_bookings_year_pcode
+      ON bookings (jalali_year, personnel_code, status);
+
+    CREATE INDEX IF NOT EXISTS idx_bookings_year_mobile
+      ON bookings (jalali_year, mobile, status);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_idempotency
+      ON bookings (idempotency_key)
+      WHERE idempotency_key IS NOT NULL AND idempotency_key != '';
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS employees (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      national_id TEXT NOT NULL UNIQUE,
+      personnel_code TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      mobile TEXT NOT NULL DEFAULT '',
+      province TEXT NOT NULL DEFAULT '',
+      department TEXT NOT NULL DEFAULT '',
+      extra_quota INTEGER NOT NULL DEFAULT 0,
+      is_blocked INTEGER NOT NULL DEFAULT 0,
+      block_reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS quota_exceptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      national_id TEXT NOT NULL,
+      personnel_code TEXT NOT NULL DEFAULT '',
+      full_name TEXT NOT NULL DEFAULT '',
+      jalali_year INTEGER NOT NULL,
+      exception_type TEXT NOT NULL CHECK (exception_type IN ('extra_quota', 'unblock', 'whitelist_bypass')),
+      delta_quota INTEGER NOT NULL DEFAULT 1,
+      reason TEXT NOT NULL,
+      granted_by TEXT NOT NULL DEFAULT 'admin',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      revoked_reason TEXT,
+      revoked_by TEXT,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_exceptions_nid_year
+      ON quota_exceptions (national_id, jalali_year, is_active);
+
+    CREATE TABLE IF NOT EXISTS blackout_dates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      villa_id INTEGER REFERENCES villas(id) ON DELETE CASCADE,
+      start_iso TEXT NOT NULL,
+      end_iso TEXT NOT NULL,
+      start_jalali TEXT NOT NULL,
+      end_jalali TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      actor_type TEXT NOT NULL CHECK (actor_type IN ('colleague', 'admin', 'system')),
+      actor_ref TEXT NOT NULL DEFAULT '',
+      national_id_masked TEXT NOT NULL DEFAULT '',
+      ip_address TEXT NOT NULL DEFAULT '',
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_credentials (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('super_admin', 'manager', 'operator', 'auditor')),
+      password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Automatically migrate legacy single-admin credential into admin_users ('admin' super_admin) if needed
+  const existingUsersCount = (
+    db.prepare(`SELECT COUNT(*) AS cnt FROM admin_users`).get() as { cnt: number }
+  ).cnt;
+  if (existingUsersCount === 0) {
+    const legacyAdmin = db
+      .prepare(`SELECT password_hash, salt, created_at, updated_at FROM admin_credentials WHERE id = 1`)
+      .get() as
+      | { password_hash: string; salt: string; created_at: string; updated_at: string }
+      | undefined;
+    if (legacyAdmin) {
+      db.prepare(`
+        INSERT OR IGNORE INTO admin_users (
+          username, full_name, role, password_hash, salt, is_active, created_at, updated_at
+        ) VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1, ?, ?)
+      `).run(legacyAdmin.password_hash, legacyAdmin.salt, legacyAdmin.created_at, legacyAdmin.updated_at);
+    }
+  }
+
+  const insertSettingStmt = db.prepare(
+    `INSERT OR IGNORE INTO settings (key, value_json) VALUES (?, ?)`,
+  );
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+    insertSettingStmt.run(k, JSON.stringify(v));
+  }
+
+  const villaCountRow = db.prepare(`SELECT COUNT(*) AS cnt FROM villas`).get() as { cnt: number };
+  if (villaCountRow.cnt === 0) {
+    db.prepare(`
+      INSERT INTO villas (
+        slug, name, subtitle, address, distance_to_haram,
+        capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'mashhad-firoozeh-villa',
+      'ویلای اختصاصی فیروزه رضوی',
+      'اقامتگاه حیاط‌دار با معماری ایرانی و دسترسی سریع به حرم مطهر',
+      'مشهد مقدس، خیابان امام رضا (ع)، کوچه شهیدان سعادتمند، پلاک ۱۴',
+      '۸ دقیقه تا باب‌الرضا (ع)',
+      6,
+      2,
+      185,
+      JSON.stringify([
+        '۲ خواب مستر با سرویس کامل',
+        'حیاط اختصاصی و آب‌نمای سنتی',
+        'آشپزخانه مجهز خانوادگی',
+        'پارکینگ مسقف اختصاصی',
+        'اینترنت پرسرعت و تلویزیون هوشمند',
+        'سرمایش و گرمایش مرکزی',
+        'نمازخانه و امکانات رفاهی زائر',
+        'سرویس منظم قبل از ورود هر کاروان',
+      ]),
+      '/src/assets/images/villa_firoozeh_exterior_1796632182868.jpg',
+      JSON.stringify([
+        '/src/assets/images/villa_firoozeh_exterior_1796632182868.jpg',
+        '/src/assets/images/villa_interior_living_1796632183843.jpg',
+        '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
+      ]),
+      1,
+    );
+  }
+}
+
+export function getSettings(): SystemSettings {
+  const rows = db.prepare(`SELECT key, value_json FROM settings`).all() as Array<{
+    key: string;
+    value_json: string;
+  }>;
+  const merged: Record<string, unknown> = {
+    ...DEFAULT_SETTINGS,
+    site_content: { ...DEFAULT_SITE_CONTENT },
+  };
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.value_json);
+      if (row.key === 'site_content' && parsed && typeof parsed === 'object') {
+        merged.site_content = {
+          ...DEFAULT_SITE_CONTENT,
+          ...(parsed as Partial<SiteContent>),
+          rules_items: Array.isArray((parsed as Partial<SiteContent>).rules_items)
+            ? (parsed as Partial<SiteContent>).rules_items!
+            : DEFAULT_SITE_CONTENT.rules_items,
+        };
+      } else {
+        merged[row.key] = parsed;
+      }
+    } catch {
+      // ignore malformed value
+    }
+  }
+  return merged as unknown as SystemSettings;
+}
+
+export function updateSettings(partial: Partial<SystemSettings>): SystemSettings {
+  const upsert = db.prepare(`
+    INSERT INTO settings (key, value_json, updated_at)
+    VALUES (?, ?, datetime('now'))
+    ON CONFLICT(key) DO UPDATE SET
+      value_json = excluded.value_json,
+      updated_at = datetime('now')
+  `);
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof SystemSettings>) {
+      if (partial[key] !== undefined) {
+        upsert.run(key, JSON.stringify(partial[key]));
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return getSettings();
+}
+
+export function mapVillaRow(row: Record<string, any>): Villa {
+  return {
+    id: Number(row.id),
+    slug: String(row.slug),
+    name: String(row.name),
+    subtitle: String(row.subtitle ?? ''),
+    address: String(row.address ?? ''),
+    distance_to_haram: String(row.distance_to_haram ?? ''),
+    capacity: Number(row.capacity),
+    bedrooms: Number(row.bedrooms),
+    area_sqm: Number(row.area_sqm),
+    amenities: safeJsonParse<string[]>(row.amenities_json, []),
+    image_url: String(row.image_url ?? ''),
+    gallery: safeJsonParse<string[]>(row.gallery_json, []),
+    is_active: Boolean(row.is_active),
+    created_at: String(row.created_at),
+  };
+}
+
+export function safeJsonParse<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string') return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeAuditLog(params: {
+  event_type: string;
+  actor_type: 'colleague' | 'admin' | 'system';
+  actor_ref?: string;
+  national_id_masked?: string;
+  ip_address?: string;
+  details: string;
+}): void {
+  db.prepare(`
+    INSERT INTO audit_logs (event_type, actor_type, actor_ref, national_id_masked, ip_address, details)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(
+    params.event_type,
+    params.actor_type,
+    params.actor_ref ?? '',
+    params.national_id_masked ?? '',
+    params.ip_address ?? '',
+    params.details,
+  );
+}
