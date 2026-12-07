@@ -529,7 +529,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       const existingIdem = db
         .prepare(`SELECT * FROM bookings WHERE idempotency_key = ?`)
         .get(idempotencyKey) as Record<string, any> | undefined;
-      if (existingIdem && String(existingIdem.national_id) === nationalId) {
+      if (existingIdem) {
+        if (String(existingIdem.national_id) !== nationalId) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: 'کلید ثبت تکراری قبلاً برای درخواست دیگری استفاده شده است.' });
+          return;
+        }
         const villaExisting = db
           .prepare(`SELECT * FROM villas WHERE id = ?`)
           .get(Number(existingIdem.villa_id)) as Record<string, any>;
@@ -2871,6 +2876,9 @@ process.on('uncaughtException', (err) => {
 
 async function startServer() {
   const port = Number(process.env.PORT) || 3000;
+  if (process.env.NODE_ENV === 'production' && (process.env.SESSION_SECRET?.trim().length ?? 0) < 32) {
+    throw new Error('Production requires SESSION_SECRET with at least 32 characters.');
+  }
   const distDir = path.resolve(process.cwd(), 'dist');
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distDir);
 
