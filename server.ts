@@ -2879,6 +2879,9 @@ async function startServer() {
   if (process.env.NODE_ENV === 'production' && (process.env.SESSION_SECRET?.trim().length ?? 0) < 32) {
     throw new Error('Production requires SESSION_SECRET with at least 32 characters.');
   }
+  if (process.env.NODE_ENV === 'production' && !isAdminConfigured()) {
+    throw new Error('Production requires ADMIN_PASSCODE for the initial administrator setup, or an existing administrator account.');
+  }
   const distDir = path.resolve(process.cwd(), 'dist');
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distDir);
 
