@@ -16,16 +16,25 @@ import {
 } from './server/db.ts';
 import { DEFAULT_SITE_CONTENT } from './src/shared/siteContentDefaults.ts';
 import {
+  authenticateAdminLogin,
   claimInitialAdminPassword,
   createRateLimiter,
   getClientIp,
   getEnvPasscode,
+  hashPasswordWithSalt,
   isAdminConfigured,
   issueAdminToken,
   requireAdmin,
-  updateAdminPasswordInDb,
-  verifyAdminPassword,
+  requireRoles,
+  updateUserPasswordInDb,
+  verifyPasswordScrypt,
 } from './server/auth.ts';
+import {
+  ALL_BOOKING_STATUSES,
+  CALENDAR_BLOCKING_STATUSES,
+  QUOTA_CONSUMING_STATUSES,
+  isQuotaConsumingStatus,
+} from './src/shared/bookingRules.ts';
 import {
   JALALI_MONTH_NAMES,
   addDaysIso,
@@ -50,9 +59,11 @@ import {
 } from './src/shared/validation.ts';
 import type {
   AdminBookingRecord,
+  AdminRole,
   AdminStats,
   BookingPublicReceipt,
   BookingStatus,
+  ExceptionType,
   SiteContent,
   SystemSettings,
 } from './src/shared/types.ts';
@@ -61,6 +72,7 @@ dotenv.config();
 initDatabase();
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 
@@ -68,6 +80,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 
@@ -145,6 +158,50 @@ function toPublicReceipt(
   };
 }
 
+const QUOTA_STATUS_SQL = QUOTA_CONSUMING_STATUSES.map((s) => `'${s}'`).join(', ');
+const BLOCKING_STATUS_SQL = CALENDAR_BLOCKING_STATUSES.map((s) => `'${s}'`).join(', ');
+
+function getActiveExceptionsForColleague(nationalId: string, jalaliYear: number) {
+  const rows = db
+    .prepare(
+      `SELECT * FROM quota_exceptions
+       WHERE national_id = ? AND jalali_year = ? AND is_active = 1
+       ORDER BY id DESC`,
+    )
+    .all(nationalId, jalaliYear) as Array<Record<string, any>>;
+
+  let extraDelta = 0;
+  let hasUnblock = false;
+  let hasWhitelistBypass = false;
+
+  for (const r of rows) {
+    if (r.exception_type === 'extra_quota') {
+      extraDelta += Math.max(0, Number(r.delta_quota || 0));
+    } else if (r.exception_type === 'unblock') {
+      hasUnblock = true;
+    } else if (r.exception_type === 'whitelist_bypass') {
+      hasWhitelistBypass = true;
+    }
+  }
+  return { rows, extraDelta, hasUnblock, hasWhitelistBypass };
+}
+
+function getAllowedQuotaForColleague(
+  settings: SystemSettings,
+  employeeRow: Record<string, any> | undefined,
+  nationalId: string,
+  jalaliYear: number,
+) {
+  const ex = getActiveExceptionsForColleague(nationalId, jalaliYear);
+  const base = settings.max_bookings_per_year;
+  const empExtra = employeeRow ? Number(employeeRow.extra_quota || 0) : 0;
+  return {
+    allowedQuota: Math.max(0, base + empExtra + ex.extraDelta),
+    hasUnblock: ex.hasUnblock,
+    hasWhitelistBypass: ex.hasWhitelistBypass,
+  };
+}
+
 function hasDateConflict(params: {
   villaId: number;
   checkinIso: string;
@@ -157,14 +214,14 @@ function hasDateConflict(params: {
   const bookingOverlapSql = allowSameDayTurnover
     ? `SELECT id FROM bookings
        WHERE villa_id = ?
-         AND status IN ('confirmed', 'pending', 'checked_in')
+         AND status IN (${BLOCKING_STATUS_SQL})
          AND id != ?
          AND checkin_iso < ?
          AND checkout_iso > ?
        LIMIT 1`
     : `SELECT id FROM bookings
        WHERE villa_id = ?
-         AND status IN ('confirmed', 'pending', 'checked_in')
+         AND status IN (${BLOCKING_STATUS_SQL})
          AND id != ?
          AND checkin_iso <= ?
          AND checkout_iso >= ?
@@ -238,7 +295,7 @@ app.get('/api/availability', (req, res) => {
       `SELECT checkin_iso, checkout_iso, checkin_jalali, checkout_jalali, status
        FROM bookings
        WHERE villa_id = ?
-         AND status IN ('confirmed', 'pending', 'checked_in')
+         AND status IN (${BLOCKING_STATUS_SQL})
          AND checkout_iso >= ?
          AND checkin_iso <= ?
        ORDER BY checkin_iso ASC`,
@@ -274,7 +331,14 @@ app.post('/api/bookings/check-eligibility', lookupLimiter, (req, res) => {
     .prepare(`SELECT * FROM employees WHERE national_id = ?`)
     .get(nationalId) as Record<string, any> | undefined;
 
-  if (emp && Boolean(emp.is_blocked)) {
+  const { allowedQuota, hasUnblock, hasWhitelistBypass } = getAllowedQuotaForColleague(
+    settings,
+    emp,
+    nationalId,
+    year,
+  );
+
+  if (emp && Boolean(emp.is_blocked) && !hasUnblock) {
     res.json({
       eligible: false,
       reason: emp.block_reason || 'امکان ثبت رزرو برای این کد ملی با دستور مدیریت مسدود شده است.',
@@ -282,7 +346,7 @@ app.post('/api/bookings/check-eligibility', lookupLimiter, (req, res) => {
     return;
   }
 
-  if (settings.enforce_whitelist) {
+  if (settings.enforce_whitelist && !hasWhitelistBypass) {
     if (!emp) {
       res.json({
         eligible: false,
@@ -299,11 +363,10 @@ app.post('/api/bookings/check-eligibility', lookupLimiter, (req, res) => {
     }
   }
 
-  const allowedQuota = settings.max_bookings_per_year + (emp ? Number(emp.extra_quota || 0) : 0);
   const existingByNid = db
     .prepare(
       `SELECT COUNT(*) AS cnt FROM bookings
-       WHERE jalali_year = ? AND national_id = ? AND status IN ('confirmed', 'pending', 'checked_in', 'completed')`,
+       WHERE jalali_year = ? AND national_id = ? AND status IN (${QUOTA_STATUS_SQL})`,
     )
     .get(year, nationalId) as { cnt: number };
 
@@ -321,7 +384,7 @@ app.post('/api/bookings/check-eligibility', lookupLimiter, (req, res) => {
     const existingByPcode = db
       .prepare(
         `SELECT COUNT(*) AS cnt FROM bookings
-         WHERE jalali_year = ? AND personnel_code = ? AND status IN ('confirmed', 'pending', 'checked_in', 'completed')`,
+         WHERE jalali_year = ? AND personnel_code = ? AND status IN (${QUOTA_STATUS_SQL})`,
       )
       .get(year, personnelCode) as { cnt: number };
 
@@ -374,6 +437,8 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   const guestsCount = Number(body.guests_count ?? 1);
   const companionNames = String(body.companion_names ?? '').trim().slice(0, 400);
   const notes = String(body.notes ?? '').trim().slice(0, 400);
+  const rawIdemKey = String(body.idempotency_key ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const idempotencyKey = rawIdemKey.length >= 8 ? rawIdemKey : null;
 
   // 1. Validate inputs
   if (!Number.isInteger(villaId) || villaId <= 0) {
@@ -437,6 +502,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   const checkoutIso = addDaysIso(checkinIso, effectiveNights);
   const checkoutJ = isoToJalali(checkoutIso);
   const checkoutJalali = formatJalaliString(checkoutJ.jy, checkoutJ.jm, checkoutJ.jd);
+  // Quota year is strictly bound to check-in Jalali year across the entire platform
   const jalaliYear = parsedCheckin.jy;
 
   const today = getTodayTehranJalali();
@@ -456,9 +522,26 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  // 2. Atomic Transaction (Anti-Bypass + Race-Condition Proof)
+  // 2. Atomic Transaction (Anti-Bypass + Race-Condition Proof + Idempotent)
   db.exec('BEGIN IMMEDIATE');
   try {
+    if (idempotencyKey) {
+      const existingIdem = db
+        .prepare(`SELECT * FROM bookings WHERE idempotency_key = ?`)
+        .get(idempotencyKey) as Record<string, any> | undefined;
+      if (existingIdem && String(existingIdem.national_id) === nationalId) {
+        const villaExisting = db
+          .prepare(`SELECT * FROM villas WHERE id = ?`)
+          .get(Number(existingIdem.villa_id)) as Record<string, any>;
+        db.exec('ROLLBACK');
+        res.status(200).json({
+          booking: toPublicReceipt(existingIdem, villaExisting, settings),
+          idempotent: true,
+        });
+        return;
+      }
+    }
+
     const villa = db
       .prepare(`SELECT * FROM villas WHERE id = ? AND is_active = 1`)
       .get(villaId) as Record<string, any> | undefined;
@@ -477,12 +560,19 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       return;
     }
 
-    // Check employee whitelist / blocklist
+    // Check employee whitelist / blocklist & year exceptions
     const employeeByNid = db
       .prepare(`SELECT * FROM employees WHERE national_id = ?`)
       .get(nationalId) as Record<string, any> | undefined;
 
-    if (employeeByNid && Boolean(employeeByNid.is_blocked)) {
+    const { allowedQuota, hasUnblock, hasWhitelistBypass } = getAllowedQuotaForColleague(
+      settings,
+      employeeByNid,
+      nationalId,
+      jalaliYear,
+    );
+
+    if (employeeByNid && Boolean(employeeByNid.is_blocked) && !hasUnblock) {
       db.exec('ROLLBACK');
       writeAuditLog({
         event_type: 'BLOCKED_USER_ATTEMPT',
@@ -498,7 +588,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       return;
     }
 
-    if (settings.enforce_whitelist) {
+    if (settings.enforce_whitelist && !hasWhitelistBypass) {
       if (!employeeByNid) {
         db.exec('ROLLBACK');
         writeAuditLog({
@@ -532,16 +622,13 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       }
     }
 
-    const allowedQuota =
-      settings.max_bookings_per_year + (employeeByNid ? Number(employeeByNid.extra_quota || 0) : 0);
-
-    // Anti-bypass check 1: National ID quota for Jalali Year
+    // Anti-bypass check 1: National ID active quota for Jalali Year
     const nidCount = (
       db
         .prepare(
           `SELECT COUNT(*) AS cnt FROM bookings
            WHERE jalali_year = ? AND national_id = ?
-             AND status IN ('confirmed', 'pending', 'checked_in', 'completed')`,
+             AND status IN (${QUOTA_STATUS_SQL})`,
         )
         .get(jalaliYear, nationalId) as { cnt: number }
     ).cnt;
@@ -557,7 +644,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
         details: `تلاش برای رزرو تکراری در سال ${jalaliYear} با کد ملی مسدود شد.`,
       });
       res.status(409).json({
-        error: `همکار گرامی، سهمیه سال ${toPersianDigits(jalaliYear)} برای این کد ملی (حداکثر ${toPersianDigits(allowedQuota)} نوبت) قبلاً ثبت شده است و امکان رزرو مجدد وجود ندارد.`,
+        error: `همکار گرامی، سهمیه سال ${toPersianDigits(jalaliYear)} برای این کد ملی (حداکثر ${toPersianDigits(allowedQuota)} نوبت فعال) قبلاً استفاده شده است و امکان رزرو مجدد وجود ندارد.`,
       });
       return;
     }
@@ -569,7 +656,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
           .prepare(
             `SELECT COUNT(*) AS cnt FROM bookings
              WHERE jalali_year = ? AND personnel_code = ?
-               AND status IN ('confirmed', 'pending', 'checked_in', 'completed')`,
+               AND status IN (${QUOTA_STATUS_SQL})`,
           )
           .get(jalaliYear, personnelCode) as { cnt: number }
       ).cnt;
@@ -598,7 +685,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
           .prepare(
             `SELECT COUNT(*) AS cnt FROM bookings
              WHERE jalali_year = ? AND mobile = ?
-               AND status IN ('confirmed', 'pending', 'checked_in', 'completed')`,
+               AND status IN (${QUOTA_STATUS_SQL})`,
           )
           .get(jalaliYear, mobile) as { cnt: number }
       ).cnt;
@@ -614,7 +701,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
           details: `تلاش برای ثبت رزرو مجدد در سال ${jalaliYear} با شماره موبایل تکراری مسدود شد.`,
         });
         res.status(409).json({
-          error: `با این شماره همراه در سال ${toPersianDigits(jalaliYear)} قبلاً رزرو ثبت شده است.`,
+          error: `با این شماره همراه در سال ${toPersianDigits(jalaliYear)} قبلاً رزرو فعال ثبت شده است.`,
         });
         return;
       }
@@ -647,8 +734,8 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
           tracking_code, villa_id, jalali_year,
           checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights,
           full_name, national_id, personnel_code, mobile, province, department,
-          guests_count, companion_names, notes, status, client_ip
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          guests_count, companion_names, notes, status, idempotency_key, client_ip
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         trackingCode,
@@ -669,6 +756,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
         companionNames,
         notes,
         initialStatus,
+        idempotencyKey,
         ip,
       );
 
@@ -734,6 +822,20 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
     return;
   }
 
+  const today = getTodayTehranJalali();
+  const emp = db
+    .prepare(`SELECT * FROM employees WHERE national_id = ?`)
+    .get(nationalId) as Record<string, any> | undefined;
+  const { allowedQuota } = getAllowedQuotaForColleague(settings, emp, nationalId, today.jy);
+  const usedCurrentYear = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM bookings
+         WHERE jalali_year = ? AND national_id = ? AND status IN (${QUOTA_STATUS_SQL})`,
+      )
+      .get(today.jy, nationalId) as { cnt: number }
+  ).cnt;
+
   const results = rows.map((row) => {
     const villa = db.prepare(`SELECT * FROM villas WHERE id = ?`).get(Number(row.villa_id)) as Record<
       string,
@@ -742,7 +844,15 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
     return toPublicReceipt(row, villa, settings);
   });
 
-  res.json({ bookings: results });
+  res.json({
+    bookings: results,
+    quota_summary: {
+      jalali_year: today.jy,
+      used: usedCurrentYear,
+      allowed: allowedQuota,
+      remaining: Math.max(0, allowedQuota - usedCurrentYear),
+    },
+  });
 });
 
 app.post('/api/bookings/self-cancel', lookupLimiter, (req, res) => {
@@ -781,7 +891,12 @@ app.post('/api/bookings/self-cancel', lookupLimiter, (req, res) => {
       return;
     }
 
-    if (row.status === 'cancelled' || row.status === 'completed' || row.status === 'checked_in') {
+    if (
+      row.status === 'cancelled' ||
+      row.status === 'rejected' ||
+      row.status === 'completed' ||
+      row.status === 'checked_in'
+    ) {
       db.exec('ROLLBACK');
       res.status(400).json({ error: 'این رزرو در وضعیت قابل لغو قرار ندارد.' });
       return;
@@ -833,7 +948,7 @@ app.get('/api/admin/auth/status', (_req, res) => {
 app.post('/api/admin/auth/bootstrap', loginLimiter, (req, res) => {
   const ip = getClientIp(req);
   if (isAdminConfigured()) {
-    res.status(409).json({ error: 'گذرواژه مدیریت قبلاً تنظیم شده است.' });
+    res.status(409).json({ error: 'حساب مدیریت قبلاً تنظیم شده است.' });
     return;
   }
 
@@ -843,14 +958,13 @@ app.post('/api/admin/auth/bootstrap', loginLimiter, (req, res) => {
     return;
   }
 
-  const ok = claimInitialAdminPassword(password, ip);
-  if (!ok) {
+  const session = claimInitialAdminPassword(password, ip);
+  if (!session) {
     res.status(409).json({ error: 'گذرواژه قبلاً توسط مدیر ثبت شده است.' });
     return;
   }
 
-  const session = issueAdminToken();
-  res.json(session);
+  res.json(issueAdminToken(session));
 });
 
 app.post('/api/admin/auth/login', loginLimiter, (req, res) => {
@@ -860,36 +974,42 @@ app.post('/api/admin/auth/login', loginLimiter, (req, res) => {
     return;
   }
 
+  const username = String(req.body?.username ?? 'admin').trim() || 'admin';
   const password = String(req.body?.password ?? '');
-  if (!verifyAdminPassword(password)) {
+  const session = authenticateAdminLogin(username, password);
+  if (!session) {
     writeAuditLog({
       event_type: 'ADMIN_LOGIN_FAILED',
       actor_type: 'admin',
-      actor_ref: 'login',
+      actor_ref: username.slice(0, 40),
       ip_address: ip,
-      details: 'تلاش ناموفق ورود به پنل مدیریت.',
+      details: `تلاش ناموفق ورود به پنل مدیریت با نام کاربری «${username.slice(0, 40)}».`,
     });
-    res.status(401).json({ error: 'گذرواژه وارد شده صحیح نیست.' });
+    res.status(401).json({ error: 'نام کاربری یا گذرواژه وارد شده صحیح نیست.' });
     return;
   }
 
   writeAuditLog({
     event_type: 'ADMIN_LOGIN_SUCCESS',
     actor_type: 'admin',
-    actor_ref: 'admin',
+    actor_ref: `${session.username} (${session.role})`,
     ip_address: ip,
-    details: 'ورود موفق به پنل مدیریت.',
+    details: `ورود موفق «${session.fullName}» به پنل مدیریت.`,
   });
 
-  const session = issueAdminToken();
-  res.json(session);
+  res.json(issueAdminToken(session));
+});
+
+app.get('/api/admin/auth/me', requireAdmin, (req, res) => {
+  res.json({ user: req.adminUser });
 });
 
 app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
   const ip = getClientIp(req);
-  if (getEnvPasscode()) {
+  const session = req.adminUser!;
+  if (session.userId === 0) {
     res.status(400).json({
-      error: 'گذرواژه از طریق متغیر محیطی ADMIN_PASSCODE مدیریت می‌شود و در سرور قابل تغییر نیست.',
+      error: 'این حساب از طریق متغیر محیطی ADMIN_PASSCODE مدیریت می‌شود و در سرور قابل تغییر نیست.',
     });
     return;
   }
@@ -897,7 +1017,11 @@ app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
   const currentPassword = String(req.body?.current_password ?? '');
   const newPassword = String(req.body?.new_password ?? '');
 
-  if (!verifyAdminPassword(currentPassword)) {
+  const row = db
+    .prepare(`SELECT password_hash, salt FROM admin_users WHERE id = ?`)
+    .get(session.userId) as { password_hash: string; salt: string } | undefined;
+
+  if (!row || !verifyPasswordScrypt(currentPassword, row.password_hash, row.salt)) {
     res.status(401).json({ error: 'گذرواژه فعلی صحیح نیست.' });
     return;
   }
@@ -907,7 +1031,136 @@ app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
     return;
   }
 
-  updateAdminPasswordInDb(newPassword, ip);
+  updateUserPasswordInDb(session, newPassword, ip);
+  res.json({ ok: true });
+});
+
+// ---------- ADMIN USERS & RBAC (super_admin) ----------
+
+app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), (_req, res) => {
+  const users = db
+    .prepare(
+      `SELECT id, username, full_name, role, is_active, created_at, updated_at
+       FROM admin_users ORDER BY id ASC`,
+    )
+    .all()
+    .map((u: Record<string, any>) => ({
+      ...u,
+      is_active: Boolean(u.is_active),
+    }));
+  res.json({ users });
+});
+
+app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, res) => {
+  const ip = getClientIp(req);
+  const actor = req.adminUser!;
+  const username = normalizeDigits(String(req.body?.username ?? '')).trim().toLowerCase();
+  const fullName = String(req.body?.full_name ?? '').trim().slice(0, 80);
+  const role = String(req.body?.role ?? '') as AdminRole;
+  const password = String(req.body?.password ?? '');
+
+  if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
+    res.status(400).json({
+      error: 'نام کاربری باید بین ۳ تا ۳۲ کاراکتر انگلیسی (حروف، اعداد، نقطه یا خط تیره) باشد.',
+    });
+    return;
+  }
+  if (fullName.length < 2) {
+    res.status(400).json({ error: 'نام و نام خانوادگی کاربر الزامی است.' });
+    return;
+  }
+  if (!['super_admin', 'manager', 'operator', 'auditor'].includes(role)) {
+    res.status(400).json({ error: 'نقش کاربری انتخاب‌شده معتبر نیست.' });
+    return;
+  }
+  if (password.length < 8 || password.length > 128) {
+    res.status(400).json({ error: 'گذرواژه کاربر باید حداقل ۸ کاراکتر باشد.' });
+    return;
+  }
+
+  const { hash, salt } = hashPasswordWithSalt(password);
+  try {
+    const ins = db
+      .prepare(
+        `INSERT INTO admin_users (username, full_name, role, password_hash, salt, is_active)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+      )
+      .run(username, fullName, role, hash, salt);
+
+    writeAuditLog({
+      event_type: 'ADMIN_USER_CREATED',
+      actor_type: 'admin',
+      actor_ref: `${actor.username} (${actor.role})`,
+      ip_address: ip,
+      details: `کاربر مدیریتی «${username}» با نقش ${role} ایجاد شد.`,
+    });
+
+    res.status(201).json({ id: Number(ins.lastInsertRowid) });
+  } catch {
+    res.status(409).json({ error: 'این نام کاربری قبلاً ثبت شده است.' });
+  }
+});
+
+app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (req, res) => {
+  const id = Number(req.params.id);
+  const ip = getClientIp(req);
+  const actor = req.adminUser!;
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'شناسه کاربر نامعتبر است.' });
+    return;
+  }
+
+  const target = db.prepare(`SELECT * FROM admin_users WHERE id = ?`).get(id) as
+    | Record<string, any>
+    | undefined;
+  if (!target) {
+    res.status(404).json({ error: 'کاربر یافت نشد.' });
+    return;
+  }
+
+  const nextRole = req.body?.role ? (String(req.body.role) as AdminRole) : (target.role as AdminRole);
+  const nextActive = req.body?.is_active !== undefined ? Boolean(req.body.is_active) : Boolean(target.is_active);
+  const nextFullName =
+    typeof req.body?.full_name === 'string' && req.body.full_name.trim()
+      ? req.body.full_name.trim().slice(0, 80)
+      : String(target.full_name);
+
+  if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
+    res.status(400).json({ error: 'نقش کاربری معتبر نیست.' });
+    return;
+  }
+
+  if (actor.userId === id && (!nextActive || nextRole !== 'super_admin')) {
+    res.status(400).json({ error: 'نمی‌توانید حساب مدیر کل فعلی خود را غیرفعال یا تنزل دهید.' });
+    return;
+  }
+
+  let nextHash = String(target.password_hash);
+  let nextSalt = String(target.salt);
+  if (typeof req.body?.password === 'string' && req.body.password.length > 0) {
+    if (req.body.password.length < 8 || req.body.password.length > 128) {
+      res.status(400).json({ error: 'گذرواژه جدید باید حداقل ۸ کاراکتر باشد.' });
+      return;
+    }
+    const derived = hashPasswordWithSalt(req.body.password);
+    nextHash = derived.hash;
+    nextSalt = derived.salt;
+  }
+
+  db.prepare(
+    `UPDATE admin_users
+     SET full_name = ?, role = ?, is_active = ?, password_hash = ?, salt = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(nextFullName, nextRole, nextActive ? 1 : 0, nextHash, nextSalt, id);
+
+  writeAuditLog({
+    event_type: 'ADMIN_USER_UPDATED',
+    actor_type: 'admin',
+    actor_ref: `${actor.username} (${actor.role})`,
+    ip_address: ip,
+    details: `مشخصات کاربر «${target.username}» به‌روزرسانی شد (نقش: ${nextRole}، فعال: ${nextActive ? 'بله' : 'خیر'}).`,
+  });
+
   res.json({ ok: true });
 });
 
@@ -916,15 +1169,22 @@ app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
   const today = getTodayTehranJalali();
   const year = Number(req.query.year || today.jy);
+  if (!Number.isInteger(year) || year < 1380 || year > 1450) {
+    res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
+    return;
+  }
 
   const allYear = db
     .prepare(`SELECT * FROM bookings WHERE jalali_year = ?`)
     .all(year) as Record<string, any>[];
 
-  const activeBookings = allYear.filter((b) => b.status !== 'cancelled');
-  const confirmed = allYear.filter((b) => b.status === 'confirmed' || b.status === 'checked_in' || b.status === 'completed');
+  const activeBookings = allYear.filter((b) => isQuotaConsumingStatus(String(b.status)));
+  const confirmed = allYear.filter(
+    (b) => b.status === 'confirmed' || b.status === 'checked_in' || b.status === 'completed',
+  );
   const pending = allYear.filter((b) => b.status === 'pending');
   const cancelled = allYear.filter((b) => b.status === 'cancelled');
+  const rejected = allYear.filter((b) => b.status === 'rejected');
 
   const occupiedNights = activeBookings.reduce((sum, b) => sum + Number(b.nights), 0);
   const activeVillasCount = Math.max(
@@ -932,6 +1192,7 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     (db.prepare(`SELECT COUNT(*) AS cnt FROM villas WHERE is_active = 1`).get() as { cnt: number }).cnt,
   );
   const totalCapacityNights = 365 * activeVillasCount;
+  const remainingCapacityNights = Math.max(0, totalCapacityNights - occupiedNights);
   const occupancyPct = Math.min(100, Math.round((occupiedNights / totalCapacityNights) * 100));
 
   const blockedAttempts = (
@@ -973,7 +1234,11 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     confirmed_bookings: confirmed.length,
     pending_bookings: pending.length,
     cancelled_bookings: cancelled.length,
+    rejected_bookings: rejected.length,
     occupied_nights_current_year: occupiedNights,
+    total_capacity_nights: totalCapacityNights,
+    remaining_capacity_nights: remainingCapacityNights,
+    active_villas_count: activeVillasCount,
     occupancy_percent_current_year: occupancyPct,
     blocked_attempts_count: blockedAttempts,
     current_jalali_year: year,
@@ -995,6 +1260,7 @@ app.get('/api/admin/bookings', requireAdmin, (req, res) => {
   const year = req.query.year ? Number(req.query.year) : null;
   const status = req.query.status ? String(req.query.status) : 'all';
   const villaId = req.query.villaId ? Number(req.query.villaId) : null;
+  const province = req.query.province ? String(req.query.province).trim() : '';
   const search = normalizeDigits(String(req.query.search ?? '')).trim().toLowerCase();
 
   const conditions: string[] = ['1=1'];
@@ -1004,13 +1270,17 @@ app.get('/api/admin/bookings', requireAdmin, (req, res) => {
     conditions.push('b.jalali_year = ?');
     params.push(year);
   }
-  if (status && status !== 'all') {
+  if (status && status !== 'all' && ALL_BOOKING_STATUSES.includes(status as BookingStatus)) {
     conditions.push('b.status = ?');
     params.push(status);
   }
   if (villaId && Number.isInteger(villaId)) {
     conditions.push('b.villa_id = ?');
     params.push(villaId);
+  }
+  if (province && province !== 'all') {
+    conditions.push('b.province = ?');
+    params.push(province);
   }
   if (search) {
     conditions.push(`(
@@ -1039,193 +1309,277 @@ app.get('/api/admin/bookings', requireAdmin, (req, res) => {
   res.json({ bookings: rows });
 });
 
-app.patch('/api/admin/bookings/:id/status', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
-  const newStatus = String(req.body?.status ?? '') as BookingStatus;
-  const cancelReason = req.body?.cancel_reason ? String(req.body.cancel_reason).trim().slice(0, 250) : null;
-  const ip = getClientIp(req);
+app.patch(
+  '/api/admin/bookings/:id/status',
+  requireAdmin,
+  requireRoles('super_admin', 'manager', 'operator'),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const newStatus = String(req.body?.status ?? '') as BookingStatus;
+    const cancelReason = req.body?.cancel_reason
+      ? String(req.body.cancel_reason).trim().slice(0, 250)
+      : null;
+    const ip = getClientIp(req);
+    const actor = req.adminUser!;
 
-  const validStatuses: BookingStatus[] = ['confirmed', 'pending', 'cancelled', 'checked_in', 'completed'];
-  if (!Number.isInteger(id) || id <= 0 || !validStatuses.includes(newStatus)) {
-    res.status(400).json({ error: 'درخواست تغییر وضعیت نامعتبر است.' });
-    return;
-  }
-
-  const settings = getSettings();
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const existing = db.prepare(`SELECT * FROM bookings WHERE id = ?`).get(id) as
-      | Record<string, any>
-      | undefined;
-    if (!existing) {
-      db.exec('ROLLBACK');
-      res.status(404).json({ error: 'رزرو یافت نشد.' });
+    if (!Number.isInteger(id) || id <= 0 || !ALL_BOOKING_STATUSES.includes(newStatus)) {
+      res.status(400).json({ error: 'درخواست تغییر وضعیت نامعتبر است.' });
       return;
     }
 
-    // If reactivating a cancelled booking, verify no date conflict!
-    if (existing.status === 'cancelled' && newStatus !== 'cancelled') {
-      const conflict = hasDateConflict({
-        villaId: Number(existing.villa_id),
-        checkinIso: String(existing.checkin_iso),
-        checkoutIso: String(existing.checkout_iso),
-        allowSameDayTurnover: settings.allow_same_day_turnover,
-        excludeBookingId: id,
-      });
-      if (conflict.conflictType) {
+    const settings = getSettings();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db.prepare(`SELECT * FROM bookings WHERE id = ?`).get(id) as
+        | Record<string, any>
+        | undefined;
+      if (!existing) {
         db.exec('ROLLBACK');
-        res.status(409).json({ error: conflict.reason });
+        res.status(404).json({ error: 'رزرو یافت نشد.' });
         return;
       }
-    }
 
-    db.prepare(
-      `UPDATE bookings
-       SET status = ?, cancel_reason = ?, updated_at = datetime('now')
-       WHERE id = ?`,
-    ).run(newStatus, newStatus === 'cancelled' ? cancelReason : null, id);
+      const wasFree = !isQuotaConsumingStatus(String(existing.status));
+      const willConsume = isQuotaConsumingStatus(newStatus);
 
-    writeAuditLog({
-      event_type: 'ADMIN_BOOKING_STATUS_CHANGED',
-      actor_type: 'admin',
-      actor_ref: String(existing.tracking_code),
-      national_id_masked: maskNationalId(String(existing.national_id)),
-      ip_address: ip,
-      details: `وضعیت رزرو از ${existing.status} به ${newStatus} تغییر یافت.${cancelReason ? ` دلیل: ${cancelReason}` : ''}`,
-    });
+      // If reactivating a cancelled/rejected booking, verify BOTH annual quota and date conflict!
+      if (wasFree && willConsume) {
+        const emp = db
+          .prepare(`SELECT * FROM employees WHERE national_id = ?`)
+          .get(String(existing.national_id)) as Record<string, any> | undefined;
+        const { allowedQuota } = getAllowedQuotaForColleague(
+          settings,
+          emp,
+          String(existing.national_id),
+          Number(existing.jalali_year),
+        );
 
-    db.exec('COMMIT');
-  res.json({ ok: true });
-  } catch (err) {
-    db.exec('ROLLBACK');
-    console.error('Admin status change error:', err);
-    res.status(500).json({ error: 'خطا در به‌روزرسانی وضعیت رزرو.' });
-  }
-});
+        const activeCount = (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND national_id = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            )
+            .get(Number(existing.jalali_year), String(existing.national_id), id) as { cnt: number }
+        ).cnt;
 
-app.put('/api/admin/bookings/:id', requireAdmin, (req, res) => {
-  const id = Number(req.params.id);
-  const ip = getClientIp(req);
-  if (!Number.isInteger(id) || id <= 0) {
-    res.status(400).json({ error: 'شناسه رزرو نامعتبر است.' });
-    return;
-  }
+        if (activeCount >= allowedQuota) {
+          db.exec('ROLLBACK');
+          res.status(409).json({
+            error: `همکار مورد نظر هم‌اکنون در سال ${toPersianDigits(existing.jalali_year)} رزرو فعال دیگری دارد و امکان فعال‌سازی مجدد این درخواست وجود ندارد.`,
+          });
+          return;
+        }
 
-  const settings = getSettings();
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const existing = db.prepare(`SELECT * FROM bookings WHERE id = ?`).get(id) as
-      | Record<string, any>
-      | undefined;
-    if (!existing) {
-      db.exec('ROLLBACK');
-      res.status(404).json({ error: 'رزرو یافت نشد.' });
-      return;
-    }
+        const conflict = hasDateConflict({
+          villaId: Number(existing.villa_id),
+          checkinIso: String(existing.checkin_iso),
+          checkoutIso: String(existing.checkout_iso),
+          allowSameDayTurnover: settings.allow_same_day_turnover,
+          excludeBookingId: id,
+        });
+        if (conflict.conflictType) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: conflict.reason });
+          return;
+        }
+      }
 
-    const villaId = req.body?.villa_id ? Number(req.body.villa_id) : Number(existing.villa_id);
-    const checkinJalali = normalizeDigits(
-      String(req.body?.checkin_jalali ?? existing.checkin_jalali),
-    ).trim();
-    const nights = req.body?.nights !== undefined ? Number(req.body.nights) : Number(existing.nights);
-    const fullName = String(req.body?.full_name ?? existing.full_name).trim();
-    const province = String(req.body?.province ?? existing.province).trim();
-    const department = String(req.body?.department ?? existing.department).trim();
-    const guestsCount =
-      req.body?.guests_count !== undefined
-        ? Number(req.body.guests_count)
-        : Number(existing.guests_count);
-    const notes = String(req.body?.notes ?? existing.notes).trim().slice(0, 400);
+      const storedReason =
+        newStatus === 'cancelled' || newStatus === 'rejected'
+          ? cancelReason || (newStatus === 'rejected' ? 'رد توسط مدیریت' : 'لغو توسط مدیریت')
+          : null;
 
-    const parsed = parseJalaliString(checkinJalali);
-    if (!parsed || !Number.isInteger(nights) || nights < 1 || nights > 30) {
-      db.exec('ROLLBACK');
-      res.status(400).json({ error: 'تاریخ ورود یا تعداد شب معتبر نیست.' });
-      return;
-    }
+      db.prepare(
+        `UPDATE bookings
+         SET status = ?, cancel_reason = ?, updated_at = datetime('now')
+         WHERE id = ?`,
+      ).run(newStatus, storedReason, id);
 
-    const villa = db.prepare(`SELECT * FROM villas WHERE id = ?`).get(villaId) as
-      | Record<string, any>
-      | undefined;
-    if (!villa) {
-      db.exec('ROLLBACK');
-      res.status(404).json({ error: 'اقامتگاه انتخاب‌شده یافت نشد.' });
-      return;
-    }
-
-    if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > Number(villa.capacity)) {
-      db.exec('ROLLBACK');
-      res.status(400).json({
-        error: `تعداد نفرات باید بین ۱ تا ${toPersianDigits(villa.capacity)} نفر باشد.`,
+      writeAuditLog({
+        event_type: 'ADMIN_BOOKING_STATUS_CHANGED',
+        actor_type: 'admin',
+        actor_ref: `${actor.username} (${actor.role})`,
+        national_id_masked: maskNationalId(String(existing.national_id)),
+        ip_address: ip,
+        details: `وضعیت رزرو ${existing.tracking_code} از ${existing.status} به ${newStatus} تغییر یافت.${storedReason ? ` دلیل: ${storedReason}` : ''}`,
       });
+
+      db.exec('COMMIT');
+      res.json({ ok: true });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      console.error('Admin status change error:', err);
+      res.status(500).json({ error: 'خطا در به‌روزرسانی وضعیت رزرو.' });
+    }
+  },
+);
+
+app.put(
+  '/api/admin/bookings/:id',
+  requireAdmin,
+  requireRoles('super_admin', 'manager', 'operator'),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const ip = getClientIp(req);
+    const actor = req.adminUser!;
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'شناسه رزرو نامعتبر است.' });
       return;
     }
 
-    const checkinIso = jalaliToIso(parsed.jy, parsed.jm, parsed.jd);
-    const checkoutIso = addDaysIso(checkinIso, nights);
-    const checkoutJ = isoToJalali(checkoutIso);
-    const checkoutJalali = formatJalaliString(checkoutJ.jy, checkoutJ.jm, checkoutJ.jd);
+    const settings = getSettings();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db.prepare(`SELECT * FROM bookings WHERE id = ?`).get(id) as
+        | Record<string, any>
+        | undefined;
+      if (!existing) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'رزرو یافت نشد.' });
+        return;
+      }
 
-    if (existing.status !== 'cancelled') {
-      const conflict = hasDateConflict({
+      const villaId = req.body?.villa_id ? Number(req.body.villa_id) : Number(existing.villa_id);
+      const checkinJalali = normalizeDigits(
+        String(req.body?.checkin_jalali ?? existing.checkin_jalali),
+      ).trim();
+      const nights =
+        req.body?.nights !== undefined ? Number(req.body.nights) : Number(existing.nights);
+      const fullName = String(req.body?.full_name ?? existing.full_name).trim();
+      const province = String(req.body?.province ?? existing.province).trim();
+      const department = String(req.body?.department ?? existing.department).trim();
+      const guestsCount =
+        req.body?.guests_count !== undefined
+          ? Number(req.body.guests_count)
+          : Number(existing.guests_count);
+      const notes = String(req.body?.notes ?? existing.notes).trim().slice(0, 400);
+
+      const parsed = parseJalaliString(checkinJalali);
+      if (!parsed || !Number.isInteger(nights) || nights < 1 || nights > 30) {
+        db.exec('ROLLBACK');
+        res.status(400).json({ error: 'تاریخ ورود یا تعداد شب معتبر نیست.' });
+        return;
+      }
+
+      const villa = db.prepare(`SELECT * FROM villas WHERE id = ?`).get(villaId) as
+        | Record<string, any>
+        | undefined;
+      if (!villa) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'اقامتگاه انتخاب‌شده یافت نشد.' });
+        return;
+      }
+
+      if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > Number(villa.capacity)) {
+        db.exec('ROLLBACK');
+        res.status(400).json({
+          error: `تعداد نفرات باید بین ۱ تا ${toPersianDigits(villa.capacity)} نفر باشد.`,
+        });
+        return;
+      }
+
+      const checkinIso = jalaliToIso(parsed.jy, parsed.jm, parsed.jd);
+      const checkoutIso = addDaysIso(checkinIso, nights);
+      const checkoutJ = isoToJalali(checkoutIso);
+      const checkoutJalali = formatJalaliString(checkoutJ.jy, checkoutJ.jm, checkoutJ.jd);
+
+      // Enforce annual quota if moving an active booking across Jalali years
+      if (parsed.jy !== Number(existing.jalali_year) && isQuotaConsumingStatus(String(existing.status))) {
+        const emp = db
+          .prepare(`SELECT * FROM employees WHERE national_id = ?`)
+          .get(String(existing.national_id)) as Record<string, any> | undefined;
+        const { allowedQuota } = getAllowedQuotaForColleague(
+          settings,
+          emp,
+          String(existing.national_id),
+          parsed.jy,
+        );
+        const countTargetYear = (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND national_id = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            )
+            .get(parsed.jy, String(existing.national_id), id) as { cnt: number }
+        ).cnt;
+
+        if (countTargetYear >= allowedQuota) {
+          db.exec('ROLLBACK');
+          res.status(409).json({
+            error: `این همکار در سال مقصد (${toPersianDigits(parsed.jy)}) سهمیه خود را مصرف کرده است.`,
+          });
+          return;
+        }
+      }
+
+      if (isQuotaConsumingStatus(String(existing.status))) {
+        const conflict = hasDateConflict({
+          villaId,
+          checkinIso,
+          checkoutIso,
+          allowSameDayTurnover: settings.allow_same_day_turnover,
+          excludeBookingId: id,
+        });
+        if (conflict.conflictType) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: conflict.reason });
+          return;
+        }
+      }
+
+      db.prepare(
+        `UPDATE bookings
+         SET villa_id = ?, jalali_year = ?, checkin_jalali = ?, checkout_jalali = ?,
+             checkin_iso = ?, checkout_iso = ?, nights = ?, full_name = ?,
+             province = ?, department = ?, guests_count = ?, notes = ?, updated_at = datetime('now')
+         WHERE id = ?`,
+      ).run(
         villaId,
+        parsed.jy,
+        checkinJalali,
+        checkoutJalali,
         checkinIso,
         checkoutIso,
-        allowSameDayTurnover: settings.allow_same_day_turnover,
-        excludeBookingId: id,
+        nights,
+        fullName,
+        province,
+        department,
+        guestsCount,
+        notes,
+        id,
+      );
+
+      writeAuditLog({
+        event_type: 'ADMIN_BOOKING_RESCHEDULED',
+        actor_type: 'admin',
+        actor_ref: `${actor.username} (${actor.role})`,
+        national_id_masked: maskNationalId(String(existing.national_id)),
+        ip_address: ip,
+        details: `رزرو ${existing.tracking_code} به تاریخ ${checkinJalali} تا ${checkoutJalali} (${nights} شب) ویرایش شد.`,
       });
-      if (conflict.conflictType) {
-        db.exec('ROLLBACK');
-        res.status(409).json({ error: conflict.reason });
-        return;
-      }
+
+      db.exec('COMMIT');
+      res.json({ ok: true });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      console.error('Reschedule error:', err);
+      res.status(500).json({ error: 'خطا در ویرایش رزرو.' });
     }
-
-    db.prepare(
-      `UPDATE bookings
-       SET villa_id = ?, jalali_year = ?, checkin_jalali = ?, checkout_jalali = ?,
-           checkin_iso = ?, checkout_iso = ?, nights = ?, full_name = ?,
-           province = ?, department = ?, guests_count = ?, notes = ?, updated_at = datetime('now')
-       WHERE id = ?`,
-    ).run(
-      villaId,
-      parsed.jy,
-      checkinJalali,
-      checkoutJalali,
-      checkinIso,
-      checkoutIso,
-      nights,
-      fullName,
-      province,
-      department,
-      guestsCount,
-      notes,
-      id,
-    );
-
-    writeAuditLog({
-      event_type: 'ADMIN_BOOKING_RESCHEDULED',
-      actor_type: 'admin',
-      actor_ref: String(existing.tracking_code),
-      national_id_masked: maskNationalId(String(existing.national_id)),
-      ip_address: ip,
-      details: `رزرو به تاریخ ${checkinJalali} تا ${checkoutJalali} (${nights} شب) ویرایش شد.`,
-    });
-
-    db.exec('COMMIT');
-    res.json({ ok: true });
-  } catch (err) {
-    db.exec('ROLLBACK');
-    console.error('Reschedule error:', err);
-    res.status(500).json({ error: 'خطا در ویرایش رزرو.' });
-  }
-});
+  },
+);
 
 app.get('/api/admin/settings', requireAdmin, (_req, res) => {
   res.json({ settings: getSettings() });
 });
 
-app.put('/api/admin/settings', requireAdmin, (req, res) => {
+app.put(
+  '/api/admin/settings',
+  requireAdmin,
+  requireRoles('super_admin', 'manager'),
+  (req, res) => {
   const ip = getClientIp(req);
   const body = req.body ?? {};
 
@@ -1334,10 +1688,11 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   }
 
   const updated = updateSettings(patch);
+  const actor = req.adminUser!;
   writeAuditLog({
     event_type: 'SETTINGS_UPDATED',
     actor_type: 'admin',
-    actor_ref: 'admin',
+    actor_ref: `${actor.username} (${actor.role})`,
     ip_address: ip,
     details: 'تنظیمات و محتوای سامانه از پنل مدیریت به‌روزرسانی شد.',
   });
@@ -1345,7 +1700,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   res.json({ settings: updated });
 });
 
-app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
+app.post('/api/admin/upload-image', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const ip = getClientIp(req);
   const raw = String(req.body?.dataBase64 ?? '').trim();
   if (!raw) {
@@ -1376,16 +1731,149 @@ app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
   fs.writeFileSync(targetPath, buf);
   const publicUrl = `/uploads/${fileName}`;
 
+  const actor = req.adminUser!;
   writeAuditLog({
     event_type: 'ADMIN_IMAGE_UPLOADED',
     actor_type: 'admin',
-    actor_ref: fileName,
+    actor_ref: `${actor.username} (${actor.role})`,
     ip_address: ip,
     details: `تصویر جدید در سامانه بارگذاری شد (${publicUrl}).`,
   });
 
   res.status(201).json({ url: publicUrl });
 });
+
+// Quota exceptions management with mandatory reason & audit history
+app.get('/api/admin/exceptions', requireAdmin, (req, res) => {
+  const year = req.query.year ? Number(req.query.year) : null;
+  const rows = year
+    ? db
+        .prepare(`SELECT * FROM quota_exceptions WHERE jalali_year = ? ORDER BY id DESC LIMIT 1000`)
+        .all(year)
+    : db.prepare(`SELECT * FROM quota_exceptions ORDER BY id DESC LIMIT 1000`).all();
+
+  res.json({
+    exceptions: rows.map((r: Record<string, any>) => ({
+      ...r,
+      is_active: Boolean(r.is_active),
+    })),
+  });
+});
+
+app.post(
+  '/api/admin/exceptions',
+  requireAdmin,
+  requireRoles('super_admin', 'manager'),
+  (req, res) => {
+    const ip = getClientIp(req);
+    const actor = req.adminUser!;
+    const nationalId = normalizeNationalId(String(req.body?.national_id ?? ''));
+    const personnelCode = normalizePersonnelCode(String(req.body?.personnel_code ?? ''));
+    const fullName = String(req.body?.full_name ?? '').trim().slice(0, 80);
+    const jalaliYear = Number(req.body?.jalali_year ?? getTodayTehranJalali().jy);
+    const exceptionType = String(req.body?.exception_type ?? '') as ExceptionType;
+    const deltaQuota = Number(req.body?.delta_quota ?? 1);
+    const reason = String(req.body?.reason ?? '').trim().slice(0, 300);
+
+    if (!isValidIranianNationalId(nationalId)) {
+      res.status(400).json({ error: 'کد ملی واردشده معتبر نیست.' });
+      return;
+    }
+    if (!Number.isInteger(jalaliYear) || jalaliYear < 1400 || jalaliYear > 1450) {
+      res.status(400).json({ error: 'سال شمسی استثنا معتبر نیست.' });
+      return;
+    }
+    if (!['extra_quota', 'unblock', 'whitelist_bypass'].includes(exceptionType)) {
+      res.status(400).json({ error: 'نوع استثنا نامعتبر است.' });
+      return;
+    }
+    if (reason.length < 3) {
+      res.status(400).json({ error: 'ثبت دلیل مشخص برای اعمال استثنا الزامی است.' });
+      return;
+    }
+    const safeDelta =
+      exceptionType === 'extra_quota'
+        ? Number.isInteger(deltaQuota) && deltaQuota >= 1 && deltaQuota <= 5
+          ? deltaQuota
+          : 1
+        : 0;
+
+    const emp = db
+      .prepare(`SELECT full_name, personnel_code FROM employees WHERE national_id = ?`)
+      .get(nationalId) as { full_name: string; personnel_code: string } | undefined;
+
+    const ins = db
+      .prepare(
+        `INSERT INTO quota_exceptions (
+          national_id, personnel_code, full_name, jalali_year, exception_type,
+          delta_quota, reason, granted_by, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      )
+      .run(
+        nationalId,
+        personnelCode || emp?.personnel_code || '',
+        fullName || emp?.full_name || '',
+        jalaliYear,
+        exceptionType,
+        safeDelta,
+        reason,
+        `${actor.username} (${actor.role})`,
+      );
+
+    writeAuditLog({
+      event_type: 'QUOTA_EXCEPTION_GRANTED',
+      actor_type: 'admin',
+      actor_ref: `${actor.username} (${actor.role})`,
+      national_id_masked: maskNationalId(nationalId),
+      ip_address: ip,
+      details: `استثنای ${exceptionType} برای سال ${jalaliYear} ثبت شد. دلیل: ${reason}`,
+    });
+
+    res.status(201).json({ id: Number(ins.lastInsertRowid) });
+  },
+);
+
+app.patch(
+  '/api/admin/exceptions/:id/revoke',
+  requireAdmin,
+  requireRoles('super_admin', 'manager'),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const ip = getClientIp(req);
+    const actor = req.adminUser!;
+    const revokedReason = String(req.body?.reason ?? 'لغو استثنا توسط مدیریت').trim().slice(0, 250);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'شناسه استثنا نامعتبر است.' });
+      return;
+    }
+
+    const row = db.prepare(`SELECT * FROM quota_exceptions WHERE id = ?`).get(id) as
+      | Record<string, any>
+      | undefined;
+    if (!row) {
+      res.status(404).json({ error: 'رکورد استثنا یافت نشد.' });
+      return;
+    }
+
+    db.prepare(
+      `UPDATE quota_exceptions
+       SET is_active = 0, revoked_reason = ?, revoked_by = ?, revoked_at = datetime('now')
+       WHERE id = ?`,
+    ).run(revokedReason, `${actor.username} (${actor.role})`, id);
+
+    writeAuditLog({
+      event_type: 'QUOTA_EXCEPTION_REVOKED',
+      actor_type: 'admin',
+      actor_ref: `${actor.username} (${actor.role})`,
+      national_id_masked: maskNationalId(String(row.national_id)),
+      ip_address: ip,
+      details: `استثنای شماره ${id} لغو شد. علت: ${revokedReason}`,
+    });
+
+    res.json({ ok: true });
+  },
+);
 
 // Blackout dates management
 app.get('/api/admin/blackouts', requireAdmin, (_req, res) => {
@@ -1400,8 +1888,9 @@ app.get('/api/admin/blackouts', requireAdmin, (_req, res) => {
   res.json({ blackouts: rows });
 });
 
-app.post('/api/admin/blackouts', requireAdmin, (req, res) => {
+app.post('/api/admin/blackouts', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const ip = getClientIp(req);
+  const actor = req.adminUser!;
   const villaId = req.body?.villa_id ? Number(req.body.villa_id) : null;
   const startJalali = normalizeDigits(String(req.body?.start_jalali ?? '')).trim();
   const endJalali = normalizeDigits(String(req.body?.end_jalali ?? '')).trim();
@@ -1431,7 +1920,7 @@ app.post('/api/admin/blackouts', requireAdmin, (req, res) => {
   writeAuditLog({
     event_type: 'BLACKOUT_ADDED',
     actor_type: 'admin',
-    actor_ref: 'admin',
+    actor_ref: `${actor.username} (${actor.role})`,
     ip_address: ip,
     details: `بازه ${startJalali} تا ${endJalali} مسدود شد. دلیل: ${reason || 'نامشخص'}`,
   });
@@ -1439,9 +1928,10 @@ app.post('/api/admin/blackouts', requireAdmin, (req, res) => {
   res.status(201).json({ id: Number(result.lastInsertRowid) });
 });
 
-app.delete('/api/admin/blackouts/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/blackouts/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
+  const actor = req.adminUser!;
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'شناسه نامعتبر است.' });
     return;
@@ -1450,7 +1940,7 @@ app.delete('/api/admin/blackouts/:id', requireAdmin, (req, res) => {
   writeAuditLog({
     event_type: 'BLACKOUT_REMOVED',
     actor_type: 'admin',
-    actor_ref: 'admin',
+    actor_ref: `${actor.username} (${actor.role})`,
     ip_address: ip,
     details: `مسدودسازی تاریخ شماره ${id} حذف شد.`,
   });
@@ -1478,7 +1968,7 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   });
 });
 
-app.post('/api/admin/employees', requireAdmin, (req, res) => {
+app.post('/api/admin/employees', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const ip = getClientIp(req);
   const nationalId = normalizeNationalId(String(req.body?.national_id ?? ''));
   const personnelCode = normalizePersonnelCode(String(req.body?.personnel_code ?? ''));
@@ -1521,7 +2011,7 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
     writeAuditLog({
       event_type: 'EMPLOYEE_ADDED',
       actor_type: 'admin',
-      actor_ref: personnelCode,
+      actor_ref: `${req.adminUser!.username} (${req.adminUser!.role})`,
       national_id_masked: maskNationalId(nationalId),
       ip_address: ip,
       details: `همکار ${fullName} به فهرست پرسنلی اضافه شد.`,
@@ -1533,7 +2023,7 @@ app.post('/api/admin/employees', requireAdmin, (req, res) => {
   }
 });
 
-app.patch('/api/admin/employees/:id', requireAdmin, (req, res) => {
+app.patch('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   if (!Number.isInteger(id) || id <= 0) {
@@ -1566,16 +2056,16 @@ app.patch('/api/admin/employees/:id', requireAdmin, (req, res) => {
   writeAuditLog({
     event_type: 'EMPLOYEE_UPDATED',
     actor_type: 'admin',
-    actor_ref: String(existing.personnel_code),
+    actor_ref: `${req.adminUser!.username} (${req.adminUser!.role})`,
     national_id_masked: maskNationalId(String(existing.national_id)),
     ip_address: ip,
-    details: `وضعیت همکار به‌روزرسانی شد (مسدود: ${isBlocked ? 'بله' : 'خیر'}، سهمیه اضافه: ${extraQuota}).`,
+    details: `وضعیت همکار ${existing.personnel_code} به‌روزرسانی شد (مسدود: ${isBlocked ? 'بله' : 'خیر'}، سهمیه اضافه: ${extraQuota}).`,
   });
 
   res.json({ ok: true });
 });
 
-app.post('/api/admin/employees/bulk', requireAdmin, (req, res) => {
+app.post('/api/admin/employees/bulk', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const ip = getClientIp(req);
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   const mode = req.body?.mode === 'upsert' ? 'upsert' : 'insert_only';
@@ -1736,7 +2226,7 @@ app.post('/api/admin/employees/bulk', requireAdmin, (req, res) => {
   }
 });
 
-app.delete('/api/admin/employees/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'شناسه نامعتبر است.' });
@@ -1752,21 +2242,35 @@ app.get('/api/admin/villas', requireAdmin, (_req, res) => {
   res.json({ villas: rows.map(mapVillaRow) });
 });
 
-app.post('/api/admin/villas', requireAdmin, (req, res) => {
+app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const ip = getClientIp(req);
-  const name = String(req.body?.name ?? '').trim();
-  const subtitle = String(req.body?.subtitle ?? '').trim();
-  const address = String(req.body?.address ?? '').trim();
-  const distanceToHaram = String(req.body?.distance_to_haram ?? '').trim();
+  const name = String(req.body?.name ?? '').trim().slice(0, 120);
+  const subtitle = String(req.body?.subtitle ?? '').trim().slice(0, 200);
+  const address = String(req.body?.address ?? '').trim().slice(0, 300);
+  const distanceToHaram = String(req.body?.distance_to_haram ?? '').trim().slice(0, 100);
   const capacity = Number(req.body?.capacity ?? 6);
   const bedrooms = Number(req.body?.bedrooms ?? 2);
   const areaSqm = Number(req.body?.area_sqm ?? 150);
   const amenities = Array.isArray(req.body?.amenities)
-    ? req.body.amenities.map((a: unknown) => String(a).trim()).filter(Boolean)
+    ? req.body.amenities.map((a: unknown) => String(a).trim()).filter(Boolean).slice(0, 40)
     : [];
 
   if (!name || !address) {
     res.status(400).json({ error: 'نام و نشانی اقامتگاه الزامی است.' });
+    return;
+  }
+  if (
+    !Number.isInteger(capacity) ||
+    capacity < 1 ||
+    capacity > 50 ||
+    !Number.isInteger(bedrooms) ||
+    bedrooms < 1 ||
+    bedrooms > 20 ||
+    !Number.isInteger(areaSqm) ||
+    areaSqm < 20 ||
+    areaSqm > 5000
+  ) {
+    res.status(400).json({ error: 'مقادیر ظرفیت، تعداد خواب یا متراژ معتبر نیست.' });
     return;
   }
 
@@ -1810,7 +2314,7 @@ app.post('/api/admin/villas', requireAdmin, (req, res) => {
   writeAuditLog({
     event_type: 'VILLA_CREATED',
     actor_type: 'admin',
-    actor_ref: name,
+    actor_ref: `${req.adminUser!.username} (${req.adminUser!.role})`,
     ip_address: ip,
     details: `اقامتگاه جدید «${name}» به سامانه اضافه شد.`,
   });
@@ -1818,7 +2322,7 @@ app.post('/api/admin/villas', requireAdmin, (req, res) => {
   res.status(201).json({ id: Number(insertRes.lastInsertRowid) });
 });
 
-app.put('/api/admin/villas/:id', requireAdmin, (req, res) => {
+app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   if (!Number.isInteger(id) || id <= 0) {
@@ -1834,16 +2338,39 @@ app.put('/api/admin/villas/:id', requireAdmin, (req, res) => {
     return;
   }
 
-  const name = String(req.body?.name ?? existing.name).trim();
-  const subtitle = String(req.body?.subtitle ?? existing.subtitle).trim();
-  const address = String(req.body?.address ?? existing.address).trim();
-  const distanceToHaram = String(req.body?.distance_to_haram ?? existing.distance_to_haram).trim();
+  const name = String(req.body?.name ?? existing.name).trim().slice(0, 120);
+  const subtitle = String(req.body?.subtitle ?? existing.subtitle).trim().slice(0, 200);
+  const address = String(req.body?.address ?? existing.address).trim().slice(0, 300);
+  const distanceToHaram = String(req.body?.distance_to_haram ?? existing.distance_to_haram)
+    .trim()
+    .slice(0, 100);
   const capacity = Number(req.body?.capacity ?? existing.capacity);
   const bedrooms = Number(req.body?.bedrooms ?? existing.bedrooms);
   const areaSqm = Number(req.body?.area_sqm ?? existing.area_sqm);
-  const isActive = req.body?.is_active !== undefined ? (req.body.is_active ? 1 : 0) : Number(existing.is_active);
+
+  if (
+    !name ||
+    !address ||
+    !Number.isInteger(capacity) ||
+    capacity < 1 ||
+    capacity > 50 ||
+    !Number.isInteger(bedrooms) ||
+    bedrooms < 1 ||
+    bedrooms > 20 ||
+    !Number.isInteger(areaSqm) ||
+    areaSqm < 20 ||
+    areaSqm > 5000
+  ) {
+    res.status(400).json({ error: 'مشخصات یا ظرفیت اقامتگاه معتبر نیست.' });
+    return;
+  }
+
+  const isActive =
+    req.body?.is_active !== undefined ? (req.body.is_active ? 1 : 0) : Number(existing.is_active);
   const amenitiesJson = Array.isArray(req.body?.amenities)
-    ? JSON.stringify(req.body.amenities.map((a: unknown) => String(a).trim()).filter(Boolean))
+    ? JSON.stringify(
+        req.body.amenities.map((a: unknown) => String(a).trim()).filter(Boolean).slice(0, 40),
+      )
     : String(existing.amenities_json);
   const imageUrl = isSafeAssetUrl(req.body?.image_url)
     ? req.body.image_url.trim()
@@ -1878,7 +2405,7 @@ app.put('/api/admin/villas/:id', requireAdmin, (req, res) => {
   writeAuditLog({
     event_type: 'VILLA_UPDATED',
     actor_type: 'admin',
-    actor_ref: name,
+    actor_ref: `${req.adminUser!.username} (${req.adminUser!.role})`,
     ip_address: ip,
     details: `مشخصات و تصاویر اقامتگاه «${name}» به‌روزرسانی شد.`,
   });
@@ -1888,104 +2415,320 @@ app.put('/api/admin/villas/:id', requireAdmin, (req, res) => {
 
 app.get('/api/admin/audit-logs', requireAdmin, (_req, res) => {
   const logs = db
-    .prepare(`SELECT * FROM audit_logs ORDER BY id DESC LIMIT 200`)
+    .prepare(`SELECT * FROM audit_logs ORDER BY id DESC LIMIT 300`)
     .all();
   res.json({ logs });
 });
 
-app.get('/api/admin/export/full-json', requireAdmin, (req, res) => {
-  const ip = getClientIp(req);
-  const payload = {
-    exported_at: new Date().toISOString(),
-    settings: getSettings(),
-    villas: db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all().map(mapVillaRow),
-    bookings: db
-      .prepare(
-        `SELECT b.*, v.name AS villa_name
-         FROM bookings b
-         JOIN villas v ON v.id = b.villa_id
-         ORDER BY b.id DESC`,
-      )
-      .all(),
-    employees: db
-      .prepare(`SELECT * FROM employees ORDER BY id DESC`)
-      .all()
-      .map((r) => ({ ...r, is_blocked: Boolean(r.is_blocked) })),
-    blackouts: db.prepare(`SELECT * FROM blackout_dates ORDER BY start_iso DESC`).all(),
-    audit_logs: db.prepare(`SELECT * FROM audit_logs ORDER BY id DESC LIMIT 1000`).all(),
-  };
-
-  writeAuditLog({
-    event_type: 'FULL_JSON_BACKUP_EXPORTED',
-    actor_type: 'admin',
-    actor_ref: 'admin',
-    ip_address: ip,
-    details: 'نسخه پشتیبان کامل اطلاعات سامانه (JSON) دریافت شد.',
-  });
-
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="mashhad-villa-backup-${getTodayTehranJalali().iso}.json"`,
-  );
-  res.send(JSON.stringify(payload, null, 2));
-});
-
-app.get('/api/admin/export/project-zip', requireAdmin, async (req, res) => {
-  const ip = getClientIp(req);
-  try {
-    const rootDir = path.resolve(process.cwd());
-    const zip = new JSZip();
-
-    const allowedRootFiles = [
-      'package.json',
-      'tsconfig.json',
-      'vite.config.ts',
-      'index.html',
-      'metadata.json',
-      '.env.example',
-      '.gitignore',
-      'server.ts',
-    ];
-
-    for (const rel of allowedRootFiles) {
-      const fullPath = path.resolve(rootDir, rel);
-      if (
-        fullPath.startsWith(rootDir + path.sep) &&
-        fs.existsSync(fullPath) &&
-        fs.statSync(fullPath).isFile()
-      ) {
-        zip.file(rel, fs.readFileSync(fullPath));
-      }
-    }
-
-    const addDirectorySafe = (relDir: string) => {
-      const absDir = path.resolve(rootDir, relDir);
-      if (!absDir.startsWith(rootDir + path.sep) || !fs.existsSync(absDir)) return;
-      const entries = fs.readdirSync(absDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.name.startsWith('.')) continue;
-        const childRel = path.posix.join(relDir, entry.name);
-        const childAbs = path.resolve(rootDir, childRel);
-        if (!childAbs.startsWith(rootDir + path.sep)) continue;
-        if (entry.isDirectory()) {
-          addDirectorySafe(childRel);
-        } else if (entry.isFile()) {
-          zip.file(childRel, fs.readFileSync(childAbs));
-        }
-      }
+app.get(
+  '/api/admin/export/full-json',
+  requireAdmin,
+  requireRoles('super_admin', 'manager', 'auditor'),
+  (req, res) => {
+    const ip = getClientIp(req);
+    const payload = {
+      schema_version: 2,
+      exported_at: new Date().toISOString(),
+      settings: getSettings(),
+      villas: db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all().map(mapVillaRow),
+      bookings: db
+        .prepare(
+          `SELECT b.*, v.name AS villa_name
+           FROM bookings b
+           JOIN villas v ON v.id = b.villa_id
+           ORDER BY b.id DESC`,
+        )
+        .all(),
+      employees: db
+        .prepare(`SELECT * FROM employees ORDER BY id DESC`)
+        .all()
+        .map((r) => ({ ...r, is_blocked: Boolean(r.is_blocked) })),
+      quota_exceptions: db
+        .prepare(`SELECT * FROM quota_exceptions ORDER BY id DESC`)
+        .all()
+        .map((r: Record<string, any>) => ({ ...r, is_active: Boolean(r.is_active) })),
+      blackouts: db.prepare(`SELECT * FROM blackout_dates ORDER BY start_iso DESC`).all(),
+      audit_logs: db.prepare(`SELECT * FROM audit_logs ORDER BY id DESC LIMIT 1000`).all(),
     };
 
-    addDirectorySafe('server');
-    addDirectorySafe('src');
-    addDirectorySafe('data/uploads');
+    writeAuditLog({
+      event_type: 'FULL_JSON_BACKUP_EXPORTED',
+      actor_type: 'admin',
+      actor_ref: `${req.adminUser!.username} (${req.adminUser!.role})`,
+      ip_address: ip,
+      details: 'نسخه پشتیبان کامل اطلاعات سامانه (JSON) دریافت شد.',
+    });
 
-    zip.file(
-      'README.md',
-      `# سامانه رزرواسیون اقامتگاه مشهد مقدس
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="mashhad-villa-backup-${getTodayTehranJalali().iso}.json"`,
+    );
+    res.send(JSON.stringify(payload, null, 2));
+  },
+);
+
+app.post(
+  '/api/admin/import/restore-json',
+  requireAdmin,
+  requireRoles('super_admin'),
+  (req, res) => {
+    const ip = getClientIp(req);
+    const actor = req.adminUser!;
+    const backup = req.body?.backup;
+
+    if (
+      !backup ||
+      typeof backup !== 'object' ||
+      !Array.isArray(backup.villas) ||
+      !Array.isArray(backup.bookings) ||
+      !Array.isArray(backup.employees) ||
+      !Array.isArray(backup.blackouts)
+    ) {
+      res.status(400).json({ error: 'ساختار فایل پشتیبان JSON معتبر نیست.' });
+      return;
+    }
+
+    if (backup.villas.length === 0) {
+      res.status(400).json({ error: 'فایل پشتیبان فاقد اطلاعات اقامتگاه است و بازیابی مجاز نیست.' });
+      return;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`DELETE FROM bookings`).run();
+      db.prepare(`DELETE FROM blackout_dates`).run();
+      db.prepare(`DELETE FROM quota_exceptions`).run();
+      db.prepare(`DELETE FROM employees`).run();
+      db.prepare(`DELETE FROM villas`).run();
+
+      const insertVilla = db.prepare(`
+        INSERT INTO villas (
+          id, slug, name, subtitle, address, distance_to_haram,
+          capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const v of backup.villas) {
+        insertVilla.run(
+          Number(v.id),
+          String(v.slug || `villa-${v.id}`),
+          String(v.name),
+          String(v.subtitle ?? ''),
+          String(v.address ?? ''),
+          String(v.distance_to_haram ?? ''),
+          Math.max(1, Number(v.capacity || 6)),
+          Math.max(1, Number(v.bedrooms || 2)),
+          Math.max(20, Number(v.area_sqm || 150)),
+          JSON.stringify(Array.isArray(v.amenities) ? v.amenities : []),
+          isSafeAssetUrl(v.image_url) ? v.image_url : '',
+          JSON.stringify(Array.isArray(v.gallery) ? v.gallery.filter(isSafeAssetUrl) : []),
+          v.is_active === false || v.is_active === 0 ? 0 : 1,
+          String(v.created_at || new Date().toISOString()),
+        );
+      }
+
+      const insertEmp = db.prepare(`
+        INSERT INTO employees (
+          national_id, personnel_code, full_name, mobile, province, department, extra_quota, is_blocked, block_reason, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const e of backup.employees) {
+        insertEmp.run(
+          normalizeNationalId(String(e.national_id)),
+          normalizePersonnelCode(String(e.personnel_code)),
+          String(e.full_name),
+          String(e.mobile ?? ''),
+          String(e.province ?? ''),
+          String(e.department ?? ''),
+          Math.max(0, Number(e.extra_quota || 0)),
+          e.is_blocked ? 1 : 0,
+          String(e.block_reason ?? ''),
+          String(e.created_at || new Date().toISOString()),
+        );
+      }
+
+      const insertBlackout = db.prepare(`
+        INSERT INTO blackout_dates (
+          villa_id, start_iso, end_iso, start_jalali, end_jalali, reason, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const b of backup.blackouts) {
+        insertBlackout.run(
+          b.villa_id ? Number(b.villa_id) : null,
+          String(b.start_iso),
+          String(b.end_iso),
+          String(b.start_jalali),
+          String(b.end_jalali),
+          String(b.reason ?? ''),
+          String(b.created_at || new Date().toISOString()),
+        );
+      }
+
+      const insertBooking = db.prepare(`
+        INSERT INTO bookings (
+          tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
+          mobile, province, department, guests_count, companion_names, notes,
+          status, cancel_reason, client_ip, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const bk of backup.bookings) {
+        const st = ALL_BOOKING_STATUSES.includes(bk.status) ? bk.status : 'confirmed';
+        insertBooking.run(
+          String(bk.tracking_code),
+          Number(bk.villa_id),
+          Number(bk.jalali_year),
+          String(bk.checkin_jalali),
+          String(bk.checkout_jalali),
+          String(bk.checkin_iso),
+          String(bk.checkout_iso),
+          Number(bk.nights),
+          String(bk.full_name),
+          normalizeNationalId(String(bk.national_id)),
+          normalizePersonnelCode(String(bk.personnel_code)),
+          String(bk.mobile),
+          String(bk.province),
+          String(bk.department ?? ''),
+          Number(bk.guests_count || 1),
+          String(bk.companion_names ?? ''),
+          String(bk.notes ?? ''),
+          st,
+          bk.cancel_reason ? String(bk.cancel_reason) : null,
+          String(bk.client_ip ?? ''),
+          String(bk.created_at || new Date().toISOString()),
+          String(bk.updated_at || new Date().toISOString()),
+        );
+      }
+
+      if (Array.isArray(backup.quota_exceptions)) {
+        const insertEx = db.prepare(`
+          INSERT INTO quota_exceptions (
+            national_id, personnel_code, full_name, jalali_year, exception_type,
+            delta_quota, reason, granted_by, is_active, revoked_reason, revoked_by, revoked_at, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        for (const ex of backup.quota_exceptions) {
+          insertEx.run(
+            normalizeNationalId(String(ex.national_id)),
+            String(ex.personnel_code ?? ''),
+            String(ex.full_name ?? ''),
+            Number(ex.jalali_year),
+            ['extra_quota', 'unblock', 'whitelist_bypass'].includes(ex.exception_type)
+              ? ex.exception_type
+              : 'extra_quota',
+            Number(ex.delta_quota || 0),
+            String(ex.reason || 'بازیابی از پشتیبان'),
+            String(ex.granted_by || 'backup'),
+            ex.is_active ? 1 : 0,
+            ex.revoked_reason ? String(ex.revoked_reason) : null,
+            ex.revoked_by ? String(ex.revoked_by) : null,
+            ex.revoked_at ? String(ex.revoked_at) : null,
+            String(ex.created_at || new Date().toISOString()),
+          );
+        }
+      }
+
+      db.exec('COMMIT');
+
+      if (backup.settings && typeof backup.settings === 'object') {
+        updateSettings(backup.settings);
+      }
+
+      db.prepare(`PRAGMA integrity_check`).get();
+
+      writeAuditLog({
+        event_type: 'SYSTEM_BACKUP_RESTORED',
+        actor_type: 'admin',
+        actor_ref: `${actor.username} (${actor.role})`,
+        ip_address: ip,
+        details: `پشتیبان کامل سامانه بازیابی شد (${backup.bookings.length} رزرو، ${backup.employees.length} همکار، ${backup.villas.length} اقامتگاه).`,
+      });
+
+      res.json({
+        ok: true,
+        restored: {
+          villas: backup.villas.length,
+          bookings: backup.bookings.length,
+          employees: backup.employees.length,
+          blackouts: backup.blackouts.length,
+        },
+      });
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // already rolled back
+      }
+      console.error('Restore backup error:', err);
+      res.status(400).json({ error: 'خطا در بازیابی اطلاعات فایل پشتیبان؛ هیچ تغییری اعمال نشد.' });
+    }
+  },
+);
+
+app.get(
+  '/api/admin/export/project-zip',
+  requireAdmin,
+  requireRoles('super_admin', 'manager'),
+  async (req, res) => {
+    const ip = getClientIp(req);
+    try {
+      const rootDir = path.resolve(process.cwd());
+      const zip = new JSZip();
+
+      const allowedRootFiles = [
+        'package.json',
+        'tsconfig.json',
+        'vite.config.ts',
+        'index.html',
+        'metadata.json',
+        '.env.example',
+        '.gitignore',
+        'server.ts',
+      ];
+
+      for (const rel of allowedRootFiles) {
+        const fullPath = path.resolve(rootDir, rel);
+        if (
+          fullPath.startsWith(rootDir + path.sep) &&
+          fs.existsSync(fullPath) &&
+          fs.statSync(fullPath).isFile()
+        ) {
+          zip.file(rel, fs.readFileSync(fullPath));
+        }
+      }
+
+      const addDirectorySafe = (relDir: string) => {
+        const absDir = path.resolve(rootDir, relDir);
+        if (!absDir.startsWith(rootDir + path.sep) || !fs.existsSync(absDir)) return;
+        const entries = fs.readdirSync(absDir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.name.startsWith('.')) continue;
+          const childRel = path.posix.join(relDir, entry.name);
+          const childAbs = path.resolve(rootDir, childRel);
+          if (!childAbs.startsWith(rootDir + path.sep)) continue;
+          if (entry.isDirectory()) {
+            addDirectorySafe(childRel);
+          } else if (entry.isFile()) {
+            zip.file(childRel, fs.readFileSync(childAbs));
+          }
+        }
+      };
+
+      addDirectorySafe('server');
+      addDirectorySafe('src');
+      addDirectorySafe('data/uploads');
+
+      zip.file(
+        'README.md',
+        `# سامانه سراسری رزرواسیون اقامتگاه مشهد مقدس
+
+## قوانین یکپارچه سهمیه و وضعیت رزرو
+- **محاسبه سال سهمیه:** سال شمسی هر رزرو دقیقاً بر اساس **تاریخ ورود** تعیین می‌شود (در تمام بررسی‌های تقویم، فرم، پیگیری و گزارش‌ها یکسان است).
+- **وضعیت‌های اشغال‌کننده سهمیه سالانه:** در انتظار تایید (\`pending\`)، تایید شده (\`confirmed\`)، ورود انجام‌شده (\`checked_in\`)، اقامت تکمیل‌شده (\`completed\`).
+- **وضعیت‌های آزادکننده سهمیه و تاریخ:** لغو شده (\`cancelled\`) و رد شده (\`rejected\`).
 
 ## راه‌اندازی روی سرور
-1. نصب وابستگی‌ها (نیازمند Node.js نسخه ۲۲ یا بالاتر):
+1. نصب وابستگی‌ها (نیازمند Node.js نسخه ۲۲ یا بالاتر به دلیل استفاده از SQLite داخلی):
    \`\`\`bash
    npm install
    \`\`\`
@@ -1993,7 +2736,7 @@ app.get('/api/admin/export/project-zip', requireAdmin, async (req, res) => {
    \`\`\`bash
    cp .env.example .env
    \`\`\`
-   (در صورت خالی گذاشتن \`ADMIN_PASSCODE\`، در اولین ورود به پنل مدیریت از شما گذرواژه دریافت می‌شود.)
+   (در صورت خالی گذاشتن \`ADMIN_PASSCODE\`، در اولین ورود به پنل مدیریت حساب مدیر کل تعریف و قفل می‌شود.)
 3. ساخت نسخه نهایی و اجرا:
    \`\`\`bash
    npm run build
@@ -2001,32 +2744,55 @@ app.get('/api/admin/export/project-zip', requireAdmin, async (req, res) => {
    \`\`\`
    برنامه روی پورت \`3000\` اجرا خواهد شد.
 `,
-    );
+      );
 
-    const buffer = await zip.generateAsync({
-      type: 'nodebuffer',
-      compression: 'DEFLATE',
-      compressionOptions: { level: 6 },
-    });
+      const buffer = await zip.generateAsync({
+        type: 'nodebuffer',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 },
+      });
 
-    writeAuditLog({
-      event_type: 'PROJECT_SOURCE_ZIP_EXPORTED',
-      actor_type: 'admin',
-      actor_ref: 'admin',
-      ip_address: ip,
-      details: 'بسته کامل سورس پروژه (ZIP) توسط مدیر دریافت شد.',
-    });
+      writeAuditLog({
+        event_type: 'PROJECT_SOURCE_ZIP_EXPORTED',
+        actor_type: 'admin',
+        actor_ref: `${req.adminUser!.username} (${req.adminUser!.role})`,
+        ip_address: ip,
+        details: 'بسته کامل سورس پروژه (ZIP) توسط مدیر دریافت شد.',
+      });
 
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="mashhad-villa-project-${getTodayTehranJalali().iso}.zip"`,
-    );
-    res.send(buffer);
-  } catch (err) {
-    console.error('Project ZIP export error:', err);
-    res.status(500).json({ error: 'خطا در آماده‌سازی فایل فشرده پروژه.' });
-  }
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="mashhad-villa-project-${getTodayTehranJalali().iso}.zip"`,
+      );
+      res.send(buffer);
+    } catch (err) {
+      console.error('Project ZIP export error:', err);
+      res.status(500).json({ error: 'خطا در آماده‌سازی فایل فشرده پروژه.' });
+    }
+  },
+);
+
+// Global JSON error fallback so internal stack traces never leak to clients
+app.use(
+  (
+    err: unknown,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    console.error('Unhandled Express error:', err);
+    if (res.headersSent) return;
+    res.status(500).json({ error: 'خطای داخلی سرور رخ داد. لطفاً مجدداً تلاش کنید.' });
+  },
+);
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
 });
 
 // ---------- VITE / STATIC SERVING ----------
