@@ -166,7 +166,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                شماره همراه
+                شماره همراه ثبت‌شده *
               </label>
               <input
                 type="tel"
@@ -174,6 +174,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder="0912..."
+                required
                 className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
               />
             </div>

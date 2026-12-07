@@ -187,6 +187,29 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     });
     assert.equal(createRes.status, 201);
     const trackingCode = createRes.data.booking.tracking_code;
+
+    // Public receipt lookup must require the registered mobile as a second factor.
+    const lookupWithoutMobile = await apiJson('/api/bookings/lookup', {
+      method: 'POST',
+      fakeIp: '10.10.1.20',
+      body: JSON.stringify({ national_id: nid1, tracking_code: trackingCode }),
+    });
+    assert.equal(lookupWithoutMobile.status, 400);
+
+    const lookupWrongMobile = await apiJson('/api/bookings/lookup', {
+      method: 'POST',
+      fakeIp: '10.10.1.21',
+      body: JSON.stringify({ national_id: nid1, tracking_code: trackingCode, mobile: '09120000999' }),
+    });
+    assert.equal(lookupWrongMobile.status, 404);
+
+    const lookupCorrectMobile = await apiJson('/api/bookings/lookup', {
+      method: 'POST',
+      fakeIp: '10.10.1.22',
+      body: JSON.stringify({ national_id: nid1, tracking_code: trackingCode, mobile: '09120000501' }),
+    });
+    assert.equal(lookupCorrectMobile.status, 200);
+
     assert.equal(createRes.data.booking.jalali_year, checkinJ.jy);
     assert.equal(createRes.data.booking.status, 'confirmed');
 

@@ -120,7 +120,7 @@ const lookupLimiter = createRateLimiter('lookup', 25, 10 * 60 * 1000);
 const loginLimiter = createRateLimiter('admin-login', 10, 10 * 60 * 1000);
 
 function generateTrackingCode(jalaliYear: number): string {
-  const rand = crypto.randomInt(100000, 999999);
+  const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
   return `MSH-${jalaliYear}-${rand}`;
 }
 
@@ -529,7 +529,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       const existingIdem = db
         .prepare(`SELECT * FROM bookings WHERE idempotency_key = ?`)
         .get(idempotencyKey) as Record<string, any> | undefined;
-      if (existingIdem && String(existingIdem.national_id) === nationalId) {
+      if (existingIdem) {
+        if (String(existingIdem.national_id) !== nationalId) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: 'کلید ثبت تکراری قبلاً برای درخواست دیگری استفاده شده است.' });
+          return;
+        }
         const villaExisting = db
           .prepare(`SELECT * FROM villas WHERE id = ?`)
           .get(Number(existingIdem.villa_id)) as Record<string, any>;
@@ -799,9 +804,11 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
     return;
   }
 
-  if (!trackingCode && !isValidIranianMobile(mobile)) {
+  // Always require the registered mobile as a second factor. A tracking code
+  // alone must never expose a booking receipt or personal booking details.
+  if (!isValidIranianMobile(mobile)) {
     res.status(400).json({
-      error: 'برای حفظ حریم خصوصی، لطفاً در کنار کد ملی، کد رهگیری یا شماره همراه ثبت‌شده را وارد نمایید.',
+      error: 'برای حفظ حریم خصوصی، وارد کردن شماره همراه ثبت‌شده هنگام رزرو الزامی است.',
     });
     return;
   }
@@ -809,8 +816,8 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
   let rows: Record<string, any>[] = [];
   if (trackingCode) {
     rows = db
-      .prepare(`SELECT * FROM bookings WHERE national_id = ? AND tracking_code = ? ORDER BY id DESC`)
-      .all(nationalId, trackingCode);
+      .prepare(`SELECT * FROM bookings WHERE national_id = ? AND tracking_code = ? AND mobile = ? ORDER BY id DESC`)
+      .all(nationalId, trackingCode, mobile);
   } else {
     rows = db
       .prepare(`SELECT * FROM bookings WHERE national_id = ? AND mobile = ? ORDER BY id DESC`)
@@ -1347,12 +1354,25 @@ app.patch(
         const emp = db
           .prepare(`SELECT * FROM employees WHERE national_id = ?`)
           .get(String(existing.national_id)) as Record<string, any> | undefined;
-        const { allowedQuota } = getAllowedQuotaForColleague(
+        const { allowedQuota, hasUnblock, hasWhitelistBypass } = getAllowedQuotaForColleague(
           settings,
           emp,
           String(existing.national_id),
           Number(existing.jalali_year),
         );
+
+        if (emp && Boolean(emp.is_blocked) && !hasUnblock) {
+          db.exec('ROLLBACK');
+          res.status(403).json({ error: emp.block_reason || 'امکان فعال‌سازی رزرو برای این همکار مسدودشده وجود ندارد.' });
+          return;
+        }
+        if (settings.enforce_whitelist && !hasWhitelistBypass) {
+          if (!emp || String(emp.personnel_code) !== String(existing.personnel_code)) {
+            db.exec('ROLLBACK');
+            res.status(403).json({ error: 'پرونده پرسنلی این رزرو با فهرست همکاران مجاز مطابقت ندارد.' });
+            return;
+          }
+        }
 
         const activeCount = (
           db
@@ -1370,6 +1390,36 @@ app.patch(
             error: `همکار مورد نظر هم‌اکنون در سال ${toPersianDigits(existing.jalali_year)} رزرو فعال دیگری دارد و امکان فعال‌سازی مجدد این درخواست وجود ندارد.`,
           });
           return;
+        }
+
+        if (settings.quota_scope === 'national_id_and_personnel') {
+          const personnelCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND personnel_code = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(Number(existing.jalali_year), String(existing.personnel_code), id) as { cnt: number }
+          ).cnt;
+          if (personnelCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'کد پرسنلی این همکار در سال موردنظر سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
+        }
+
+        if (settings.enforce_strict_mobile_uniqueness) {
+          const mobileCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND mobile = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(Number(existing.jalali_year), String(existing.mobile), id) as { cnt: number }
+          ).cnt;
+          if (mobileCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'شماره همراه این رزرو در سال موردنظر سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
         }
 
         const conflict = hasDateConflict({
@@ -1512,6 +1562,36 @@ app.put(
             error: `این همکار در سال مقصد (${toPersianDigits(parsed.jy)}) سهمیه خود را مصرف کرده است.`,
           });
           return;
+        }
+
+        if (settings.quota_scope === 'national_id_and_personnel') {
+          const personnelCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND personnel_code = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(parsed.jy, String(existing.personnel_code), id) as { cnt: number }
+          ).cnt;
+          if (personnelCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'کد پرسنلی این همکار در سال مقصد سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
+        }
+
+        if (settings.enforce_strict_mobile_uniqueness) {
+          const mobileCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND mobile = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(parsed.jy, String(existing.mobile), id) as { cnt: number }
+          ).cnt;
+          if (mobileCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'شماره همراه این رزرو در سال مقصد سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
         }
       }
 
@@ -2796,12 +2876,16 @@ process.on('uncaughtException', (err) => {
 
 async function startServer() {
   const port = Number(process.env.PORT) || 3000;
+  if (process.env.NODE_ENV === 'production' && (process.env.SESSION_SECRET?.trim().length ?? 0) < 32) {
+    throw new Error('Production requires SESSION_SECRET with at least 32 characters.');
+  }
   const distDir = path.resolve(process.cwd(), 'dist');
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distDir);
 
   if (isProd) {
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    // Express 4 catch-all syntax; '/{*splat}' is Express 5 syntax.
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
