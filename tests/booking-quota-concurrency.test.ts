@@ -188,6 +188,25 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(createRes.status, 201);
     const trackingCode = createRes.data.booking.tracking_code;
 
+    // An idempotency key cannot be replayed by a different national ID.
+    const foreignIdempotencyReplay = await apiJson('/api/bookings', {
+      method: 'POST',
+      fakeIp: '10.10.1.19',
+      body: JSON.stringify({
+        villa_id: 1,
+        checkin_jalali: checkinJalali,
+        nights: 3,
+        full_name: 'کاربر دیگر',
+        national_id: nid2,
+        personnel_code: 'EMP-502',
+        mobile: '09120000502',
+        province: 'تهران',
+        guests_count: 2,
+        idempotency_key: 'idem_booking_key_0001',
+      }),
+    });
+    assert.equal(foreignIdempotencyReplay.status, 409);
+
     // Public receipt lookup must require the registered mobile as a second factor.
     const lookupWithoutMobile = await apiJson('/api/bookings/lookup', {
       method: 'POST',
