@@ -95,8 +95,11 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
   before(async () => {
     const testPort = await getFreePort();
     baseUrl = `http://127.0.0.1:${testPort}`;
-    const tsxBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'tsx');
-    serverProc = spawn(tsxBin, ['server.ts'], {
+    // Invoke tsx through the current Node executable instead of node_modules/.bin.
+    // On Windows, npm creates tsx.cmd/tsx.ps1 shims but not a directly spawnable
+    // node_modules/.bin/tsx executable, which caused the E2E server to never start.
+    const tsxCli = path.resolve(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+    serverProc = spawn(process.execPath, [tsxCli, 'server.ts'], {
       cwd: process.cwd(),
       detached: true,
       env: {
