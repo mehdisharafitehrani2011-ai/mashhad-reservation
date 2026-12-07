@@ -47,8 +47,8 @@
 - **پاسخ `201`:** `{ booking: BookingPublicReceipt }`
 
 ### `POST /api/bookings/lookup`
-پیگیری رزرو و نمایش وضعیت سهمیه سال جاری همکار. نیازمند کد ملی + (کد رهگیری یا شماره موبایل ثبت‌شده).
-- **بدنه درخواست:** `{ national_id, tracking_code?, mobile? }`
+پیگیری رزرو و نمایش وضعیت سهمیه سال جاری همکار. برای جلوگیری از افشای اطلاعات، کد ملی و شماره همراه ثبت‌شده هنگام رزرو الزامی است؛ کد رهگیری اختیاری است و در صورت ارسال، هر سه مقدار باید با یک رزرو منطبق باشند.
+- **بدنه درخواست:** `{ national_id, mobile, tracking_code? }`
 - **پاسخ `200`:** `{ bookings, quota_summary: { jalali_year, used, allowed, remaining } }`
 
 ### `POST /api/bookings/self-cancel`
