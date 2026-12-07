@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -70,6 +70,21 @@ async function waitForServerReady(timeoutMs = 20000): Promise<void> {
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`Test server failed to start within ${timeoutMs}ms.\nLogs:\n${serverLogs}`);
+}
+
+async function waitForProcessExit(proc: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return true;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      proc.removeListener('close', onClose);
+      resolve(false);
+    }, timeoutMs);
+    const onClose = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    proc.once('close', onClose);
+  });
 }
 
 async function apiJson<T = any>(
@@ -145,21 +160,49 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
 
   after(async () => {
     if (serverProc && serverProc.pid) {
-      try {
-        process.kill(-serverProc.pid, 'SIGTERM');
-      } catch {
-        // ignore if already exited
+      const proc = serverProc;
+      const pid = proc.pid;
+
+      if (process.platform === 'win32') {
+        // Negative process-group PIDs are not supported by Windows.
+        try {
+          proc.kill('SIGTERM');
+        } catch {
+          // ignore if already exited
+        }
+        const exited = await waitForProcessExit(proc, 5000);
+        if (!exited) {
+          spawnSync('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore' });
+          await waitForProcessExit(proc, 3000);
+        }
+      } else {
+        try {
+          process.kill(-pid, 'SIGTERM');
+        } catch {
+          // ignore if already exited
+        }
+        const exited = await waitForProcessExit(proc, 5000);
+        if (!exited) {
+          try {
+            process.kill(-pid, 'SIGKILL');
+          } catch {
+            // ignore if already exited
+          }
+          await waitForProcessExit(proc, 3000);
+        }
       }
-      await new Promise((r) => setTimeout(r, 250));
-      try {
-        process.kill(-serverProc.pid, 'SIGKILL');
-      } catch {
-        // ignore if already exited
-      }
-      serverProc.stdout?.destroy();
-      serverProc.stderr?.destroy();
+
+      proc.stdout?.destroy();
+      proc.stderr?.destroy();
     }
-    fs.rmSync(tempRoot, { recursive: true, force: true });
+
+    // Retry transient Windows file-lock errors after the child server has exited.
+    fs.rmSync(tempRoot, {
+      recursive: true,
+      force: true,
+      maxRetries: process.platform === 'win32' ? 5 : 0,
+      retryDelay: 200,
+    });
   });
 
   it('enforces single annual quota across national ID, personnel code, mobile, and supports idempotency + self-cancel release', async () => {
