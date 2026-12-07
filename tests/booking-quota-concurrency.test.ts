@@ -161,7 +161,8 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
   after(async () => {
     if (serverProc && serverProc.pid) {
       const proc = serverProc;
-      const pid = proc.pid;
+      // The enclosing guard guarantees a live numeric PID; assert it for TypeScript.
+      const pid = proc.pid!;
 
       if (process.platform === 'win32') {
         // Negative process-group PIDs are not supported by Windows.
