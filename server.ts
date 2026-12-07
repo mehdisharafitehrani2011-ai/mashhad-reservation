@@ -799,9 +799,11 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
     return;
   }
 
-  if (!trackingCode && !isValidIranianMobile(mobile)) {
+  // Always require the registered mobile as a second factor. A tracking code
+  // alone must never expose a booking receipt or personal booking details.
+  if (!isValidIranianMobile(mobile)) {
     res.status(400).json({
-      error: 'برای حفظ حریم خصوصی، لطفاً در کنار کد ملی، کد رهگیری یا شماره همراه ثبت‌شده را وارد نمایید.',
+      error: 'برای حفظ حریم خصوصی، وارد کردن شماره همراه ثبت‌شده هنگام رزرو الزامی است.',
     });
     return;
   }
@@ -809,8 +811,8 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
   let rows: Record<string, any>[] = [];
   if (trackingCode) {
     rows = db
-      .prepare(`SELECT * FROM bookings WHERE national_id = ? AND tracking_code = ? ORDER BY id DESC`)
-      .all(nationalId, trackingCode);
+      .prepare(`SELECT * FROM bookings WHERE national_id = ? AND tracking_code = ? AND mobile = ? ORDER BY id DESC`)
+      .all(nationalId, trackingCode, mobile);
   } else {
     rows = db
       .prepare(`SELECT * FROM bookings WHERE national_id = ? AND mobile = ? ORDER BY id DESC`)
@@ -1372,6 +1374,36 @@ app.patch(
           return;
         }
 
+        if (settings.quota_scope === 'national_id_and_personnel') {
+          const personnelCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND personnel_code = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(Number(existing.jalali_year), String(existing.personnel_code), id) as { cnt: number }
+          ).cnt;
+          if (personnelCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'کد پرسنلی این همکار در سال موردنظر سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
+        }
+
+        if (settings.enforce_strict_mobile_uniqueness) {
+          const mobileCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND mobile = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(Number(existing.jalali_year), String(existing.mobile), id) as { cnt: number }
+          ).cnt;
+          if (mobileCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'شماره همراه این رزرو در سال موردنظر سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
+        }
+
         const conflict = hasDateConflict({
           villaId: Number(existing.villa_id),
           checkinIso: String(existing.checkin_iso),
@@ -1512,6 +1544,36 @@ app.put(
             error: `این همکار در سال مقصد (${toPersianDigits(parsed.jy)}) سهمیه خود را مصرف کرده است.`,
           });
           return;
+        }
+
+        if (settings.quota_scope === 'national_id_and_personnel') {
+          const personnelCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND personnel_code = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(parsed.jy, String(existing.personnel_code), id) as { cnt: number }
+          ).cnt;
+          if (personnelCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'کد پرسنلی این همکار در سال مقصد سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
+        }
+
+        if (settings.enforce_strict_mobile_uniqueness) {
+          const mobileCount = (
+            db.prepare(
+              `SELECT COUNT(*) AS cnt FROM bookings
+               WHERE jalali_year = ? AND mobile = ? AND id != ?
+                 AND status IN (${QUOTA_STATUS_SQL})`,
+            ).get(parsed.jy, String(existing.mobile), id) as { cnt: number }
+          ).cnt;
+          if (mobileCount >= allowedQuota) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'شماره همراه این رزرو در سال مقصد سهمیه فعال خود را مصرف کرده است.' });
+            return;
+          }
         }
       }
 
