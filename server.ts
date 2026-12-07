@@ -2677,6 +2677,7 @@ app.get(
 
       const allowedRootFiles = [
         'package.json',
+        'bun.lock',
         'tsconfig.json',
         'vite.config.ts',
         'index.html',
@@ -2684,6 +2685,7 @@ app.get(
         '.env.example',
         '.gitignore',
         'server.ts',
+        'README.md',
       ];
 
       for (const rel of allowedRootFiles) {
@@ -2716,35 +2718,30 @@ app.get(
 
       addDirectorySafe('server');
       addDirectorySafe('src');
+      addDirectorySafe('tests');
+      addDirectorySafe('docs');
       addDirectorySafe('data/uploads');
 
-      zip.file(
-        'README.md',
-        `# سامانه سراسری رزرواسیون اقامتگاه مشهد مقدس
+      if (!zip.file('README.md')) {
+        zip.file(
+          'README.md',
+          `# سامانه سراسری رزرواسیون اقامتگاه مشهد مقدس
 
 ## قوانین یکپارچه سهمیه و وضعیت رزرو
-- **محاسبه سال سهمیه:** سال شمسی هر رزرو دقیقاً بر اساس **تاریخ ورود** تعیین می‌شود (در تمام بررسی‌های تقویم، فرم، پیگیری و گزارش‌ها یکسان است).
+- **محاسبه سال سهمیه:** سال شمسی هر رزرو دقیقاً بر اساس **تاریخ ورود** تعیین می‌شود.
 - **وضعیت‌های اشغال‌کننده سهمیه سالانه:** در انتظار تایید (\`pending\`)، تایید شده (\`confirmed\`)، ورود انجام‌شده (\`checked_in\`)، اقامت تکمیل‌شده (\`completed\`).
 - **وضعیت‌های آزادکننده سهمیه و تاریخ:** لغو شده (\`cancelled\`) و رد شده (\`rejected\`).
 
-## راه‌اندازی روی سرور
-1. نصب وابستگی‌ها (نیازمند Node.js نسخه ۲۲ یا بالاتر به دلیل استفاده از SQLite داخلی):
-   \`\`\`bash
-   npm install
-   \`\`\`
-2. کپی فایل تنظیمات محیطی و تعیین گذرواژه مدیریت:
-   \`\`\`bash
-   cp .env.example .env
-   \`\`\`
-   (در صورت خالی گذاشتن \`ADMIN_PASSCODE\`، در اولین ورود به پنل مدیریت حساب مدیر کل تعریف و قفل می‌شود.)
-3. ساخت نسخه نهایی و اجرا:
-   \`\`\`bash
-   npm run build
-   npm start
-   \`\`\`
-   برنامه روی پورت \`3000\` اجرا خواهد شد.
+## راه‌اندازی
+\`\`\`bash
+npm install
+cp .env.example .env
+npm run build
+npm start
+\`\`\`
 `,
-      );
+        );
+      }
 
       const buffer = await zip.generateAsync({
         type: 'nodebuffer',
@@ -2763,7 +2760,7 @@ app.get(
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="mashhad-villa-project-${getTodayTehranJalali().iso}.zip"`,
+        'attachment; filename="mashhad-reservation-FULL-SOURCE.zip"',
       );
       res.send(buffer);
     } catch (err) {
@@ -2798,7 +2795,7 @@ process.on('uncaughtException', (err) => {
 // ---------- VITE / STATIC SERVING ----------
 
 async function startServer() {
-  const port = 3000;
+  const port = Number(process.env.PORT) || 3000;
   const distDir = path.resolve(process.cwd(), 'dist');
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distDir);
 
