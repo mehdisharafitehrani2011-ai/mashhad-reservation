@@ -120,7 +120,7 @@ const lookupLimiter = createRateLimiter('lookup', 25, 10 * 60 * 1000);
 const loginLimiter = createRateLimiter('admin-login', 10, 10 * 60 * 1000);
 
 function generateTrackingCode(jalaliYear: number): string {
-  const rand = crypto.randomInt(100000, 999999);
+  const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
   return `MSH-${jalaliYear}-${rand}`;
 }
 
@@ -1349,12 +1349,25 @@ app.patch(
         const emp = db
           .prepare(`SELECT * FROM employees WHERE national_id = ?`)
           .get(String(existing.national_id)) as Record<string, any> | undefined;
-        const { allowedQuota } = getAllowedQuotaForColleague(
+        const { allowedQuota, hasUnblock, hasWhitelistBypass } = getAllowedQuotaForColleague(
           settings,
           emp,
           String(existing.national_id),
           Number(existing.jalali_year),
         );
+
+        if (emp && Boolean(emp.is_blocked) && !hasUnblock) {
+          db.exec('ROLLBACK');
+          res.status(403).json({ error: emp.block_reason || 'امکان فعال‌سازی رزرو برای این همکار مسدودشده وجود ندارد.' });
+          return;
+        }
+        if (settings.enforce_whitelist && !hasWhitelistBypass) {
+          if (!emp || String(emp.personnel_code) !== String(existing.personnel_code)) {
+            db.exec('ROLLBACK');
+            res.status(403).json({ error: 'پرونده پرسنلی این رزرو با فهرست همکاران مجاز مطابقت ندارد.' });
+            return;
+          }
+        }
 
         const activeCount = (
           db
@@ -2863,7 +2876,8 @@ async function startServer() {
 
   if (isProd) {
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    // Express 4 catch-all syntax; '/{*splat}' is Express 5 syntax.
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
