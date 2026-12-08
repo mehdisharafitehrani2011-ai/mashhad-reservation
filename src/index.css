@@ -237,7 +237,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .news-ticker-track { animation: none; transform: none; }
+  .news-ticker-viewport { white-space: normal; mask-image: none; }
+  .news-ticker-track {
+    display: block;
+    width: 100%;
+    animation: none;
+    transform: none;
+    visibility: visible;
+  }
+  .news-ticker-copy {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    line-height: 1.7;
+  }
   .villa-photo-frame img,
   .villa-photo-frame::after,
   .admin-photo-preview { transition: none; }
