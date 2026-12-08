@@ -230,6 +230,8 @@ export interface SiteContent {
   tracking_duration_guests_label: string;
   tracking_address_label: string;
   tracking_cancel_reason_template: string;
+  tracking_rejected_label: string;
+  tracking_cancelled_label: string;
   tracking_cancel_confirm_label: string;
   tracking_cancel_loading_label: string;
   tracking_cancel_button_label: string;
