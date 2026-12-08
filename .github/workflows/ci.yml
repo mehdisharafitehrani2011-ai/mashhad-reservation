@@ -45,5 +45,6 @@ jobs:
             src/shared/stayPackages.ts
             docs/API.md
             docs/DATABASE.md
+            docs/Vazirmatn-OFL.txt
           if-no-files-found: error
           retention-days: 7
