@@ -131,7 +131,8 @@ export function sanitizeClientAssetUrl(raw: unknown): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
+    const baseUrl = typeof import.meta.env === 'undefined' ? '/' : import.meta.env.BASE_URL;
+    const base = baseUrl.replace(/\/$/, '');
     if (!base || base === '/' || trimmed === base || trimmed.startsWith(`${base}/`)) return trimmed;
     return `${base}${trimmed}`;
   }
