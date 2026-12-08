@@ -229,6 +229,7 @@ export function createAdminApi(token: string | null) {
     },
     listStayPackages: (year: number) => requestJson<{ packages: StayPackageRecord[] }>(`/api/admin/stay-packages?year=${year}`, { headers: authHeader }),
     createStayPackage: (payload: { title: string; checkin_jalali: string; checkout_jalali: string }) => requestJson<{ id: number }>('/api/admin/stay-packages', { method: 'POST', headers: authHeader, body: JSON.stringify(payload) }),
+    generateStayPackages: (payload: { title_prefix: string; start_jalali: string; nights: number; count: number }) => requestJson<{ created_count: number; packages: StayPackageRecord[] }>('/api/admin/stay-packages/generate', { method: 'POST', headers: authHeader, body: JSON.stringify(payload) }),
     setStayPackageStatus: (id: number, status: 'open' | 'closed') => requestJson<{ ok: boolean }>(`/api/admin/stay-packages/${id}/status`, { method: 'PATCH', headers: authHeader, body: JSON.stringify({ status }) }),
     deleteStayPackage: (id: number) => requestJson<{ ok: boolean }>(`/api/admin/stay-packages/${id}`, { method: 'DELETE', headers: authHeader }),
     listDateLotteries: (year: number) =>
