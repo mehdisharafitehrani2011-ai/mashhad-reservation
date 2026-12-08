@@ -9,7 +9,7 @@ import type { AdminRole, BookingStatus } from './types.ts';
  *    (e.g., 1405-12-29 to 1406-01-02), it counts strictly toward 1405.
  *
  * 2. Quota consumption rule:
- *    - Consumes annual quota: `pending`, `confirmed`, `checked_in`, `completed`.
+ *    - Consumes annual quota: `pending`, `lottery_pending`, `confirmed`, `checked_in`, `completed`.
  *    - Does NOT consume quota (frees quota immediately): `cancelled`, `rejected`.
  *
  * 3. Calendar occupancy rule:
