@@ -277,27 +277,17 @@ input[type="checkbox"], input[type="radio"] { cursor: pointer; }
 
 .app-ambient {
   background-image:
-    var(--iran-nomad-pattern),
     radial-gradient(ellipse at 8% 18%, rgba(86, 155, 101, 0.055), transparent 34rem),
     radial-gradient(ellipse at 92% 58%, rgba(203, 177, 103, 0.045), transparent 30rem),
     linear-gradient(180deg, rgba(255,255,255,0.28), rgba(235,245,236,0.18));
-  background-size: 180px 180px, auto, auto, 100% 100%;
-  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
-  background-blend-mode: soft-light, normal, normal, normal;
-}
-.app-ambient > section {
-  background-image: var(--iran-nomad-pattern);
-  background-repeat: repeat;
-  background-size: 210px 210px;
-  background-blend-mode: soft-light;
+  background-size: auto, auto, 100% 100%;
+  background-repeat: no-repeat, no-repeat, no-repeat;
 }
 .admin-workspace::before {
   background-image:
-    var(--iran-nomad-pattern),
     radial-gradient(ellipse at 92% 4%, rgba(64, 135, 82, 0.055), transparent 28rem),
     radial-gradient(ellipse at 4% 55%, rgba(203, 177, 103, 0.045), transparent 26rem);
-  background-size: 190px 190px, auto, auto;
-  background-repeat: repeat, no-repeat, no-repeat;
+  background-repeat: no-repeat, no-repeat;
 }
 .site-topbar {
   isolation: isolate;
@@ -395,7 +385,7 @@ footer > * { position: relative; z-index: 1; }
 }
 @keyframes nomad-announcement-travel {
   0% { transform: translate3d(-100%, 0, 0); }
-  100% { transform: translate3d(100vw, 0, 0); }
+  100% { transform: translate3d(calc(100vw + 100%), 0, 0); }
 }
 .news-ticker:hover .news-ticker-track { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
