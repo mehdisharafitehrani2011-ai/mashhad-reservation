@@ -26,6 +26,7 @@ import {
   issueAdminToken,
   requireAdmin,
   requirePermission,
+  resolveAdminPermissions,
   requireRoles,
   updateUserPasswordInDb,
   verifyPasswordScrypt,
@@ -1068,7 +1069,7 @@ app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), requirePe
       ...u,
       is_active: Boolean(u.is_active),
       is_owner: Boolean(u.is_owner),
-      permissions: (() => { try { return JSON.parse(String(u.permissions_json || '[]')); } catch { return []; } })(),
+      permissions: resolveAdminPermissions(u.permissions_json, u.role),
     }));
   res.json({ users });
 });
