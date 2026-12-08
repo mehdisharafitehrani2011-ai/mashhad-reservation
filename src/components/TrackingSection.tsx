@@ -284,6 +284,12 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
 
                     <p className="text-xs text-[#57534E]">{settings.site_content.tracking_address_label} {b.villa_address}</p>
 
+                    {b.status === 'lottery_pending' && (
+                      <p className="text-xs leading-6 text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded px-3 py-2">
+                        درخواست شما ثبت شده و در انتظار بسته‌شدن ثبت‌نام این تاریخ و اعلام نتیجه قرعه‌کشی است.
+                      </p>
+                    )}
+
                     {(b.status === 'cancelled' || b.status === 'rejected') && b.cancel_reason && (
                       <p className="text-xs text-[#9F1239] bg-white border border-[#FECDD3] rounded px-3 py-2">
                         {fillTrackingTemplate(settings.site_content.tracking_cancel_reason_template, {
