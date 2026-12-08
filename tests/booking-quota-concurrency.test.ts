@@ -277,7 +277,16 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(lookupCorrectMobile.status, 200);
 
     assert.equal(createRes.data.booking.jalali_year, checkinJ.jy);
-    assert.equal(createRes.data.booking.status, 'confirmed');
+    assert.equal(createRes.data.booking.status, 'lottery_pending');
+
+    // Closing a date with exactly one applicant automatically confirms that colleague.
+    const singleDraw = await apiJson(`/api/admin/lotteries/${checkinIso}/draw`, {
+      method: 'POST',
+      token: adminToken,
+    });
+    assert.equal(singleDraw.status, 200);
+    assert.equal(singleDraw.data.applicant_count, 1);
+    assert.equal(singleDraw.data.winner.tracking_code, trackingCode);
 
     // 2. Retry with identical idempotency key returns 200 without duplicating booking
     const retryRes = await apiJson('/api/bookings', {
@@ -789,8 +798,26 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     const created = raceResults.filter((r) => r.status === 201);
     const conflicts = raceResults.filter((r) => r.status === 409);
 
-    assert.equal(created.length, 1, `Expected strictly 1 winner, got ${created.length}`);
-    assert.equal(conflicts.length, 9, `Expected strictly 9 conflicts, got ${conflicts.length}`);
+    assert.equal(created.length, 10, `Expected all 10 date applicants to be accepted, got ${created.length}`);
+    assert.equal(conflicts.length, 0, `Expected no same-date application conflicts, got ${conflicts.length}`);
+
+    const dateGroup = await apiJson(`/api/admin/lotteries?year=${targetYear}`, { token: adminToken });
+    assert.equal(dateGroup.status, 200);
+    const group = dateGroup.data.dates.find((item: any) => item.checkin_iso === jalaliToIso(targetYear, 4, 5));
+    assert.ok(group);
+    assert.equal(group.applicant_count, 10);
+
+    const draw = await apiJson(`/api/admin/lotteries/${jalaliToIso(targetYear, 4, 5)}/draw`, {
+      method: 'POST', token: adminToken,
+    });
+    assert.equal(draw.status, 200);
+    assert.equal(draw.data.applicant_count, 10);
+    assert.ok(draw.data.winner.tracking_code);
+
+    const resolved = await apiJson(`/api/admin/bookings?year=${targetYear}&search=${encodeURIComponent('همکار همزمان')}`, { token: adminToken });
+    assert.equal(resolved.status, 200);
+    assert.equal(resolved.data.bookings.filter((booking: any) => booking.status === 'confirmed').length, 1);
+    assert.equal(resolved.data.bookings.filter((booking: any) => booking.status === 'rejected').length, 9);
 
     // Batch B: Same colleague racing 6 parallel requests on DIFFERENT available dates in targetYear-05
     const selfNid = makeValidNationalId(777);
