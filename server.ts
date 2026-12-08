@@ -2991,10 +2991,11 @@ app.get(
   (req, res) => {
     const ip = getClientIp(req);
     const payload = {
-      schema_version: 2,
+      schema_version: 3,
       exported_at: new Date().toISOString(),
       settings: getSettings(),
       villas: db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all().map(mapVillaRow),
+      stay_packages: db.prepare(`SELECT * FROM stay_packages ORDER BY checkin_iso ASC, id ASC`).all(),
       bookings: db
         .prepare(
           `SELECT b.*, v.name AS villa_name
@@ -3061,6 +3062,7 @@ app.post(
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare(`DELETE FROM bookings`).run();
+      db.prepare(`DELETE FROM stay_packages`).run();
       db.prepare(`DELETE FROM blackout_dates`).run();
       db.prepare(`DELETE FROM quota_exceptions`).run();
       db.prepare(`DELETE FROM employees`).run();
@@ -3091,6 +3093,30 @@ app.post(
           JSON.stringify(Array.isArray(v.gallery) ? v.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u) : '')) : []),
           v.is_active === false || v.is_active === 0 ? 0 : 1,
           String(v.created_at || new Date().toISOString()),
+        );
+      }
+
+      const backupPackages = Array.isArray(backup.stay_packages) ? backup.stay_packages : [];
+      const insertPackage = db.prepare(`
+        INSERT INTO stay_packages (
+          id, jalali_year, title, checkin_jalali, checkout_jalali,
+          checkin_iso, checkout_iso, nights, status, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const p of backupPackages) {
+        insertPackage.run(
+          Number(p.id),
+          Number(p.jalali_year),
+          String(p.title),
+          String(p.checkin_jalali),
+          String(p.checkout_jalali),
+          String(p.checkin_iso),
+          String(p.checkout_iso),
+          Number(p.nights),
+          p.status === 'open' ? 'open' : 'closed',
+          String(p.created_by ?? 'backup'),
+          String(p.created_at || new Date().toISOString()),
+          String(p.updated_at || new Date().toISOString()),
         );
       }
 
@@ -3133,16 +3159,17 @@ app.post(
 
       const insertBooking = db.prepare(`
         INSERT INTO bookings (
-          tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
           checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
           mobile, province, department, guests_count, companion_names, notes,
           status, cancel_reason, client_ip, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const bk of backup.bookings) {
         const st = ALL_BOOKING_STATUSES.includes(bk.status) ? bk.status : 'confirmed';
         insertBooking.run(
           String(bk.tracking_code),
+          bk.package_id === null || bk.package_id === undefined ? null : Number(bk.package_id),
           Number(bk.villa_id),
           Number(bk.jalali_year),
           String(bk.checkin_jalali),
@@ -3233,6 +3260,7 @@ app.post(
           bookings: backup.bookings.length,
           employees: backup.employees.length,
           blackouts: backup.blackouts.length,
+          stay_packages: backupPackages.length,
         },
       });
     } catch (err) {
