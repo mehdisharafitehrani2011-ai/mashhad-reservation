@@ -592,19 +592,19 @@ export function BookingSection({
               <label htmlFor="booking-calendar-year" className="text-xs text-[#57534E]">{settings.site_content.calendar_year_label}</label>
               <input
                 id="booking-calendar-year"
-                type="number"
-                min={availableYears[0] ?? today.jy}
-                max={availableYears[availableYears.length - 1] ?? today.jy}
-                step={1}
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
                 key={calYear}
-                defaultValue={calYear}
+                defaultValue={toPersianDigits(calYear)}
                 onBlur={(e) => {
                   const year = Number(normalizeDigits(e.currentTarget.value));
                   if (Number.isInteger(year) && year >= (availableYears[0] ?? today.jy) && year <= (availableYears[availableYears.length - 1] ?? today.jy)) {
                     setCalYear(year);
                     setSelectedCheckinIso(null);
                   } else {
-                    e.currentTarget.value = String(calYear);
+                    e.currentTarget.value = toPersianDigits(calYear);
                   }
                 }}
                 className="w-20 text-sm font-semibold text-[#1C1917] bg-transparent focus:outline-none"
