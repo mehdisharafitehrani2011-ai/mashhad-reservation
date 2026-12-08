@@ -2411,13 +2411,13 @@ export function AdminPanel({
                     <label className="block text-sm font-extrabold text-[#173D28]">خبر روان زیر سربرگ</label>
                     <span className="rounded-full bg-[#E3F1E5] px-2.5 py-1 text-[10px] font-bold text-[#287A4B]">پیش‌نمایش زنده</span>
                   </div>
-                  <p className="text-xs leading-6 text-[#617267]">متن این قسمت در نوار متحرک زیر هدر نمایش داده می‌شود. برای خاموش‌کردن نوار، متن را خالی بگذارید.</p>
+                  <p className="text-xs leading-6 text-[#617267]">هر اطلاعیه را در یک خط جداگانه بنویسید. اطلاعیه‌ها پشت سر هم و بدون مکث خالی بین آن‌ها نمایش داده می‌شوند. برای خاموش‌کردن نوار، همه متن‌ها را پاک کنید.</p>
                   <textarea
-                    rows={2}
+                    rows={4}
                     maxLength={1200}
                     value={settingsForm.site_content.news_ticker_text}
                     onChange={(e) => updateSiteContent('news_ticker_text', e.target.value)}
-                    placeholder="متن خبر یا اطلاعیه را اینجا بنویسید..."
+                    placeholder={"اطلاعیه اول\nاطلاعیه دوم\nاطلاعیه سوم"}
                     className="w-full rounded-lg border border-[#D5E5D7] bg-white px-3 py-2.5 text-sm leading-7 text-[#173D28] outline-none transition focus:border-[#70A77B] focus:ring-2 focus:ring-[#70A77B]/15"
                   />
                   <div className="rounded-lg border border-[#DCE9DE] bg-white px-4 py-3 space-y-2">
@@ -2443,7 +2443,7 @@ export function AdminPanel({
                     </div>
                   </div>
                   <div className="rounded-lg bg-[#1D6039] px-4 py-2.5 text-sm font-semibold text-white" dir="rtl">
-                    {settingsForm.site_content.news_ticker_text.trim() || 'با خالی‌گذاشتن متن، نوار خبر در صفحه اصلی نمایش داده نمی‌شود.'}
+                    {settingsForm.site_content.news_ticker_text.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean).join('  ◆  ') || 'با خالی‌گذاشتن متن، نوار خبر در صفحه اصلی نمایش داده نمی‌شود.'}
                   </div>
                 </div>
 
