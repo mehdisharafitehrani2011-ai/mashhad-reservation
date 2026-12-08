@@ -2,12 +2,14 @@ import { Megaphone } from 'lucide-react';
 
 interface NewsTickerProps {
   text: string;
+  speed?: number;
 }
 
-export function NewsTicker({ text }: NewsTickerProps) {
+export function NewsTicker({ text, speed: configuredSpeed = 5 }: NewsTickerProps) {
   const message = text.trim();
   if (!message) return null;
-  const duration = Math.max(24, Math.min(90, 28 + message.length * 0.55));
+  const speed = Math.min(10, Math.max(1, Number(configuredSpeed) || 5));
+  const duration = Math.max(12, Math.min(180, (28 + message.length * 0.55) * (5 / speed)));
 
   return (
     <section
