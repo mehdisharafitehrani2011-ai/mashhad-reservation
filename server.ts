@@ -220,22 +220,24 @@ function hasDateConflict(params: {
   const bookingOverlapSql = allowSameDayTurnover
     ? `SELECT id FROM bookings
        WHERE villa_id = ?
-         AND status IN (${BLOCKING_STATUS_SQL})
+         AND status IN (${BLOCKING_STATUS_SQL}, 'lottery_pending')
          AND id != ?
+         AND NOT (status = 'lottery_pending' AND checkin_iso = ?)
          AND checkin_iso < ?
          AND checkout_iso > ?
        LIMIT 1`
     : `SELECT id FROM bookings
        WHERE villa_id = ?
-         AND status IN (${BLOCKING_STATUS_SQL})
+         AND status IN (${BLOCKING_STATUS_SQL}, 'lottery_pending')
          AND id != ?
+         AND NOT (status = 'lottery_pending' AND checkin_iso = ?)
          AND checkin_iso <= ?
          AND checkout_iso >= ?
        LIMIT 1`;
 
   const existingBooking = db
     .prepare(bookingOverlapSql)
-    .get(villaId, excludeBookingId ?? -1, checkoutIso, checkinIso);
+    .get(villaId, excludeBookingId ?? -1, checkinIso, checkoutIso, checkinIso);
 
   if (existingBooking) {
     return { conflictType: 'booking', reason: 'در بازه انتخابی، اقامتگاه قبلاً رزرو شده است.' };
@@ -738,7 +740,16 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       return;
     }
 
-    // Lottery applications do not occupy a villa until the manager finalizes the date.
+    const duplicateDateApplication = db.prepare(
+      `SELECT id FROM bookings WHERE checkin_iso = ? AND national_id = ? AND status IN (${QUOTA_STATUS_SQL}) LIMIT 1`,
+    ).get(checkinIso, nationalId);
+    if (duplicateDateApplication) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'برای این تاریخ قبلاً درخواست ثبت کرده‌اید و امکان ثبت درخواست تکراری وجود ندارد.' });
+      return;
+    }
+
+    // Same-date lottery applicants may coexist; overlapping applications for other dates still conflict.
     const conflict = hasDateConflict({
       villaId,
       checkinIso,
