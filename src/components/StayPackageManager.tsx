@@ -124,13 +124,13 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-stone-100 text-stone-600'}`}>{item.status === 'open' ? 'ثبت‌نام باز' : 'بسته'}</span>
               </div>
               <p className="mt-1 text-xs text-[#475569]">{formatJalaliReadable(item.checkin_jalali, true)} تا {formatJalaliReadable(item.checkout_jalali, true)} · {toPersianDigits(item.nights)} شب</p>
-              <p className="mt-1 text-[11px] text-[#647067]">{toPersianDigits(item.applicant_count ?? 0)} درخواست در انتظار · {toPersianDigits(item.confirmed_count ?? 0)} رزرو نهایی</p>
+              <p className="mt-1 text-[11px] text-[#647067]">{toPersianDigits(item.applicant_count ?? 0)} درخواست در انتظار · {toPersianDigits(item.confirmed_count ?? 0)} رزرو نهایی · {toPersianDigits(item.booking_count ?? 0)} سابقه</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button type="button" disabled={busy} onClick={() => changeStatus(item)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFE2D2] px-3 py-2 text-xs font-semibold text-[#315D3D] hover:bg-[#F4F8F3] disabled:opacity-50">
                 {item.status === 'open' ? <><Lock className="h-3.5 w-3.5" /> بستن ثبت‌نام</> : <><Unlock className="h-3.5 w-3.5" /> بازگشایی</>}
               </button>
-              <button type="button" disabled={busy || (item.applicant_count ?? 0) > 0 || (item.confirmed_count ?? 0) > 0} onClick={() => deletePackage(item)} title="حذف فقط در صورت نداشتن سابقه درخواست یا رزرو" className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40">
+              <button type="button" disabled={busy || (item.booking_count ?? 0) > 0} onClick={() => deletePackage(item)} title="حذف فقط در صورت نداشتن سابقه درخواست یا رزرو" className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40">
                 <Trash2 className="h-3.5 w-3.5" /> حذف
               </button>
             </div>
