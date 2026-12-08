@@ -125,7 +125,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
     <section id="tracking-section" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5">
-          <p className="text-sm font-medium text-[#0E6B74]">
+          <p className="text-sm font-medium text-[#287A4B]">
             {settings.site_content.tracking_section_kicker}
           </p>
           <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-[#1C1917]">
@@ -153,7 +153,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                 value={nationalId}
                 onChange={(e) => setNationalId(e.target.value)}
                 placeholder={settings.site_content.tracking_national_id_placeholder}
-                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                 required
               />
             </div>
@@ -167,7 +167,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                 value={trackingCode}
                 onChange={(e) => setTrackingCode(e.target.value)}
                 placeholder={settings.site_content.tracking_code_placeholder}
-                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
               />
             </div>
             <div>
@@ -181,7 +181,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder={settings.site_content.tracking_mobile_placeholder}
                 required
-                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
               />
             </div>
 
@@ -246,7 +246,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-3 text-sm">
-                        <span className="font-code font-bold text-[#0E6B74]">
+                        <span className="font-code font-bold text-[#287A4B]">
                           {b.tracking_code}
                         </span>
                         <span aria-hidden="true" className="text-[#A8A29E]">
