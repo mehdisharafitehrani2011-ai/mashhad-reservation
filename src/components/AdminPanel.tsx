@@ -69,6 +69,19 @@ interface AdminPanelProps {
   onGlobalDataRefresh: () => Promise<void>;
 }
 
+const ADMIN_PERMISSION_OPTIONS = [
+  ['overview.view', 'مشاهده داشبورد'], ['bookings.view', 'مشاهده رزروها'],
+  ['bookings.create', 'ثبت رزرو'], ['bookings.update', 'ویرایش رزرو'],
+  ['employees.view', 'مشاهده همکاران'], ['employees.update', 'مدیریت همکاران'],
+  ['exceptions.view', 'مشاهده سهمیه‌های ویژه'], ['exceptions.update', 'مدیریت سهمیه‌های ویژه'],
+  ['content.view', 'مشاهده محتوای سایت'], ['content.update', 'ویرایش محتوای سایت'],
+  ['settings.view', 'مشاهده تنظیمات'], ['settings.update', 'ویرایش تنظیمات'],
+  ['villas.view', 'مشاهده اقامتگاه‌ها'], ['villas.update', 'مدیریت اقامتگاه‌ها'],
+  ['blackouts.view', 'مشاهده تاریخ‌های مسدود'], ['blackouts.update', 'مدیریت تاریخ‌های مسدود'],
+  ['exports.xlsx', 'دریافت خروجی اکسل'], ['exports.data', 'دریافت پشتیبان اطلاعات'],
+  ['exports.project', 'دانلود سورس کامل پروژه'], ['security.view', 'گزارش امنیت'],
+] as const;
+
 type AdminTab =
   | 'overview'
   | 'bookings'
@@ -224,11 +237,13 @@ export function AdminPanel({
     full_name: string;
     role: AdminRole;
     password: string;
+    permissions: string[];
   }>({
     username: '',
     full_name: '',
     role: 'operator',
     password: '',
+    permissions: ['overview.view', 'bookings.view', 'bookings.create'],
   });
   const [resetPwdUserId, setResetPwdUserId] = useState<number | null>(null);
   const [resetPwdValue, setResetPwdValue] = useState('');
@@ -768,8 +783,9 @@ export function AdminPanel({
         full_name: newUserForm.full_name.trim(),
         role: newUserForm.role,
         password: newUserForm.password,
+        permissions: newUserForm.permissions,
       });
-      setNewUserForm({ username: '', full_name: '', role: 'operator', password: '' });
+      setNewUserForm({ username: '', full_name: '', role: 'operator', password: '', permissions: ['overview.view', 'bookings.view', 'bookings.create'] });
       await loadTabData();
     } catch (err: any) {
       setActionError(err?.message || 'خطا در ایجاد کاربر جدید');
@@ -1530,6 +1546,18 @@ export function AdminPanel({
                     className="px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
                 </div>
+                <details className="rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">تعیین دسترسی‌های دقیق این کاربر</summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                    {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
+                      <label key={permission} className="flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={newUserForm.permissions.includes(permission)} onChange={(e) => setNewUserForm((prev) => ({ ...prev, permissions: e.target.checked ? [...prev.permissions, permission] : prev.permissions.filter((p) => p !== permission) }))} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#78716C] mt-2">دسترسی‌ها در سمت سرور نیز کنترل می‌شوند؛ مجوز دانلود سورس کامل جداگانه است.</p>
+                </details>
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -3246,6 +3274,7 @@ export function AdminPanel({
                         <div className="font-semibold text-[#1C1917]">
                           {u.full_name}{' '}
                           <span className="font-code text-xs text-[#0E6B74]">@{u.username}</span>
+                          {u.is_owner && <span className="mr-2 text-[10px] font-semibold text-amber-700">مالک دائمی</span>}
                         </div>
                         <p className="text-xs text-[#57534E] mt-0.5">
                           {ADMIN_ROLE_META[u.role].description}
@@ -3254,7 +3283,7 @@ export function AdminPanel({
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <select
                           value={u.role}
-                          disabled={adminUser?.userId === u.id}
+                          disabled={Boolean(u.is_owner) || adminUser?.userId === u.id}
                           onChange={async (e) => {
                             setActionError(null);
                             try {
@@ -3294,6 +3323,7 @@ export function AdminPanel({
                         </button>
                         <button
                           type="button"
+                          disabled={Boolean(u.is_owner) && adminUser?.userId !== u.id}
                           onClick={() => {
                             setResetPwdUserId(resetPwdUserId === u.id ? null : u.id);
                             setResetPwdValue('');
@@ -3303,6 +3333,22 @@ export function AdminPanel({
                           تغییر گذرواژه
                         </button>
                       </div>
+                      {!u.is_owner && (
+                        <details className="w-full rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] p-3">
+                          <summary className="cursor-pointer text-xs font-semibold">دسترسی‌های جزئی کاربر</summary>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                            {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
+                              <label key={permission} className="flex items-center gap-2 text-xs">
+                                <input type="checkbox" checked={(u.permissions || []).includes(permission)} onChange={async (e) => {
+                                  const permissions = e.target.checked ? [...(u.permissions || []), permission] : (u.permissions || []).filter((p) => p !== permission);
+                                  try { await api.updateUser(u.id, { permissions }); await loadTabData(); } catch (err: any) { setActionError(err?.message || 'خطا در ذخیره دسترسی‌ها'); }
+                                }} />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+                        </details>
+                      )}
 
                       {resetPwdUserId === u.id && (
                         <div className="w-full flex flex-wrap items-center justify-end gap-2 pt-2">
