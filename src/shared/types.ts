@@ -333,6 +333,7 @@ export interface BlackoutRange {
 
 export interface BookingPublicReceipt {
   tracking_code: string;
+  package_id?: number | null;
   villa_id: number;
   villa_name: string;
   villa_address: string;
