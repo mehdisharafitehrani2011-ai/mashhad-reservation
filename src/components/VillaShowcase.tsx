@@ -153,7 +153,7 @@ export function VillaShowcase({
       </div>
 
       {/* Architectural Specs & Amenities */}
-      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start border-t border-[#DCE9DE] pt-9">
+      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-9">
         <div className="lg:col-span-5 space-y-4">
           <div className="flex items-start gap-3">
             <MapPin className="w-5 h-5 text-[#287A4B] shrink-0 mt-0.5" />
