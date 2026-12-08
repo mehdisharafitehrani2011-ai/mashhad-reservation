@@ -879,7 +879,7 @@ export function BookingSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    {settings.site_content.booking_personnel_code_label} {(settings.booking_fields.personnel_code_required || settings.enforce_whitelist) ? '*' : '({settings.site_content.booking_optional_label})'}
+                    {settings.site_content.booking_personnel_code_label} {(settings.booking_fields.personnel_code_required || settings.enforce_whitelist) ? '*' : `(${settings.site_content.booking_optional_label})`}
                   </label>
                   <input
                     type="text"
@@ -910,7 +910,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_full_name_label} {settings.booking_fields.full_name_required ? '*' : '({settings.site_content.booking_optional_label})'}
+                  {settings.site_content.booking_full_name_label} {settings.booking_fields.full_name_required ? '*' : `(${settings.site_content.booking_optional_label})`}
                 </label>
                 <input
                   type="text"
@@ -925,7 +925,7 @@ export function BookingSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    {settings.site_content.booking_province_label} {settings.booking_fields.province_required ? '*' : '({settings.site_content.booking_optional_label})'}
+                    {settings.site_content.booking_province_label} {settings.booking_fields.province_required ? '*' : `(${settings.site_content.booking_optional_label})`}
                   </label>
                   <select
                     value={province}
