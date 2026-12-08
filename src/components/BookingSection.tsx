@@ -576,7 +576,7 @@ export function BookingSection({
                     (_, i) => settings.min_nights + i,
                   ).map((n) => (
                     <option key={n} value={n}>
-                      {toPersianDigits(n)} شب ({toPersianDigits(n + 1)} روز)
+                      {fillDurationTemplate(settings.site_content.booking_duration_template, toPersianDigits(n), toPersianDigits(n + 1))}
                     </option>
                   ))}
                 </select>
@@ -789,7 +789,7 @@ export function BookingSection({
                     </p>
                   </div>
                   <p className="text-xs font-semibold text-[#1C1917] bg-white border border-[#E6E0D6] rounded-md px-3 py-1.5 tabular-nums whitespace-nowrap">
-                    {toPersianDigits(nights)} شب و {toPersianDigits(nights + 1)} روز
+                    {fillDurationTemplate(settings.site_content.booking_duration_template, toPersianDigits(nights), toPersianDigits(nights + 1))}
                   </p>
                 </div>
               )}
