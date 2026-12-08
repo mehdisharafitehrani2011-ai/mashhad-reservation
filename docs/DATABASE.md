@@ -17,7 +17,8 @@
 - `id` (PK), `tracking_code` (UNIQUE مثل `MSH-1405-482193`), `villa_id` (FK -> `villas.id` با `ON DELETE RESTRICT`)
 - `jalali_year` (همیشه برابر سال شمسی تاریخ ورود), `checkin_jalali`, `checkout_jalali`, `checkin_iso`, `checkout_iso`, `nights`
 - `full_name`, `national_id`, `personnel_code`, `mobile`, `province`, `department`, `guests_count`, `companion_names`, `notes`
-- `status`: مقادیر مجاز با `CHECK`: `'confirmed'`, `'pending'`, `'cancelled'`, `'checked_in'`, `'completed'`, `'rejected'`
+- `status`: مقادیر مجاز با `CHECK`: `'confirmed'`, `'pending'`, `'lottery_pending'`, `'cancelled'`, `'checked_in'`, `'completed'`, `'rejected'`.
+- `lottery_pending` سهمیه سالانه را مصرف می‌کند اما تا زمان تعیین برنده، اقامتگاه را در تقویم اشغال نمی‌کند.
 - `cancel_reason`, `idempotency_key`, `client_ip`, `created_at`, `updated_at`
 
 **ایندکس‌های کلیدی `bookings`:**
