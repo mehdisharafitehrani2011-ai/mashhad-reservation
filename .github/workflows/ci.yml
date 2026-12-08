@@ -29,3 +29,16 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+      - name: Upload complete deployable release
+        uses: actions/upload-artifact@v4
+        with:
+          name: mashhad-reservation-release
+          path: |
+            dist/
+            server.ts
+            server/db.ts
+            src/shared/stayPackages.ts
+            docs/API.md
+            docs/DATABASE.md
+          if-no-files-found: error
+          retention-days: 7

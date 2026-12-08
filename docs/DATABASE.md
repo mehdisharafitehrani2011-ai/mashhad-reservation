@@ -14,7 +14,7 @@
 
 ### `bookings`
 رکوردهای رزرو با تاریخ‌های دقیق شمسی و ISO میلادی:
-- `id` (PK), `tracking_code` (UNIQUE مثل `MSH-1405-482193`), `villa_id` (FK -> `villas.id` با `ON DELETE RESTRICT`)
+- `id` (PK), `tracking_code` (UNIQUE مثل `MSH-1405-482193`), `package_id` (nullable FK -> `stay_packages.id` با `ON DELETE SET NULL`), `villa_id` (FK -> `villas.id` با `ON DELETE RESTRICT`)
 - `jalali_year` (همیشه برابر سال شمسی تاریخ ورود), `checkin_jalali`, `checkout_jalali`, `checkin_iso`, `checkout_iso`, `nights`
 - `full_name`, `national_id`, `personnel_code`, `mobile`, `province`, `department`, `guests_count`, `companion_names`, `notes`
 - `status`: مقادیر مجاز با `CHECK`: `'confirmed'`, `'pending'`, `'lottery_pending'`, `'cancelled'`, `'checked_in'`, `'completed'`, `'rejected'`.
@@ -27,6 +27,13 @@
 - `idx_bookings_year_pcode`: روی `(jalali_year, personnel_code, status)` برای کنترل سهمیه کد پرسنلی.
 - `idx_bookings_year_mobile`: روی `(jalali_year, mobile, status)` برای کنترل یکتایی موبایل.
 - `idx_bookings_idempotency` (UNIQUE جزئی): روی `(idempotency_key)` زمانی که مقدار غیرخالی دارد.
+
+### `stay_packages`
+بسته‌های اقامتی ثابت که مدیر پیش از شروع ثبت‌نام تعریف می‌کند:
+- `id` (PK), `jalali_year` (سال شمسی تاریخ ورود), `title`, `checkin_jalali`, `checkout_jalali`, `checkin_iso`, `checkout_iso`, `nights`
+- `status`: `open` یا `closed`; بازه‌ها به‌صورت نیمه‌باز `[checkin, checkout)` محاسبه می‌شوند؛ بسته‌های مجاور مجاز و بسته‌های هم‌پوشان ممنوع هستند.
+- `created_by`, `created_at`, `updated_at`
+- حذف بسته دارای سابقه درخواست/رزرو ممنوع است تا ارتباط سوابق حفظ شود.
 
 ### `settings`
 تنظیمات سیستم و محتوای متنی/تصویری صفحه اصلی به‌صورت کلید-مقدار (`key` PK, `value_json`, `updated_at`).
