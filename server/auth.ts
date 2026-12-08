@@ -23,9 +23,9 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
 export function resolveAdminPermissions(raw: unknown, role: AdminRole): string[] {
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    return Array.isArray(parsed) && parsed.length
-      ? parsed.filter((value): value is string => typeof value === 'string')
-      : ROLE_PERMISSIONS[role];
+    if (!Array.isArray(parsed)) return ROLE_PERMISSIONS[role];
+    if (parsed.includes('__none__')) return [];
+    return parsed.filter((value): value is string => typeof value === 'string' && value !== '__none__');
   } catch {
     return ROLE_PERMISSIONS[role];
   }
