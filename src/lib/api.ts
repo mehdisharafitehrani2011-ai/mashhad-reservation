@@ -399,9 +399,9 @@ export function createAdminApi(token: string | null) {
         headers: authHeader,
       }),
     downloadFullJson: () =>
-      downloadBinary('/api/admin/export/full-json', authHeader, 'mashhad-villa-backup.json'),
+      downloadBinary('/api/admin/export/full-json', authHeader, 'accommodation-platform-backup.json'),
     downloadProjectZip: () =>
-      downloadBinary('/api/admin/export/project-zip', authHeader, 'mashhad-reservation-FULL-SOURCE.zip'),
+      downloadBinary('/api/admin/export/project-zip', authHeader, 'accommodation-platform-FULL-SOURCE.zip'),
     restoreBackupJson: (backup: unknown) =>
       requestJson<{
         ok: boolean;
