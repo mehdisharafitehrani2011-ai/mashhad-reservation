@@ -56,6 +56,7 @@ export interface BookingFieldRules {
   full_name_required: boolean;
   personnel_code_required: boolean;
   province_required: boolean;
+  department_required: boolean;
 }
 
 export interface SiteContent {
