@@ -2303,7 +2303,6 @@ export function AdminPanel({
                   [
                     ['enforce_strict_mobile_uniqueness', 'کنترل یکتایی شماره همراه برای جلوگیری از رزرو تکراری'],
                     ['enforce_whitelist', 'فقط همکاران ثبت‌شده در فهرست پرسنلی مجاز به رزرو باشند'],
-                    Remove obsolete auto-approve toggle from lottery workflow settings
                     ['allow_custom_nights', 'اجازه انتخاب مدت اقامت متغیر توسط همکار'],
                     ['allow_same_day_turnover', 'تحویل به مهمان جدید در روز خروج مهمان قبلی'],
                     ['allow_self_cancel', 'اجازه لغو آنلاین رزرو توسط همکار'],
