@@ -6,6 +6,7 @@ import { VillaShowcase } from './components/VillaShowcase.tsx';
 import { BookingSection } from './components/BookingSection.tsx';
 import { TrackingSection } from './components/TrackingSection.tsx';
 import { RulesSection } from './components/RulesSection.tsx';
+import { NewsTicker } from './components/NewsTicker.tsx';
 import { AdminPanel } from './components/AdminPanel.tsx';
 import { toPersianDigits } from './shared/jalali.ts';
 import type { SystemSettings, Villa } from './shared/types.ts';
@@ -81,7 +82,9 @@ export default function App() {
         content={settings.site_content}
       />
 
-      <main className="flex-1">
+      {mode === 'public' && <NewsTicker text={settings.site_content.news_ticker_text} />}
+
+      <main className="app-ambient relative flex-1">
         {mode === 'admin' ? (
           <AdminPanel
             token={adminToken}
