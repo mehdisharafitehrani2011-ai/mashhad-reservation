@@ -333,6 +333,10 @@ export function BookingSection({
       setFormError('شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.');
       return;
     }
+    if (settings.booking_fields.department_required && !department.trim()) {
+      setFormError('لطفاً واحد / اداره کل را وارد کنید.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -941,13 +945,14 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  واحد / اداره کل
+                  واحد / اداره کل {settings.booking_fields.department_required ? '*' : '(اختیاری)'}
                 </label>
                 <input
                   type="text"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
                   placeholder="مثلاً: معاونت فنی یا امور شعب"
+                  required={settings.booking_fields.department_required}
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                 />
               </div>
