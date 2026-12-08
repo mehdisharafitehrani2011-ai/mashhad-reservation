@@ -1292,9 +1292,14 @@ export function AdminPanel({
                 </button>
               </div>
 
-              {token && hasPermission('bookings.update') && <StayPackageManager token={token} year={selectedYear} />}
-
-              {lotteryDates.length > 0 && (
+              {token && hasPermission('bookings.update') && (
+                <div className="space-y-4 rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-3 sm:p-5">
+                  <div className="border-b border-[#D7E7D9] pb-3">
+                    <h3 className="text-base font-extrabold text-[#174D2D]">مدیریت بسته‌های اقامتی و تعیین برنده</h3>
+                    <p className="mt-1 text-xs leading-6 text-[#526B58]">تعریف تاریخ‌ها، مشاهده متقاضیان، انتخاب روش قرعه‌کشی یا انتخاب دستی و نهایی‌کردن نتیجه، همگی از همین بخش انجام می‌شود.</p>
+                  </div>
+                  <StayPackageManager token={token} year={selectedYear} />
+                  {lotteryDates.length > 0 ? (
                 <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
                     <h3 className="text-sm font-bold text-[#92400E]">مدیریت متقاضیان و تعیین برنده هر تاریخ</h3>
@@ -1411,6 +1416,13 @@ export function AdminPanel({
                       </div>
                     ))}
                   </div>
+                </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-[#BFD9C4] bg-white px-4 py-6 text-center">
+                      <p className="text-sm font-bold text-[#315D3D]">در این سال درخواست معلقی برای تعیین برنده وجود ندارد.</p>
+                      <p className="mt-1 text-xs leading-5 text-[#647067]">به‌محض ثبت درخواست همکاران برای بسته‌های باز، فهرست متقاضیان و گزینه‌های انتخاب برنده در همین بخش نمایش داده می‌شود.</p>
+                    </div>
+                  )}
                 </div>
               )}
 
