@@ -224,9 +224,32 @@ export function createAdminApi(token: string | null) {
       );
     },
     listDateLotteries: (year: number) =>
-      requestJson<{ dates: Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }> }>(`/api/admin/lotteries?year=${year}`, { headers: authHeader }),
+      requestJson<{
+        dates: Array<{
+          checkin_iso: string;
+          checkin_jalali: string;
+          applicant_count: number;
+          applicants: Array<{
+            id: number;
+            tracking_code: string;
+            full_name: string;
+            personnel_code: string;
+            province: string;
+            department: string;
+            guests_count: number;
+            companion_names: string;
+            notes: string;
+            villa_name: string;
+          }>;
+        }>;
+      }>(`/api/admin/lotteries?year=${year}`, { headers: authHeader }),
     drawDateLottery: (checkinIso: string) =>
       requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(`/api/admin/lotteries/${encodeURIComponent(checkinIso)}/draw`, { method: 'POST', headers: authHeader }),
+    selectDateLotteryWinner: (checkinIso: string, winnerId: number) =>
+      requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(
+        `/api/admin/lotteries/${encodeURIComponent(checkinIso)}/select`,
+        { method: 'POST', headers: authHeader, body: JSON.stringify({ winner_id: winnerId }) },
+      ),
     updateBookingStatus: (id: number, status: BookingStatus, cancel_reason?: string) =>
       requestJson<{ ok: boolean }>(`/api/admin/bookings/${id}/status`, {
         method: 'PATCH',
