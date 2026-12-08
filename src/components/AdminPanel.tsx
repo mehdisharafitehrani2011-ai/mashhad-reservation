@@ -3354,7 +3354,8 @@ export function AdminPanel({
                             {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
                               <label key={permission} className="flex items-center gap-2 text-xs">
                                 <input type="checkbox" checked={(u.permissions || []).includes('*') || (u.permissions || []).includes(permission)} onChange={async (e) => {
-                                  const permissions = e.target.checked ? [...(u.permissions || []), permission] : (u.permissions || []).filter((p) => p !== permission);
+                                  const currentPermissions = (u.permissions || []).includes('*') ? ADMIN_PERMISSION_OPTIONS.map(([p]) => p) : (u.permissions || []);
+                                  const permissions = e.target.checked ? [...currentPermissions, permission] : currentPermissions.filter((p) => p !== permission);
                                   try { await api.updateUser(u.id, { permissions }); await loadTabData(); } catch (err: any) { setActionError(err?.message || 'خطا در ذخیره دسترسی‌ها'); }
                                 }} />
                                 {label}
