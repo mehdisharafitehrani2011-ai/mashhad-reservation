@@ -106,26 +106,40 @@
 }
 
 .news-ticker-viewport {
+  position: relative;
   overflow: hidden;
   white-space: nowrap;
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  user-select: none;
+  cursor: default;
+  mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
 }
 
 .news-ticker-track {
-  display: flex;
+  display: inline-flex;
   width: max-content;
-  min-width: 200%;
   align-items: center;
-  animation: news-ticker-scroll 34s linear infinite;
+  white-space: nowrap;
+  user-select: none;
+  cursor: default;
+  will-change: transform;
+  animation: news-ticker-ltr var(--ticker-duration, 24s) linear infinite;
 }
+
+.news-ticker-track[data-ready="false"] { visibility: hidden; }
 
 .news-ticker-copy {
   display: inline-block;
-  flex: 0 0 50%;
-  padding-inline: 2.5rem;
+  flex: 0 0 auto;
+  padding-inline: 0.35rem;
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.9;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+  white-space: nowrap;
+  user-select: none;
+  cursor: default;
 }
 
 .news-ticker:hover .news-ticker-track,
@@ -133,31 +147,103 @@
   animation-play-state: paused;
 }
 
-@keyframes news-ticker-scroll {
-  from { transform: translateX(-50%); }
-  to { transform: translateX(0); }
+@keyframes news-ticker-ltr {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--ticker-end, 100vw), 0, 0); }
 }
 
-/* Refined, keyboard-accessible photo hover/focus treatment */
-.villa-photo-frame { isolation: isolate; }
-.villa-photo-frame img { transition: transform 650ms cubic-bezier(0.2, 0.75, 0.25, 1), filter 450ms ease; }
-.villa-photo-frame:hover img, .villa-photo-frame:focus-within img { transform: scale(1.055); filter: saturate(1.06) contrast(1.025); }
-.villa-photo-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(180deg, transparent 55%, rgba(12, 38, 22, 0.20)); transition: opacity 350ms ease; }
-.villa-photo-frame:hover::after, .villa-photo-frame:focus-within::after { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .villa-photo-frame img, .villa-photo-frame::after { transition: none; } .villa-photo-frame:hover img, .villa-photo-frame:focus-within img { transform: none; } }
+/* Consistent motion treatment for every public villa photograph and the hero image */
+.villa-photo-frame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #eaf2eb;
+}
+.villa-photo-frame img {
+  transform: scale(1);
+  transform-origin: center;
+  transition: transform 700ms cubic-bezier(0.2, 0.75, 0.25, 1), filter 500ms ease;
+  will-change: transform;
+}
+.villa-photo-frame:hover img,
+.villa-photo-frame:focus-within img {
+  transform: scale(1.075);
+  filter: saturate(1.08) contrast(1.035);
+}
+.villa-photo-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, transparent 48%, rgba(12, 38, 22, 0.24));
+  transition: opacity 380ms ease;
+}
+.villa-photo-frame:hover::after,
+.villa-photo-frame:focus-within::after { opacity: 1; }
+
+.admin-photo-preview {
+  transform: translateZ(0);
+  transition: transform 380ms cubic-bezier(0.2, 0.75, 0.25, 1), box-shadow 380ms ease, filter 380ms ease;
+}
+.admin-photo-preview:hover {
+  position: relative;
+  z-index: 2;
+  transform: scale(1.055);
+  filter: saturate(1.08);
+  box-shadow: 0 12px 24px rgba(23, 61, 40, 0.20);
+}
+
+/* Unified, restrained visual language across all management sections */
+.admin-workspace {
+  position: relative;
+  isolation: isolate;
+}
+.admin-workspace::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 92% 4%, rgba(64, 135, 82, 0.055), transparent 28rem),
+    radial-gradient(ellipse at 4% 55%, rgba(203, 177, 103, 0.045), transparent 26rem);
+}
+.admin-workspace > .grid > aside {
+  border-color: #d5e5d8;
+  background: linear-gradient(165deg, #ffffff 0%, #f5faf5 100%);
+  box-shadow: 0 14px 34px rgba(23, 61, 40, 0.075);
+}
+.admin-workspace > .grid > aside button {
+  transition: transform 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+}
+.admin-workspace > .grid > aside button:hover {
+  transform: translateX(-2px);
+}
+.admin-workspace .admin-nav-active {
+  background: linear-gradient(110deg, #174d2d, #328451);
+  box-shadow: 0 7px 18px rgba(35, 107, 64, 0.20);
+}
+.admin-workspace .bg-white.border.rounded-xl,
+.admin-workspace .bg-white.border.rounded-2xl {
+  border-color: #dce9de;
+  box-shadow: 0 9px 26px rgba(28, 74, 42, 0.055);
+  transition: border-color 250ms ease, box-shadow 250ms ease;
+}
+.admin-workspace .bg-white.border.rounded-xl:hover,
+.admin-workspace .bg-white.border.rounded-2xl:hover {
+  border-color: #bfd9c4;
+  box-shadow: 0 14px 32px rgba(28, 74, 42, 0.09);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .news-ticker-track {
-    animation: none;
-    min-width: 0;
-    width: 100%;
-  }
-  .news-ticker-copy {
-    flex-basis: auto;
-    white-space: normal;
-    padding-inline: 0;
-  }
-  .news-ticker-copy[aria-hidden="true"] {
-    display: none;
-  }
+  .news-ticker-track { animation: none; transform: none; }
+  .villa-photo-frame img,
+  .villa-photo-frame::after,
+  .admin-photo-preview { transition: none; }
+  .villa-photo-frame:hover img,
+  .villa-photo-frame:focus-within img,
+  .admin-photo-preview:hover { transform: none; }
+  .admin-workspace > .grid > aside button { transition: none; }
+  .admin-workspace > .grid > aside button:hover { transform: none; }
 }
