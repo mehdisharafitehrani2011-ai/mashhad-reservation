@@ -10,6 +10,10 @@ interface HeroSectionProps {
   currentJalaliYear: number;
 }
 
+function fillTemplate(template: string, values: Record<string, string>): string {
+  return Object.entries(values).reduce((result, [key, value]) => result.replaceAll(`{${key}}`, value), template);
+}
+
 export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSectionProps) {
   const c = settings.site_content;
   const [imgFailed, setImgFailed] = useState(false);
@@ -31,7 +35,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
           <div className="lg:col-span-6 flex flex-col justify-between py-2">
             <div>
               <p className="text-sm font-medium text-[#0E6B74] mb-3">
-                {c.organization_header_title} · سال {toPersianDigits(currentJalaliYear)}
+                {c.organization_header_title} · {c.hero_year_prefix} {toPersianDigits(currentJalaliYear)}
               </p>
 
               <h1
@@ -104,26 +108,25 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
           <div className="bg-white border border-[#E6E0D6] rounded-xl p-4">
             <p className="text-xs text-[#57534E]">{c.kpi_1_label}</p>
             <p className="mt-1.5 text-lg font-bold text-[#1C1917] tabular-nums">
-              {toPersianDigits(settings.default_nights)} شب و{' '}
-              {toPersianDigits(settings.default_nights + 1)} روز
+              {fillTemplate(c.kpi_1_value_template, { nights: toPersianDigits(settings.default_nights), days: toPersianDigits(settings.default_nights + 1) })}
             </p>
           </div>
           <div className="bg-white border border-[#E6E0D6] rounded-xl p-4">
             <p className="text-xs text-[#57534E]">{c.kpi_2_label}</p>
             <p className="mt-1.5 text-lg font-bold text-[#1C1917] tabular-nums">
-              {toPersianDigits(settings.max_bookings_per_year)} بار در سال
+              {fillTemplate(c.kpi_2_value_template, { quota: toPersianDigits(settings.max_bookings_per_year) })}
             </p>
           </div>
           <div className="bg-white border border-[#E6E0D6] rounded-xl p-4">
             <p className="text-xs text-[#57534E]">{c.kpi_3_label}</p>
             <p className="mt-1.5 text-lg font-bold text-[#1C1917] tabular-nums">
-              ورود {settings.checkin_time} / خروج {settings.checkout_time}
+              {fillTemplate(c.kpi_3_value_template, { checkin: settings.checkin_time, checkout: settings.checkout_time })}
             </p>
           </div>
           <div className="bg-white border border-[#E6E0D6] rounded-xl p-4">
             <p className="text-xs text-[#57534E]">{c.kpi_4_label}</p>
             <p className="mt-1.5 text-lg font-bold text-[#1C1917] tabular-nums">
-              تا {toPersianDigits(settings.booking_horizon_days)} روز آینده
+              {fillTemplate(c.kpi_4_value_template, { days: toPersianDigits(settings.booking_horizon_days) })}
             </p>
           </div>
         </div>
