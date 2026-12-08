@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Calendar as CalendarIcon,
+  ChevronDown,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -586,31 +587,32 @@ export function BookingSection({
               </div>
             )}
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#BFD9C4] bg-gradient-to-l from-[#F0F7F0] to-white px-3.5 py-2 shadow-sm">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#BFD9C4] bg-gradient-to-l from-[#EAF5EC] via-white to-[#F8F5E9] px-3.5 py-2 shadow-sm ring-1 ring-white">
               <CalendarIcon className="h-4 w-4 text-[#287A4B]" aria-hidden="true" />
-              <label htmlFor="booking-calendar-year" className="text-xs font-bold text-[#42684A]">{settings.site_content.calendar_year_label}</label>
-              <input
-                id="booking-calendar-year"
-                type="text"
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={4}
-                key={calYear}
-                defaultValue={toPersianDigits(calYear)}
-                aria-label="سال شمسی تقویم"
-                title="سال شمسی را از سال جاری تا ۹۹۹۸ وارد کنید"
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                onBlur={(e) => {
-                  const year = Number(normalizeDigits(e.currentTarget.value));
-                  if (Number.isInteger(year) && year >= today.jy && year <= 9998) {
-                    setCalYear(year);
-                    setSelectedCheckinIso(null);
-                  } else {
-                    e.currentTarget.value = toPersianDigits(calYear);
-                  }
-                }}
-                className="w-20 rounded-lg border border-[#D7E7D9] bg-white px-2 py-1 text-center text-sm font-extrabold tabular-nums text-[#244F35] shadow-inner focus:border-[#287A4B] focus:outline-none focus:ring-2 focus:ring-[#287A4B]/15"
-              />
+              <label htmlFor="booking-calendar-year" className="text-xs font-extrabold text-[#315D3D]">{settings.site_content.calendar_year_label}</label>
+              <span className="relative inline-flex items-center">
+                <select
+                  id="booking-calendar-year"
+                  value={calYear}
+                  dir="rtl"
+                  aria-label="انتخاب سال شمسی تقویم"
+                  title="سال موردنظر را از فهرست انتخاب کنید"
+                  onChange={(e) => {
+                    const year = Number(e.target.value);
+                    if (Number.isInteger(year) && year >= today.jy && year <= 9998) {
+                      setCalYear(year);
+                      setSelectedCheckinIso(null);
+                      setCalendarFeedback(null);
+                    }
+                  }}
+                  className="min-w-[6.25rem] appearance-none rounded-lg border border-[#C7DEC9] bg-white py-1.5 pr-3 pl-8 text-center text-sm font-extrabold tabular-nums text-[#244F35] shadow-inner transition hover:border-[#79AE84] focus:border-[#287A4B] focus:outline-none focus:ring-2 focus:ring-[#287A4B]/15 cursor-pointer"
+                >
+                  {availableYears.map((year) => (
+                    <option key={year} value={year}>{toPersianDigits(year)}</option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute left-2 h-4 w-4 text-[#287A4B]" aria-hidden="true" />
+              </span>
             </div>
           </div>
         </div>
