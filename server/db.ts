@@ -79,6 +79,8 @@ export function initDatabase(): void {
       address TEXT NOT NULL DEFAULT '',
       distance_to_haram TEXT NOT NULL DEFAULT '',
       location_url TEXT NOT NULL DEFAULT '',
+      latitude REAL,
+      longitude REAL,
       capacity INTEGER NOT NULL DEFAULT 6,
       bedrooms INTEGER NOT NULL DEFAULT 2,
       area_sqm INTEGER NOT NULL DEFAULT 165,
@@ -290,6 +292,12 @@ export function initDatabase(): void {
   if (!villaColumns.some((column) => column.name === 'location_url')) {
     db.exec(`ALTER TABLE villas ADD COLUMN location_url TEXT NOT NULL DEFAULT ''`);
   }
+  if (!villaColumns.some((column) => column.name === 'latitude')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN latitude REAL`);
+  }
+  if (!villaColumns.some((column) => column.name === 'longitude')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN longitude REAL`);
+  }
   const adminColumns = db.prepare(`PRAGMA table_info(admin_users)`).all() as Array<{ name: string }>;
   if (!adminColumns.some((column) => column.name === 'permissions_json')) {
     db.exec(`ALTER TABLE admin_users ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]'`);
@@ -455,6 +463,8 @@ export function mapVillaRow(row: Record<string, any>): Villa {
     address: String(row.address ?? ''),
     distance_to_haram: String(row.distance_to_haram ?? ''),
     location_url: String(row.location_url ?? ''),
+    latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
+    longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
     capacity: Number(row.capacity),
     bedrooms: Number(row.bedrooms),
     area_sqm: Number(row.area_sqm),
