@@ -844,7 +844,7 @@ export function BookingSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    کد پرسنلی {settings.booking_fields.personnel_code_required ? '*' : '(اختیاری)'}
+                    کد پرسنلی {(settings.booking_fields.personnel_code_required || settings.enforce_whitelist) ? '*' : '(اختیاری)'}
                   </label>
                   <input
                     type="text"
@@ -853,7 +853,7 @@ export function BookingSection({
                     onChange={(e) => setPersonnelCode(e.target.value)}
                     placeholder="EMP-4021"
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
-                    required={settings.booking_fields.personnel_code_required}
+                    required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
                   />
                 </div>
                 <div>
