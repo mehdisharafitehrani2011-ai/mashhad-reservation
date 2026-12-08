@@ -2800,7 +2800,7 @@ export function AdminPanel({
                 className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-4"
               >
                 <h2 className="text-lg font-bold text-[#1C1917]">
-                  افزودن اقامتگاه / ویلای جدید در مشهد مقدس
+                  افزودن اقامتگاه جدید
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
@@ -2817,7 +2817,7 @@ export function AdminPanel({
                     onChange={(e) =>
                       setNewVilla({ ...newVilla, distance_to_haram: e.target.value })
                     }
-                    placeholder="فاصله تا حرم مطهر (مثلاً ۱۰ دقیقه)"
+                    placeholder="فاصله یا زمان دسترسی (مثلاً ۱۰ دقیقه)"
                     className="px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
                   <input
