@@ -6,6 +6,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   header_logo_url: '',
   header_left_image_url: '',
   news_ticker_text: 'به سامانه جامع رزرو اقامتگاه‌های مشهد خوش آمدید؛ اطلاعیه‌ها و خبرهای جدید را از این نوار دنبال کنید.',
+  news_ticker_speed: 5,
   villa_map_section_title: 'موقعیت اقامتگاه روی نقشه',
   footer_credit_text: 'طراحی و توسعه: مهدی شرافی طهرانی',
   brand_title: 'سامانه جامع رزرو و مدیریت اقامتگاه‌ها',
