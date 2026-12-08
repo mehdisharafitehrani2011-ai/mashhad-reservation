@@ -110,7 +110,7 @@ export function initDatabase(): void {
       guests_count INTEGER NOT NULL DEFAULT 1,
       companion_names TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
+      status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'lottery_pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
       cancel_reason TEXT,
       idempotency_key TEXT,
       client_ip TEXT NOT NULL DEFAULT '',
@@ -126,7 +126,7 @@ export function initDatabase(): void {
 
   if (
     bookingsTableMeta?.sql &&
-    (!bookingsTableMeta.sql.includes("'rejected'") || !bookingsTableMeta.sql.includes('idempotency_key'))
+    (!bookingsTableMeta.sql.includes("'rejected'") || !bookingsTableMeta.sql.includes("'lottery_pending'") || !bookingsTableMeta.sql.includes('idempotency_key'))
   ) {
     const hasIdemCol = bookingsTableMeta.sql.includes('idempotency_key');
     db.exec(`PRAGMA foreign_keys = OFF;`);
