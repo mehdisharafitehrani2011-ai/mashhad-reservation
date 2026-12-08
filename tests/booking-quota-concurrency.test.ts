@@ -277,6 +277,29 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(deleted.status, 200);
   });
 
+  it('generates consecutive gap-free stay packages atomically', async () => {
+    const year = todayJy + 1;
+    const generated = await apiJson('/api/admin/stay-packages/generate', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ title_prefix: 'برنامه پیوسته آزمایشی', start_jalali: `${year}-03-01`, nights: 3, count: 4 }),
+    });
+    assert.equal(generated.status, 201);
+    assert.equal(generated.data.created_count, 4);
+    assert.equal(generated.data.packages.length, 4);
+    for (let index = 0; index < generated.data.packages.length; index += 1) {
+      const current = generated.data.packages[index];
+      assert.equal(current.nights, 3);
+      if (index > 0) {
+        assert.equal(generated.data.packages[index - 1].checkout_jalali, current.checkin_jalali);
+      }
+    }
+    for (const item of generated.data.packages) {
+      const deleted = await apiJson(`/api/admin/stay-packages/${item.id}`, { method: 'DELETE', token: adminToken });
+      assert.equal(deleted.status, 200);
+    }
+  });
+
   it('enforces single annual quota across national ID, personnel code, mobile, and supports idempotency + self-cancel release', async () => {
     const checkinIso = addDaysIso(todayIso, 20);
     const checkinJ = isoToJalali(checkinIso);
