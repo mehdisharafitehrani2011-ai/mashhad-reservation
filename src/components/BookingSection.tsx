@@ -945,7 +945,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  واحد / اداره کل
+                  واحد / اداره کل {settings.booking_fields.department_required ? '*' : '(اختیاری)'}
                 </label>
                 <input
                   type="text"
