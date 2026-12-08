@@ -20,7 +20,7 @@ export function NewsTicker({ text }: NewsTickerProps) {
           اطلاعیه
         </span>
         <div className="news-ticker-viewport min-w-0 flex-1" role="status" aria-live="polite">
-          <div className="news-ticker-track">
+          <div className="news-ticker-track" dir="ltr">
             <span className="news-ticker-copy">{message}</span>
             <span className="news-ticker-copy" aria-hidden="true">{message}</span>
           </div>
