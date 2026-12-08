@@ -581,6 +581,69 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
 
     const deniedUsers = await apiJson('/api/admin/users', { token: auditorToken });
     assert.equal(deniedUsers.status, 403);
+
+    // A delegated user may view bookings and manage users, but cannot export data or grant new privileges.
+    const scopedCreate = await apiJson('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({
+        username: 'scoped_manager',
+        full_name: 'مدیر دسترسی محدود',
+        role: 'operator',
+        password: 'ScopedPass#1405',
+        permissions: ['users.manage', 'bookings.view'],
+      }),
+    });
+    assert.equal(scopedCreate.status, 201);
+
+    const scopedLogin = await apiJson('/api/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'scoped_manager', password: 'ScopedPass#1405' }),
+    });
+    assert.equal(scopedLogin.status, 200);
+    const scopedToken = scopedLogin.data.token;
+
+    const scopedBookings = await apiJson('/api/admin/bookings', { token: scopedToken });
+    assert.equal(scopedBookings.status, 200);
+
+    const deniedProjectExport = await apiJson('/api/admin/export/project-zip', { token: scopedToken });
+    assert.equal(deniedProjectExport.status, 403);
+
+    const deniedDataExport = await apiJson('/api/admin/export/full-json', { token: scopedToken });
+    assert.equal(deniedDataExport.status, 403);
+
+    const deniedSelfPrivilegeChange = await apiJson('/api/admin/users/' + scopedCreate.data.id, {
+      method: 'PATCH',
+      token: scopedToken,
+      body: JSON.stringify({ permissions: ['users.manage', 'bookings.view', 'exports.project'] }),
+    });
+    assert.equal(deniedSelfPrivilegeChange.status, 400);
+
+    const deniedPrivilegeDelegation = await apiJson('/api/admin/users', {
+      method: 'POST',
+      token: scopedToken,
+      body: JSON.stringify({
+        username: 'elevated_user',
+        full_name: 'کاربر با دسترسی غیرمجاز',
+        role: 'manager',
+        password: 'ElevatedPass#1405',
+        permissions: ['exports.project'],
+      }),
+    });
+    assert.equal(deniedPrivilegeDelegation.status, 403);
+
+    const deniedSuperAdminCreation = await apiJson('/api/admin/users', {
+      method: 'POST',
+      token: scopedToken,
+      body: JSON.stringify({
+        username: 'fake_superadmin',
+        full_name: 'مدیر کل غیرمجاز',
+        role: 'super_admin',
+        password: 'FakeAdminPass#1405',
+        permissions: ['users.manage'],
+      }),
+    });
+    assert.equal(deniedSuperAdminCreation.status, 403);
   });
 
   it('serializes parallel concurrent booking attempts atomically with zero double-booking', async () => {
@@ -639,7 +702,45 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     const selfCreated = selfResults.filter((r) => r.status === 201);
     const selfConflicts = selfResults.filter((r) => r.status === 409);
 
-    assert.equal(selfCreated.length, 1, `Expected strictly 1 quota win, got ${selfCreated.length}`);
-    assert.equal(selfConflicts.length, 5, `Expected strictly 5 quota rejections, got ${selfConflicts.length}`);
+    assert.equal(selfCreated.length, 1, 'Expected strictly 1 quota win');
+    assert.equal(selfConflicts.length, 5, 'Expected strictly 5 quota rejections');
+  });
+
+  it('restores backups transactionally with villa map links and settings', async () => {
+    const exported = await apiJson('/api/admin/export/full-json', { token: adminToken });
+    assert.equal(exported.status, 200);
+    const originalBackup = exported.data;
+
+    const invalidBackup = structuredClone(originalBackup);
+    assert.ok(invalidBackup.bookings.length > 0);
+    invalidBackup.bookings[0].villa_id = 999999;
+    const rejectedRestore = await apiJson('/api/admin/import/restore-json', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ backup: invalidBackup }),
+    });
+    assert.equal(rejectedRestore.status, 400);
+
+    const afterRollback = await apiJson('/api/admin/villas', { token: adminToken });
+    assert.equal(afterRollback.status, 200);
+    assert.ok(afterRollback.data.villas.length > 0);
+
+    const validBackup = structuredClone(originalBackup);
+    validBackup.villas[0].location_url = 'https://maps.google.com/?q=restore-regression-test';
+    validBackup.settings.announcement_banner = 'restore-regression-test';
+    const restored = await apiJson('/api/admin/import/restore-json', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ backup: validBackup }),
+    });
+    assert.equal(restored.status, 200);
+
+    const restoredVillas = await apiJson('/api/admin/villas', { token: adminToken });
+    assert.equal(restoredVillas.status, 200);
+    assert.equal(restoredVillas.data.villas[0].location_url, 'https://maps.google.com/?q=restore-regression-test');
+
+    const restoredSettings = await apiJson('/api/admin/settings', { token: adminToken });
+    assert.equal(restoredSettings.status, 200);
+    assert.equal(restoredSettings.data.settings.announcement_banner, 'restore-regression-test');
   });
 });
