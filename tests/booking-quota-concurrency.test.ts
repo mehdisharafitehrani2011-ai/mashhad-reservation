@@ -578,6 +578,33 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(listAfter.data.villas.find((item: any) => item.id === villa.id).location_url, mapUrl);
   });
 
+  it('persists the editable public news ticker and map section title', async () => {
+    const current = await apiJson('/api/admin/settings', { token: adminToken });
+    assert.equal(current.status, 200);
+
+    const tickerText = 'اطلاعیه آزمایشی مدیریت محتوا';
+    const mapTitle = 'موقعیت مکانی اقامتگاه (آزمایشی)';
+    const save = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      body: JSON.stringify({
+        site_content: {
+          ...current.data.settings.site_content,
+          news_ticker_text: tickerText,
+          villa_map_section_title: mapTitle,
+        },
+      }),
+    });
+    assert.equal(save.status, 200);
+    assert.equal(save.data.settings.site_content.news_ticker_text, tickerText);
+    assert.equal(save.data.settings.site_content.villa_map_section_title, mapTitle);
+
+    const reload = await apiJson('/api/admin/settings', { token: adminToken });
+    assert.equal(reload.status, 200);
+    assert.equal(reload.data.settings.site_content.news_ticker_text, tickerText);
+    assert.equal(reload.data.settings.site_content.villa_map_section_title, mapTitle);
+  });
+
   it('enforces RBAC role boundaries across auditor, operator, and super_admin', async () => {
     const createAuditor = await apiJson('/api/admin/users', {
       method: 'POST',
