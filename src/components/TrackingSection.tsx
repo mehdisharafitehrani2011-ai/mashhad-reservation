@@ -122,7 +122,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
   }
 
   return (
-    <section id="tracking-section" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+    <section id="tracking-section" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5">
           <p className="text-sm font-medium text-[#0E6B74]">
@@ -141,7 +141,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
           )}
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6">
+        <div className="lg:col-span-7 bg-white/95 border border-[#DCE9DE] rounded-2xl p-6 sm:p-7 shadow-[0_18px_48px_rgba(28,74,42,0.09)]">
           <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
@@ -189,7 +189,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-bold text-white bg-gradient-to-l from-[#1D6039] to-[#328451] rounded-xl shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>
