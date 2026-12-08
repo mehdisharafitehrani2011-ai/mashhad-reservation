@@ -1081,7 +1081,7 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), requireP
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
   const permissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : [];
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
@@ -1150,7 +1150,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), req
       ? req.body.full_name.trim().slice(0, 80)
       : String(target.full_name);
   const nextPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : JSON.parse(String(target.permissions_json || '[]'));
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
@@ -2617,6 +2617,7 @@ app.post(
   '/api/admin/import/restore-json',
   requireAdmin,
   requireRoles('super_admin'),
+  requirePermission('exports.restore'),
   (req, res) => {
     const ip = getClientIp(req);
     const actor = req.adminUser!;
@@ -2661,6 +2662,7 @@ app.post(
           String(v.subtitle ?? ''),
           String(v.address ?? ''),
           String(v.distance_to_haram ?? ''),
+          isSafeAssetUrl(v.location_url) ? String(v.location_url) : '',
           Math.max(1, Number(v.capacity || 6)),
           Math.max(1, Number(v.bedrooms || 2)),
           Math.max(20, Number(v.area_sqm || 150)),
