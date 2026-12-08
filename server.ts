@@ -2434,6 +2434,12 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
   const address = String(req.body?.address ?? '').trim().slice(0, 300);
   const distanceToHaram = String(req.body?.distance_to_haram ?? '').trim().slice(0, 100);
   const locationUrl = isSafeAssetUrl(req.body?.location_url) ? String(req.body.location_url).trim() : '';
+  const latitude = req.body?.latitude === '' || req.body?.latitude === null || req.body?.latitude === undefined ? null : Number(req.body.latitude);
+  const longitude = req.body?.longitude === '' || req.body?.longitude === null || req.body?.longitude === undefined ? null : Number(req.body.longitude);
+  if ((latitude === null) !== (longitude === null) || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))) {
+    res.status(400).json({ error: 'مختصات جغرافیایی معتبر نیست؛ عرض و طول جغرافیایی را با هم و در محدوده مجاز وارد کنید.' });
+    return;
+  }
   const capacity = Number(req.body?.capacity ?? 6);
   const bedrooms = Number(req.body?.bedrooms ?? 2);
   const areaSqm = Number(req.body?.area_sqm ?? 150);
@@ -2479,9 +2485,9 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
   const insertRes = db
     .prepare(
       `INSERT INTO villas (
-        slug, name, subtitle, address, distance_to_haram, location_url,
+        slug, name, subtitle, address, distance_to_haram, location_url, latitude, longitude,
         capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     )
     .run(
       slug,
@@ -2490,6 +2496,8 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
       address,
       distanceToHaram,
       locationUrl,
+      latitude,
+      longitude,
       capacity,
       bedrooms,
       areaSqm,
@@ -2534,6 +2542,16 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
   const locationUrl = req.body?.location_url !== undefined
     ? (isSafeAssetUrl(req.body.location_url) ? String(req.body.location_url).trim() : '')
     : String(existing.location_url ?? '');
+  const latitude = req.body?.latitude !== undefined
+    ? (req.body.latitude === '' || req.body.latitude === null ? null : Number(req.body.latitude))
+    : (existing.latitude === null || existing.latitude === undefined ? null : Number(existing.latitude));
+  const longitude = req.body?.longitude !== undefined
+    ? (req.body.longitude === '' || req.body.longitude === null ? null : Number(req.body.longitude))
+    : (existing.longitude === null || existing.longitude === undefined ? null : Number(existing.longitude));
+  if ((latitude === null) !== (longitude === null) || (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) || (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))) {
+    res.status(400).json({ error: 'مختصات جغرافیایی معتبر نیست؛ عرض و طول جغرافیایی را با هم و در محدوده مجاز وارد کنید.' });
+    return;
+  }
   const capacity = Number(req.body?.capacity ?? existing.capacity);
   const bedrooms = Number(req.body?.bedrooms ?? existing.bedrooms);
   const areaSqm = Number(req.body?.area_sqm ?? existing.area_sqm);
@@ -2573,7 +2591,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
 
   db.prepare(
     `UPDATE villas
-     SET name = ?, subtitle = ?, address = ?, distance_to_haram = ?, location_url = ?,
+     SET name = ?, subtitle = ?, address = ?, distance_to_haram = ?, location_url = ?, latitude = ?, longitude = ?,
          capacity = ?, bedrooms = ?, area_sqm = ?, amenities_json = ?,
          image_url = ?, gallery_json = ?, is_active = ?
      WHERE id = ?`,
@@ -2583,6 +2601,8 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
     address,
     distanceToHaram,
     locationUrl,
+    latitude,
+    longitude,
     capacity,
     bedrooms,
     areaSqm,
@@ -2695,9 +2715,9 @@ app.post(
 
       const insertVilla = db.prepare(`
         INSERT INTO villas (
-          id, slug, name, subtitle, address, distance_to_haram, location_url,
+          id, slug, name, subtitle, address, distance_to_haram, location_url, latitude, longitude,
           capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const v of backup.villas) {
         insertVilla.run(
@@ -2708,6 +2728,8 @@ app.post(
           String(v.address ?? ''),
           String(v.distance_to_haram ?? ''),
           isSafeAssetUrl(v.location_url) ? String(v.location_url) : '',
+          v.latitude === null || v.latitude === undefined || v.latitude === '' ? null : Number(v.latitude),
+          v.longitude === null || v.longitude === undefined || v.longitude === '' ? null : Number(v.longitude),
           Math.max(1, Number(v.capacity || 6)),
           Math.max(1, Number(v.bedrooms || 2)),
           Math.max(20, Number(v.area_sqm || 150)),
