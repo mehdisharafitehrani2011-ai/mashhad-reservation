@@ -83,6 +83,76 @@ const ADMIN_PERMISSION_OPTIONS = [
   ['users.manage', 'مدیریت کاربران و نقش‌ها'], ['security.view', 'گزارش امنیت'],
 ] as const;
 
+type SiteContentTextKey = Exclude<keyof SystemSettings['site_content'], 'rules_items'>;
+
+const EXTRA_SITE_CONTENT_FIELDS: Array<[SiteContentTextKey, string]> = [
+  ['navbar_admin_mode_label', 'عنوان سربرگ پنل مدیریت'],
+  ['navbar_menu_aria_label', 'متن دسترس‌پذیری منوی موبایل'],
+  ['navbar_back_to_booking_label', 'متن بازگشت از مدیریت به رزرو'],
+  ['navbar_header_image_placeholder', 'متن جایگزین تصویر سربرگ'],
+  ['navbar_logo_alt', 'توضیح جایگزین آرم سازمان'],
+  ['navbar_header_image_alt', 'توضیح جایگزین تصویر سربرگ'],
+  ['villa_photo_exterior_alt_template', 'توضیح تصویر نمای بیرونی (متغیر: {villa})'],
+  ['villa_photo_living_alt_template', 'توضیح تصویر سالن پذیرایی (متغیر: {villa})'],
+  ['villa_photo_bedroom_alt_template', 'توضیح تصویر اتاق خواب (متغیر: {villa})'],
+  ['villa_capacity_value_template', 'قالب نمایش ظرفیت (متغیر: {capacity})'],
+  ['villa_bedrooms_value_template', 'قالب نمایش تعداد خواب (متغیر: {bedrooms})'],
+  ['villa_area_unit', 'واحد نمایش زیربنا'],
+  ['booking_optional_label', 'برچسب فیلد اختیاری'],
+  ['booking_quota_policy_description', 'توضیح سیاست سهمیه در فرم رزرو'],
+  ['booking_national_id_invalid_hint', 'پیام خطای ساختار کد ملی'],
+  ['booking_time_prefix', 'پیشوند نمایش ساعت در رسید'],
+  ['booking_no_province_option_label', 'گزینه بدون انتخاب استان'],
+  ['booking_max_guests_template', 'قالب حداکثر نفرات (متغیر: {capacity})'],
+  ['booking_guest_unit', 'واحد تعداد نفرات'],
+  ['booking_nights_unit', 'واحد تعداد شب'],
+  ['booking_calendar_today_label', 'متن دسترس‌پذیری روز جاری'],
+  ['booking_calendar_previous_month_aria', 'متن دسترس‌پذیری ماه قبل'],
+  ['booking_calendar_next_month_aria', 'متن دسترس‌پذیری ماه بعد'],
+  ['booking_submit_loading_label', 'متن هنگام ثبت رزرو'],
+  ['booking_submit_select_date_hint', 'راهنمای انتخاب تاریخ پیش از ثبت'],
+  ['booking_error_select_date', 'خطای انتخاب‌نکردن تاریخ ورود'],
+  ['booking_error_full_name', 'خطای نام و نام خانوادگی'],
+  ['booking_error_national_id', 'خطای کد ملی'],
+  ['booking_error_personnel_code', 'خطای کد پرسنلی'],
+  ['booking_error_mobile', 'خطای شماره همراه'],
+  ['booking_error_department', 'خطای واحد یا اداره کل'],
+  ['booking_error_generic', 'پیام عمومی خطای رزرو'],
+  ['booking_error_quota_nid', 'خطای کد ملی هنگام استعلام سهمیه'],
+  ['booking_success_quota_template', 'پیام موفق استعلام سهمیه (متغیر: {year})'],
+  ['booking_error_min_advance_template', 'خطای حداقل فاصله تا ورود (متغیر: {days})'],
+  ['booking_error_horizon_template', 'خطای افق تقویم (متغیر: {days})'],
+  ['booking_error_blackout_reason_template', 'خطای تداخل با مسدودی (متغیر: {reason})'],
+  ['booking_error_blackout_generic', 'خطای روز مسدود مدیریتی'],
+  ['booking_error_overlap_template', 'خطای تداخل رزرو (متغیر: {nights})'],
+  ['tracking_national_id_label', 'عنوان کد ملی در پیگیری'],
+  ['tracking_national_id_placeholder', 'جای‌نگهدار کد ملی در پیگیری'],
+  ['tracking_code_label', 'عنوان کد رهگیری'],
+  ['tracking_code_placeholder', 'جای‌نگهدار کد رهگیری'],
+  ['tracking_mobile_label', 'عنوان شماره همراه در پیگیری'],
+  ['tracking_mobile_placeholder', 'جای‌نگهدار شماره همراه در پیگیری'],
+  ['tracking_search_loading_label', 'متن هنگام جستجوی رزرو'],
+  ['tracking_mobile_verification_hint', 'راهنمای احراز هویت برای لغو'],
+  ['tracking_cancel_deadline_template', 'مهلت لغو آنلاین (متغیر: {days})'],
+  ['tracking_quota_status_label', 'عنوان وضعیت سهمیه'],
+  ['tracking_quota_used_label', 'عنوان سهمیه مصرف‌شده'],
+  ['tracking_quota_remaining_label', 'عنوان سهمیه باقیمانده'],
+  ['tracking_checkin_label', 'عنوان تاریخ ورود در پیگیری'],
+  ['tracking_checkout_label', 'عنوان تاریخ خروج در پیگیری'],
+  ['tracking_duration_guests_label', 'عنوان مدت و نفرات در پیگیری'],
+  ['tracking_address_label', 'عنوان نشانی اقامتگاه در پیگیری'],
+  ['tracking_cancel_reason_template', 'قالب نمایش دلیل لغو یا رد (متغیرها: {status} و {reason})'],
+  ['tracking_rejected_label', 'عنوان وضعیت رد درخواست'],
+  ['tracking_cancelled_label', 'عنوان وضعیت لغوشده'],
+  ['tracking_cancel_confirm_label', 'متن تایید لغو نهایی'],
+  ['tracking_cancel_loading_label', 'متن هنگام لغو رزرو'],
+  ['tracking_cancel_button_label', 'متن دکمه لغو رزرو'],
+  ['tracking_cancel_error', 'پیام عمومی خطای لغو'],
+  ['tracking_cancel_success_template', 'پیام موفق لغو (متغیر: {code})'],
+  ['tracking_error_invalid_national_id', 'خطای کد ملی در پیگیری'],
+  ['tracking_error_not_found', 'پیام پیدا نشدن رزرو'],
+];
+
 type AdminTab =
   | 'overview'
   | 'bookings'
@@ -2709,6 +2779,28 @@ export function AdminPanel({
                   </div>
                 </div>
               </div>
+
+              <details className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-4">
+                <summary className="cursor-pointer text-sm font-bold text-[#1C1917]">
+                  متون تکمیلی صفحه اصلی، پیام‌ها و برچسب‌های فرم‌ها
+                </summary>
+                <p className="text-xs text-[#78716C] mt-2">
+                  متن‌های این بخش نیز در صفحه اصلی استفاده می‌شوند. عبارت‌های متغیر داخل آکولاد هنگام نمایش با مقدار واقعی جایگزین می‌شوند.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
+                  {EXTRA_SITE_CONTENT_FIELDS.map(([key, label]) => (
+                    <div key={key}>
+                      <label className="block text-xs font-semibold mb-1">{label}</label>
+                      <input
+                        type="text"
+                        value={settingsForm.site_content[key]}
+                        onChange={(e) => updateSiteContent(key, e.target.value)}
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </details>
 
               {/* 4. Dynamic Rules Editor */}
               <div className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-4">
