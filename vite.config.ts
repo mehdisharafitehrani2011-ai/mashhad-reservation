@@ -4,8 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   return {
+    // Production is hosted below the existing site's /mashhad/ path.
+    base: mode === 'production' ? '/mashhad/' : '/',
     plugins: [
       react(),
       tailwindcss(),
