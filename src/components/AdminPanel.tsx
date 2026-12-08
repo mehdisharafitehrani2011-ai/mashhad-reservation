@@ -3071,12 +3071,21 @@ export function AdminPanel({
                   {EXTRA_SITE_CONTENT_FIELDS.map(([key, label]) => (
                     <div key={key}>
                       <label className="block text-xs font-semibold mb-1">{label}</label>
-                      <input
-                        type="text"
-                        value={settingsForm.site_content[key]}
-                        onChange={(e) => updateSiteContent(key, e.target.value)}
-                        className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
-                      />
+                      {key.startsWith('tracking_lottery_') ? (
+                        <textarea
+                          rows={3}
+                          value={settingsForm.site_content[key]}
+                          onChange={(e) => updateSiteContent(key, e.target.value)}
+                          className="w-full resize-y px-3 py-2 text-sm leading-6 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={settingsForm.site_content[key]}
+                          onChange={(e) => updateSiteContent(key, e.target.value)}
+                          className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
