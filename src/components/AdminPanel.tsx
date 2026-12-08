@@ -531,12 +531,13 @@ export function AdminPanel({
     targetKey: string,
     file: File | undefined,
     onSuccess: (url: string) => void,
+    scope: 'content' | 'villa' = 'content',
   ) {
     if (!file) return;
     setUploadingTarget(targetKey);
     setActionError(null);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadImage(file, scope);
       onSuccess(res.url);
     } catch (err: any) {
       setActionError(err?.message || 'خطا در بارگذاری تصویر');
@@ -3265,7 +3266,7 @@ export function AdminPanel({
                                         gallery: next,
                                       };
                                     });
-                                  });
+                                  }, 'villa');
                                 }}
                               />
                             </label>
@@ -4100,7 +4101,7 @@ export function AdminPanel({
                                   gallery: next,
                                 };
                               });
-                            });
+                            }, 'villa');
                           }}
                         />
                       </label>
