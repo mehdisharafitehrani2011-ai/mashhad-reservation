@@ -111,14 +111,12 @@ export function BookingSection({
   const [idempotencyKey, setIdempotencyKey] = useState<string>(generateAttemptKey);
 
   const availableYears = useMemo(() => {
-    const horizonIso = addDaysIso(today.iso, Math.max(7, settings.booking_horizon_days));
-    const maxYear = Math.min(9998, Math.max(today.jy, isoToJalali(horizonIso).jy));
+    // Calendar navigation is independent from the booking horizon.
+    // Dates beyond the configured horizon remain visible but cannot be booked.
     const years: number[] = [];
-    for (let y = today.jy; y <= maxYear; y += 1) {
-      years.push(y);
-    }
+    for (let year = today.jy; year <= 9998; year += 1) years.push(year);
     return years;
-  }, [today.iso, today.jy, settings.booking_horizon_days]);
+  }, [today.jy]);
 
   useEffect(() => {
     setNights(settings.default_nights);
@@ -533,7 +531,7 @@ export function BookingSection({
   return (
     <section
       id="booking-calendar"
-      className="border-t border-b border-[#E6E0D6] bg-[#F2EFE9]/55 py-12 lg:py-16"
+      className="relative border-y border-[#DCE9DE] bg-gradient-to-br from-[#F0F6F0] via-[#F8FAF7] to-[#EEF5EF] py-14 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
@@ -588,8 +586,9 @@ export function BookingSection({
               </div>
             )}
 
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#E6E0D6] rounded-lg">
-              <label htmlFor="booking-calendar-year" className="text-xs text-[#57534E]">{settings.site_content.calendar_year_label}</label>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#BFD9C4] bg-gradient-to-l from-[#F0F7F0] to-white px-3.5 py-2 shadow-sm">
+              <CalendarIcon className="h-4 w-4 text-[#287A4B]" aria-hidden="true" />
+              <label htmlFor="booking-calendar-year" className="text-xs font-bold text-[#42684A]">{settings.site_content.calendar_year_label}</label>
               <input
                 id="booking-calendar-year"
                 type="text"
@@ -598,16 +597,19 @@ export function BookingSection({
                 maxLength={4}
                 key={calYear}
                 defaultValue={toPersianDigits(calYear)}
+                aria-label="سال شمسی تقویم"
+                title="سال شمسی را از سال جاری تا ۹۹۹۸ وارد کنید"
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                 onBlur={(e) => {
                   const year = Number(normalizeDigits(e.currentTarget.value));
-                  if (Number.isInteger(year) && year >= (availableYears[0] ?? today.jy) && year <= (availableYears[availableYears.length - 1] ?? today.jy)) {
+                  if (Number.isInteger(year) && year >= today.jy && year <= 9998) {
                     setCalYear(year);
                     setSelectedCheckinIso(null);
                   } else {
                     e.currentTarget.value = toPersianDigits(calYear);
                   }
                 }}
-                className="w-20 text-sm font-semibold text-[#1C1917] bg-transparent focus:outline-none"
+                className="w-20 rounded-lg border border-[#D7E7D9] bg-white px-2 py-1 text-center text-sm font-extrabold tabular-nums text-[#244F35] shadow-inner focus:border-[#287A4B] focus:outline-none focus:ring-2 focus:ring-[#287A4B]/15"
               />
             </div>
           </div>
@@ -626,7 +628,7 @@ export function BookingSection({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Calendar Column */}
-            <div className="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6">
+            <div className="lg:col-span-7 bg-white/95 border border-[#DCE9DE] rounded-2xl p-5 sm:p-6 shadow-[0_16px_45px_rgba(27,74,43,0.08)]">
               {/* 12 Months Bar */}
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mb-5">
                 {JALALI_MONTH_NAMES.map((mName, idx) => {
@@ -961,7 +963,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_department_label} {settings.booking_fields.department_required ? '*' : '({settings.site_content.booking_optional_label})'}
+                  {settings.site_content.booking_department_label} {settings.booking_fields.department_required ? '*' : `(${settings.site_content.booking_optional_label})`}
                 </label>
                 <input
                   type="text"
