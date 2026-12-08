@@ -326,6 +326,8 @@ export function createAdminApi(token: string | null) {
       address: string;
       distance_to_haram: string;
       location_url?: string;
+      latitude?: number | null;
+      longitude?: number | null;
       capacity: number;
       bedrooms: number;
       area_sqm: number;
@@ -346,6 +348,8 @@ export function createAdminApi(token: string | null) {
         address: string;
         distance_to_haram: string;
         location_url?: string;
+        latitude?: number | null;
+        longitude?: number | null;
         capacity: number;
         bedrooms: number;
         area_sqm: number;
