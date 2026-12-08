@@ -2396,6 +2396,25 @@ export function AdminPanel({
                   </div>
                 </div>
 
+                <div className="rounded-xl border border-[#CFE2D1] bg-gradient-to-l from-[#F0F7F1] via-white to-[#F8F5E9] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="block text-sm font-extrabold text-[#173D28]">خبر روان زیر سربرگ</label>
+                    <span className="rounded-full bg-[#E3F1E5] px-2.5 py-1 text-[10px] font-bold text-[#287A4B]">پیش‌نمایش زنده</span>
+                  </div>
+                  <p className="text-xs leading-6 text-[#617267]">متن این قسمت در نوار متحرک زیر هدر نمایش داده می‌شود. برای خاموش‌کردن نوار، متن را خالی بگذارید.</p>
+                  <textarea
+                    rows={2}
+                    maxLength={1200}
+                    value={settingsForm.site_content.news_ticker_text}
+                    onChange={(e) => updateSiteContent('news_ticker_text', e.target.value)}
+                    placeholder="متن خبر یا اطلاعیه را اینجا بنویسید..."
+                    className="w-full rounded-lg border border-[#D5E5D7] bg-white px-3 py-2.5 text-sm leading-7 text-[#173D28] outline-none transition focus:border-[#70A77B] focus:ring-2 focus:ring-[#70A77B]/15"
+                  />
+                  <div className="rounded-lg bg-[#1D6039] px-4 py-2.5 text-sm font-semibold text-white" dir="rtl">
+                    {settingsForm.site_content.news_ticker_text.trim() || 'با خالی‌گذاشتن متن، نوار خبر در صفحه اصلی نمایش داده نمی‌شود.'}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">عنوان برند در نوار بالا</label>
@@ -2597,6 +2616,7 @@ export function AdminPanel({
                     <div><label className="block text-xs font-semibold mb-1">عنوان تعداد خواب</label><input value={settingsForm.site_content.villa_bedrooms_label} onChange={(e) => updateSiteContent('villa_bedrooms_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
                     <div><label className="block text-xs font-semibold mb-1">عنوان زیربنا</label><input value={settingsForm.site_content.villa_area_label} onChange={(e) => updateSiteContent('villa_area_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
                     <div><label className="block text-xs font-semibold mb-1">متن پیوند نقشه</label><input value={settingsForm.site_content.villa_map_link_label} onChange={(e) => updateSiteContent('villa_map_link_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان بخش نقشه</label><input value={settingsForm.site_content.villa_map_section_title} onChange={(e) => updateSiteContent('villa_map_section_title', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
                     <div><label className="block text-xs font-semibold mb-1">پیشوند سال صفحه اول</label><input value={settingsForm.site_content.hero_year_prefix} onChange={(e) => updateSiteContent('hero_year_prefix', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
                   </div>
                   <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[#E6E0D6] pt-4">
