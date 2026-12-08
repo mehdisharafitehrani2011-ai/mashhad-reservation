@@ -1,4 +1,5 @@
 import { Megaphone } from 'lucide-react';
+import { getNewsTickerDuration, parseNewsTickerMessages } from '../shared/newsTicker.ts';
 
 interface NewsTickerProps {
   text: string;
@@ -6,10 +7,10 @@ interface NewsTickerProps {
 }
 
 export function NewsTicker({ text, speed: configuredSpeed = 5 }: NewsTickerProps) {
-  const message = text.trim();
-  if (!message) return null;
-  const speed = Math.min(10, Math.max(1, Number(configuredSpeed) || 5));
-  const duration = Math.max(12, Math.min(180, (28 + message.length * 0.55) * (5 / speed)));
+  const messages = parseNewsTickerMessages(text);
+  if (messages.length === 0) return null;
+
+  const duration = getNewsTickerDuration(messages, configuredSpeed);
 
   return (
     <section
@@ -23,8 +24,17 @@ export function NewsTicker({ text, speed: configuredSpeed = 5 }: NewsTickerProps
           اطلاعیه
         </span>
         <div className="news-ticker-viewport min-w-0 flex-1" role="status" aria-live="polite">
-          <div className="news-ticker-track" dir="ltr" style={{ '--ticker-duration': `${duration}s` } as React.CSSProperties}>
-            <span className="news-ticker-copy" dir="rtl">{message}</span>
+          <div
+            className="news-ticker-track"
+            dir="ltr"
+            style={{ '--ticker-duration': `${duration}s` } as React.CSSProperties}
+          >
+            {messages.map((message, index) => (
+              <span className="news-ticker-item" key={`${index}-${message}`}>
+                {index > 0 && <span className="news-ticker-separator" aria-hidden="true">◆</span>}
+                <span className="news-ticker-copy" dir="rtl">{message}</span>
+              </span>
+            ))}
           </div>
         </div>
       </div>
