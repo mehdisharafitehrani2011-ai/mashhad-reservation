@@ -3294,22 +3294,35 @@ export function AdminPanel({
                 {villas.map((v) => (
                   <div
                     key={v.id}
-                    className="border border-[#E6E0D6] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE9DE] bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
                   >
-                    <div className="flex items-center gap-3">
-                      {sanitizeClientAssetUrl(v.gallery[0] || v.image_url) && (
-                        <img
-                          src={sanitizeClientAssetUrl(v.gallery[0] || v.image_url)}
-                          alt={v.name}
-                          referrerPolicy="no-referrer"
-                          className="w-14 h-14 rounded-lg object-cover border border-[#E6E0D6] shrink-0"
-                        />
-                      )}
-                      <div>
-                        <p className="font-bold text-[#1C1917]">{v.name}</p>
-                        <p className="text-xs text-[#57534E] mt-1">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {[v.gallery[0] || v.image_url, v.gallery[1], v.gallery[2]].map((imageUrl, imageIndex) => {
+                          const safeImageUrl = sanitizeClientAssetUrl(imageUrl);
+                          return safeImageUrl ? (
+                            <img
+                              key={`${v.id}-gallery-${imageIndex}`}
+                              src={safeImageUrl}
+                              alt={`${v.name} - تصویر ${imageIndex + 1}`}
+                              referrerPolicy="no-referrer"
+                              className="h-12 w-12 rounded-lg border border-[#DCE9DE] object-cover"
+                            />
+                          ) : (
+                            <div key={`${v.id}-gallery-empty-${imageIndex}`} className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[#C9DCCB] bg-[#F4F9F4] text-[10px] text-[#78917B]">
+                              تصویر {toPersianDigits(imageIndex + 1)}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#244F35]">{v.name}</p>
+                        <p className="mt-1 text-xs text-[#57534E]">
                           {v.address} · ظرفیت {toPersianDigits(v.capacity)} نفر ·{' '}
                           {v.is_active ? 'فعال' : 'غیرفعال'}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#6B806E]">
+                          {v.location_url ? 'موقعیت نقشه ثبت شده' : 'موقعیت نقشه ثبت نشده'} · {toPersianDigits(v.gallery.filter(Boolean).length)} تصویر ثبت‌شده
                         </p>
                       </div>
                     </div>
