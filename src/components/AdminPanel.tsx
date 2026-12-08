@@ -79,7 +79,7 @@ const ADMIN_PERMISSION_OPTIONS = [
   ['villas.view', 'مشاهده اقامتگاه‌ها'], ['villas.update', 'مدیریت اقامتگاه‌ها'],
   ['blackouts.view', 'مشاهده تاریخ‌های مسدود'], ['blackouts.update', 'مدیریت تاریخ‌های مسدود'],
   ['exports.xlsx', 'دریافت خروجی اکسل'], ['exports.data', 'دریافت پشتیبان اطلاعات'],
-  ['exports.project', 'دانلود سورس کامل پروژه'], ['security.view', 'گزارش امنیت'],
+  ['exports.project', 'دانلود سورس کامل پروژه'], ['exports.restore', 'بازیابی نسخه پشتیبان'], ['security.view', 'گزارش امنیت'],
 ] as const;
 
 type AdminTab =
