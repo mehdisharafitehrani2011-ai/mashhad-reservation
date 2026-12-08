@@ -136,29 +136,34 @@ export function VillaShowcase({
                 {activeVilla.address}
               </p>
               <p className="text-xs font-medium text-[#0E6B74] mt-1">
-                فاصله / زمان دسترسی: {activeVilla.distance_to_haram}
+                {content.villa_distance_label}: {activeVilla.distance_to_haram}
               </p>
+              {activeVilla.location_url && (
+                <a href={activeVilla.location_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-[#0E6B74] hover:underline">
+                  <MapPin className="w-3.5 h-3.5" /> {content.villa_map_link_label}
+                </a>
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-2">
             <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
               <Users className="w-4 h-4 text-[#0E6B74] mb-1.5" />
-              <p className="text-xs text-[#57534E]">ظرفیت مجاز</p>
+              <p className="text-xs text-[#57534E]">{content.villa_capacity_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
                 تا {toPersianDigits(activeVilla.capacity)} نفر
               </p>
             </div>
             <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
               <BedDouble className="w-4 h-4 text-[#0E6B74] mb-1.5" />
-              <p className="text-xs text-[#57534E]">تعداد خواب</p>
+              <p className="text-xs text-[#57534E]">{content.villa_bedrooms_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
                 {toPersianDigits(activeVilla.bedrooms)} خوابه
               </p>
             </div>
             <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
               <Maximize2 className="w-4 h-4 text-[#0E6B74] mb-1.5" />
-              <p className="text-xs text-[#57534E]">زیربنا</p>
+              <p className="text-xs text-[#57534E]">{content.villa_area_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
                 {toPersianDigits(activeVilla.area_sqm)} متر
               </p>
