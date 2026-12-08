@@ -3251,6 +3251,18 @@ export function AdminPanel({
                     required
                   />
                 </div>
+                <details className="rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">تعیین دسترسی‌های دقیق این کاربر</summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                    {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
+                      <label key={permission} className="flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={newUserForm.permissions.includes(permission)} onChange={(e) => setNewUserForm((prev) => ({ ...prev, permissions: e.target.checked ? [...prev.permissions, permission] : prev.permissions.filter((p) => p !== permission) }))} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#78716C] mt-2">مجوز دانلود سورس کامل پروژه به‌صورت مستقل قابل کنترل است.</p>
+                </details>
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -3303,7 +3315,7 @@ export function AdminPanel({
                         </select>
                         <button
                           type="button"
-                          disabled={adminUser?.userId === u.id}
+                          disabled={Boolean(u.is_owner) || adminUser?.userId === u.id}
                           onClick={async () => {
                             setActionError(null);
                             try {
