@@ -290,11 +290,16 @@ app.get('/api/stay-packages', (req, res) => {
     res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
     return;
   }
+  const settings = getSettings();
+  const today = getTodayTehranJalali();
+  const earliest = addDaysIso(today.iso, settings.min_advance_days);
+  const latest = addDaysIso(today.iso, settings.booking_horizon_days);
   const packages = db.prepare(
     `SELECT id, jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights
-     FROM stay_packages WHERE jalali_year = ? AND status = 'open' AND checkin_iso >= ?
+     FROM stay_packages
+     WHERE jalali_year = ? AND status = 'open' AND checkin_iso >= ? AND checkin_iso <= ?
      ORDER BY checkin_iso ASC, id ASC`,
-  ).all(year, getTodayTehranJalali().iso);
+  ).all(year, earliest, latest);
   res.json({ packages });
 });
 
@@ -2333,7 +2338,8 @@ app.get('/api/admin/stay-packages', requireAdmin, requireAnyPermission('bookings
   const rows = db.prepare(
     `SELECT p.*,
        (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status = 'lottery_pending') AS applicant_count,
-       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status IN ('confirmed','checked_in','completed')) AS confirmed_count
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status IN ('confirmed','checked_in','completed')) AS confirmed_count,
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id) AS booking_count
      FROM stay_packages p WHERE p.jalali_year = ? ORDER BY p.checkin_iso ASC, p.id ASC`,
   ).all(year);
   res.json({ packages: rows });
