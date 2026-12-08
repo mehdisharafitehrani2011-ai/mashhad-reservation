@@ -84,17 +84,13 @@ export function VillaShowcase({
     : `https://www.google.com/maps?q=${encodeURIComponent(coordinateQuery)}&output=embed`;
   const mapOpenUrl = safeLocationUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinateQuery)}`;
 
-  const gallery =
-    activeVilla.gallery.length >= 3
-      ? activeVilla.gallery
-      : [
-          activeVilla.image_url ||
-            '/src/assets/images/villa_firoozeh_exterior_1796632182868.jpg',
-          activeVilla.gallery[1] ||
-            '/src/assets/images/villa_interior_living_1796632183843.jpg',
-          activeVilla.gallery[2] ||
-            '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
-        ];
+  // Keep the three gallery positions stable. Empty slots must never shift
+  // another uploaded photo into the wrong role.
+  const gallery = [
+    activeVilla.gallery[0] || activeVilla.image_url || '/src/assets/images/villa_firoozeh_exterior_1796632182868.jpg',
+    activeVilla.gallery[1] || '/src/assets/images/villa_interior_living_1796632183843.jpg',
+    activeVilla.gallery[2] || '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
+  ];
 
   return (
     <section id="villa-showcase" className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
@@ -142,7 +138,7 @@ export function VillaShowcase({
               alt={fillContentTemplate(content.villa_photo_living_alt_template, { villa: activeVilla.name })}
             />
           </div>
-          <div className="aspect-[4/3] lg:aspect-[16/10] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)]">
+          <div className="villa-photo-frame relative aspect-[4/3] lg:aspect-[16/10] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)] transition-shadow duration-500 hover:shadow-[0_24px_54px_rgba(28,74,42,0.20)]">
             <ResilientPhoto
               src={gallery[2]}
               alt={fillContentTemplate(content.villa_photo_bedroom_alt_template, { villa: activeVilla.name })}
