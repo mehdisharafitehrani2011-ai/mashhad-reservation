@@ -1739,6 +1739,24 @@ app.put(
   if (typeof body.announcement_banner === 'string') {
     patch.announcement_banner = body.announcement_banner.trim().slice(0, 280);
   }
+  if (body.booking_fields && typeof body.booking_fields === 'object') {
+    const currentFields = getSettings().booking_fields;
+    const incomingFields = body.booking_fields as Record<string, unknown>;
+    patch.booking_fields = {
+      full_name_required:
+        typeof incomingFields.full_name_required === 'boolean'
+          ? incomingFields.full_name_required
+          : currentFields.full_name_required,
+      personnel_code_required:
+        typeof incomingFields.personnel_code_required === 'boolean'
+          ? incomingFields.personnel_code_required
+          : currentFields.personnel_code_required,
+      province_required:
+        typeof incomingFields.province_required === 'boolean'
+          ? incomingFields.province_required
+          : currentFields.province_required,
+    };
+  }
   if (body.site_content && typeof body.site_content === 'object') {
     const currentContent = getSettings().site_content;
     const incoming = body.site_content as Record<string, unknown>;
@@ -1746,9 +1764,10 @@ app.put(
 
     for (const key of Object.keys(DEFAULT_SITE_CONTENT) as Array<keyof SiteContent>) {
       if (key === 'rules_items') continue;
-      if (key === 'hero_image_url') {
-        if (isSafeAssetUrl(incoming.hero_image_url)) {
-          sanitized.hero_image_url = incoming.hero_image_url.trim();
+      if (key === 'hero_image_url' || key === 'header_logo_url' || key === 'header_left_image_url') {
+        const imageValue = typeof incoming[key] === 'string' ? (incoming[key] as string).trim() : '';
+        if (!imageValue || isSafeAssetUrl(imageValue)) {
+          (sanitized as unknown as Record<string, unknown>)[key] = imageValue;
         }
         continue;
       }
