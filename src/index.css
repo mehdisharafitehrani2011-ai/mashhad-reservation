@@ -148,7 +148,7 @@
 }
 
 @keyframes news-ticker-ltr {
-  from { transform: translate3d(0, 0, 0); }
+  from { transform: translate3d(calc(-1 * var(--ticker-message-width, 0px)), 0, 0); }
   to { transform: translate3d(var(--ticker-end, 100vw), 0, 0); }
 }
 
@@ -247,3 +247,6 @@
   .admin-workspace > .grid > aside button { transition: none; }
   .admin-workspace > .grid > aside button:hover { transform: none; }
 }
+
+/* The hero already has its own caption gradient; avoid stacking a second overlay. */
+.hero-photo-frame::after { display: none; }
