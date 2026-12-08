@@ -246,6 +246,8 @@ export function AdminPanel({
     address: '',
     distance_to_haram: '',
     location_url: '',
+    latitude: '' as number | '',
+    longitude: '' as number | '',
     capacity: 6,
     bedrooms: 2,
     area_sqm: 160,
@@ -260,6 +262,8 @@ export function AdminPanel({
     address: string;
     distance_to_haram: string;
     location_url: string;
+    latitude: number | '';
+    longitude: number | '';
     capacity: number;
     bedrooms: number;
     area_sqm: number;
@@ -674,6 +678,8 @@ export function AdminPanel({
         address: newVilla.address,
         distance_to_haram: newVilla.distance_to_haram,
         location_url: newVilla.location_url,
+        latitude: newVilla.latitude === '' ? null : Number(newVilla.latitude),
+        longitude: newVilla.longitude === '' ? null : Number(newVilla.longitude),
         capacity: Number(newVilla.capacity),
         bedrooms: Number(newVilla.bedrooms),
         area_sqm: Number(newVilla.area_sqm),
@@ -690,6 +696,8 @@ export function AdminPanel({
         address: '',
         distance_to_haram: '',
         location_url: '',
+        latitude: '',
+        longitude: '',
         capacity: 6,
         bedrooms: 2,
         area_sqm: 160,
@@ -717,6 +725,8 @@ export function AdminPanel({
         address: editingVilla.address,
         distance_to_haram: editingVilla.distance_to_haram,
         location_url: editingVilla.location_url,
+        latitude: editingVilla.latitude === '' ? null : Number(editingVilla.latitude),
+        longitude: editingVilla.longitude === '' ? null : Number(editingVilla.longitude),
         capacity: editingVilla.capacity,
         bedrooms: editingVilla.bedrooms,
         area_sqm: editingVilla.area_sqm,
@@ -3158,19 +3168,25 @@ export function AdminPanel({
                     className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     required
                   />
-                  <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
-                    <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه روی نقشه</label>
-                    <input
-                      type="url"
-                      dir="ltr"
-                      value={newVilla.location_url}
-                      onChange={(e) => setNewVilla({ ...newVilla, location_url: e.target.value })}
-                      placeholder="پیوند Google Maps، نشان یا بلد را اینجا قرار دهید"
-                      className="w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg"
-                    />
-                    <p className="text-[11px] leading-5 text-[#607B65]">در Google Maps یا نشان، گزینه اشتراک‌گذاری را بزنید و پیوند مکان را در این قسمت وارد کنید.</p>
-                    {sanitizeClientAssetUrl(newVilla.location_url) && <a href={sanitizeClientAssetUrl(newVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده موقعیت واردشده روی نقشه</a>}
-                  </div>
+                    <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه</label>
+                        <p className="mt-1 text-[11px] leading-5 text-[#607B65]">برای دقت بالا، عرض و طول جغرافیایی را وارد کنید. در صورت نداشتن مختصات، لینک نقشه را ثبت کنید یا از موقعیت فعلی دستگاه استفاده کنید.</p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
+                          <input type="number" step="any" min="-90" max="90" dir="ltr" value={newVilla.latitude} onChange={(e) => setNewVilla({ ...newVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                        </label>
+                        <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
+                          <input type="number" step="any" min="-180" max="180" dir="ltr" value={newVilla.longitude} onChange={(e) => setNewVilla({ ...newVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                        </label>
+                      </div>
+                      <button type="button" onClick={() => { if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setNewVilla((v) => ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) })), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت موقعیت فعلی دستگاه</button>
+                      <label className="block text-xs font-bold text-[#315D3D]">لینک نقشه (اختیاری)</label>
+                      <input type="url" dir="ltr" value={newVilla.location_url} onChange={(e) => setNewVilla({ ...newVilla, location_url: e.target.value })} placeholder="پیوند Google Maps، نشان یا بلد" className="w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                      <p className="text-[11px] leading-5 text-[#607B65]">مختصات و نشانی روی سرور ذخیره می‌شوند؛ لینک نقشه برای بازکردن نقشه آنلاین است و در حالت بدون اینترنت به آن وابسته نیستیم.</p>
+                      {sanitizeClientAssetUrl(newVilla.location_url) && <a href={sanitizeClientAssetUrl(newVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده لینک نقشه</a>}
+                    </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
@@ -3344,7 +3360,7 @@ export function AdminPanel({
                           {v.is_active ? 'فعال' : 'غیرفعال'}
                         </p>
                         <p className="mt-1 text-[11px] text-[#6B806E]">
-                          {v.location_url ? 'موقعیت نقشه ثبت شده' : 'موقعیت نقشه ثبت نشده'} · {toPersianDigits([v.gallery[0] || v.image_url, v.gallery[1], v.gallery[2]].filter(Boolean).length)} تصویر ثبت‌شده
+                          {v.latitude != null && v.longitude != null ? 'مختصات دقیق ثبت شده' : v.location_url ? 'پیوند نقشه ثبت شده' : 'موقعیت ثبت نشده'} · {toPersianDigits([v.gallery[0] || v.image_url, v.gallery[1], v.gallery[2]].filter(Boolean).length)} تصویر ثبت‌شده
                         </p>
                       </div>
                     </div>
@@ -3359,6 +3375,8 @@ export function AdminPanel({
                             address: v.address,
                             distance_to_haram: v.distance_to_haram,
                              location_url: v.location_url || '',
+                            latitude: v.latitude ?? '',
+                            longitude: v.longitude ?? '',
                             capacity: v.capacity,
                             bedrooms: v.bedrooms,
                             area_sqm: v.area_sqm,
@@ -3994,17 +4012,23 @@ export function AdminPanel({
                 className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                 required
               />
-              <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
-                <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه روی نقشه</label>
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={editingVilla.location_url}
-                  onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })}
-                  placeholder="پیوند Google Maps، نشان یا بلد را وارد کنید"
-                  className="w-full px-3 py-2 bg-white border border-[#D5E4D7] rounded-lg"
-                />
-                {sanitizeClientAssetUrl(editingVilla.location_url) && <a href={sanitizeClientAssetUrl(editingVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده موقعیت واردشده روی نقشه</a>}
+              <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه</label>
+                  <p className="mt-1 text-[11px] leading-5 text-[#607B65]">مختصات دقیق را وارد کنید؛ یا لینک نقشه را نگه دارید. برای ثبت سریع، موقعیت فعلی دستگاه را دریافت کنید.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
+                    <input type="number" step="any" min="-90" max="90" dir="ltr" value={editingVilla.latitude} onChange={(e) => setEditingVilla({ ...editingVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                  </label>
+                  <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
+                    <input type="number" step="any" min="-180" max="180" dir="ltr" value={editingVilla.longitude} onChange={(e) => setEditingVilla({ ...editingVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                  </label>
+                </div>
+                <button type="button" onClick={() => { if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setEditingVilla((v) => v ? ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) }) : v), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت موقعیت فعلی دستگاه</button>
+                <label className="block text-xs font-bold text-[#315D3D]">لینک نقشه (اختیاری)</label>
+                <input type="url" dir="ltr" value={editingVilla.location_url} onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })} placeholder="پیوند Google Maps، نشان یا بلد" className="w-full px-3 py-2 text-sm bg-white border border-[#D5E4D7] rounded-lg" />
+                {sanitizeClientAssetUrl(editingVilla.location_url) && <a href={sanitizeClientAssetUrl(editingVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده لینک نقشه</a>}
               </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                 <div>
