@@ -161,8 +161,8 @@ export function claimInitialAdminPassword(password: string, ip: string): AdminSe
 
     const resInsert = db
       .prepare(
-        `INSERT INTO admin_users (username, full_name, role, password_hash, salt, is_active)
-         VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1)`,
+        `INSERT INTO admin_users (username, full_name, role, password_hash, salt, is_active, is_owner)
+         VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1, 1)`,
       )
       .run(hash, salt);
 
@@ -290,7 +290,7 @@ export function verifyAdminToken(token: string): AdminSessionInfo | null {
     // Verify user is still active in DB unless env-admin
     if (payload.userId > 0) {
       const dbUser = db
-        .prepare(`SELECT id, username, full_name, role, is_active FROM admin_users WHERE id = ?`)
+        .prepare(`SELECT id, username, full_name, role, is_active, is_owner, permissions_json FROM admin_users WHERE id = ?`)
         .get(payload.userId) as
         | { id: number; username: string; full_name: string; role: AdminRole; is_active: number; is_owner: number; permissions_json: string }
         | undefined;
