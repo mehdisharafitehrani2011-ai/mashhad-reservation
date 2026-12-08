@@ -1499,6 +1499,9 @@ app.post('/api/admin/lotteries/:checkinIso/approve-single', requireAdmin, requir
       return;
     }
     db.prepare(`UPDATE bookings SET status = 'confirmed', cancel_reason = NULL, updated_at = datetime('now') WHERE id = ?`).run(Number(winner.id));
+    if (winner.package_id != null) {
+      db.prepare(`UPDATE stay_packages SET status = 'closed', updated_at = datetime('now') WHERE id = ?`).run(Number(winner.package_id));
+    }
     writeAuditLog({ event_type: 'BOOKING_SINGLE_APPLICANT_APPROVED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, national_id_masked: maskNationalId(String(winner.national_id)), ip_address: ip, details: `درخواست یگانه بسته ${checkinIso} پس از بررسی مدیر تأیید شد؛ کد رهگیری ${winner.tracking_code}.` });
     db.exec('COMMIT');
     res.json({ ok: true, applicant_count: 1, winner: { id: Number(winner.id), tracking_code: String(winner.tracking_code), full_name: String(winner.full_name), villa_id: Number(winner.villa_id) } });
@@ -1554,7 +1557,11 @@ app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermissio
     const loserIds = applicants.filter((_, index) => index !== winnerIndex).map((row) => Number(row.id));
     if (loserIds.length) {
       const placeholders = loserIds.map(() => '?').join(',');
-      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'در قرعه‌کشی این تاریخ انتخاب نشدید', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'در این نوبت، متقاضی دیگری انتخاب شد.', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+    }
+    const packageId = winner.package_id == null ? null : Number(winner.package_id);
+    if (packageId != null) {
+      db.prepare(`UPDATE stay_packages SET status = 'closed', updated_at = datetime('now') WHERE id = ?`).run(packageId);
     }
     writeAuditLog({
       event_type: 'BOOKING_DATE_LOTTERY_DRAWN',
@@ -1622,7 +1629,11 @@ app.post('/api/admin/lotteries/:checkinIso/select', requireAdmin, requirePermiss
     const loserIds = applicants.filter((row) => Number(row.id) !== winnerId).map((row) => Number(row.id));
     if (loserIds.length) {
       const placeholders = loserIds.map(() => '?').join(',');
-      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'این درخواست توسط مدیریت برای تاریخ انتخاب نشد', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'در این نوبت، متقاضی دیگری انتخاب شد.', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+    }
+    const packageId = winner.package_id == null ? null : Number(winner.package_id);
+    if (packageId != null) {
+      db.prepare(`UPDATE stay_packages SET status = 'closed', updated_at = datetime('now') WHERE id = ?`).run(packageId);
     }
     writeAuditLog({
       event_type: 'BOOKING_DATE_LOTTERY_MANUAL_SELECTED',
