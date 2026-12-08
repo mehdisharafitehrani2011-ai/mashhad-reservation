@@ -596,12 +596,15 @@ export function BookingSection({
                 min={availableYears[0] ?? today.jy}
                 max={availableYears[availableYears.length - 1] ?? today.jy}
                 step={1}
-                value={calYear}
-                onChange={(e) => {
-                  const year = Number(e.target.value);
+                key={calYear}
+                defaultValue={calYear}
+                onBlur={(e) => {
+                  const year = Number(normalizeDigits(e.currentTarget.value));
                   if (Number.isInteger(year) && year >= (availableYears[0] ?? today.jy) && year <= (availableYears[availableYears.length - 1] ?? today.jy)) {
                     setCalYear(year);
                     setSelectedCheckinIso(null);
+                  } else {
+                    e.currentTarget.value = String(calYear);
                   }
                 }}
                 className="w-20 text-sm font-semibold text-[#1C1917] bg-transparent focus:outline-none"
