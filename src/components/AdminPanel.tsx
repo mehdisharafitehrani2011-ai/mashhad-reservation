@@ -41,6 +41,7 @@ import {
 } from '../shared/bookingRules.ts';
 import { formatJalaliReadable, toPersianDigits } from '../shared/jalali.ts';
 import { DEFAULT_SITE_CONTENT } from '../shared/siteContentDefaults.ts';
+import defaultHeroImage from '../assets/images/hero_mashhad_shrine_1796632182547.jpg';
 import { isValidIranianNationalId, normalizeDigits, normalizeNationalId } from '../shared/validation.ts';
 import type {
   AdminBookingRecord,
@@ -2344,10 +2345,12 @@ export function AdminPanel({
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-4">
                   <div className="md:col-span-4 aspect-[16/9] rounded-lg overflow-hidden border border-[#E6E0D6] bg-white">
                     <img
-                      src={
-                        sanitizeClientAssetUrl(settingsForm.site_content.hero_image_url) ||
-                        DEFAULT_SITE_CONTENT.hero_image_url
-                      }
+                      src={(() => {
+                        const configured = sanitizeClientAssetUrl(settingsForm.site_content.hero_image_url);
+                        return configured && !configured.startsWith('/src/assets/images/')
+                          ? configured
+                          : defaultHeroImage;
+                      })()}
                       alt="پیش‌نمایش تصویر شاخص"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
