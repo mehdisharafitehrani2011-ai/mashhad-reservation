@@ -475,7 +475,20 @@ export function BookingSection({
             <div>
               <p className="text-xs text-[#57534E]">نام همکار و کد ملی</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
-                {confirmedReceipt.full_name} ({toPersianDigits(confirmedReceipt.national_id_masked)})
+                {confirmedReceipt.full_name}{' '}
+                (
+                <span
+                  dir="ltr"
+                  style={{
+                    direction: 'ltr',
+                    unicodeBidi: 'isolate',
+                    display: 'inline-block',
+                    textAlign: 'left',
+                  }}
+                >
+                  {toPersianDigits(confirmedReceipt.national_id_masked)}
+                </span>
+                )
               </p>
             </div>
             <div>
