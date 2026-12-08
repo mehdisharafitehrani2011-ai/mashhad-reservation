@@ -176,6 +176,7 @@ export function createAdminApi(token: string | null) {
       full_name: string;
       role: AdminRole;
       password: string;
+      permissions?: string[];
     }) =>
       requestJson<{ id: number }>('/api/admin/users', {
         method: 'POST',
@@ -189,6 +190,7 @@ export function createAdminApi(token: string | null) {
         role?: AdminRole;
         is_active?: boolean;
         password?: string;
+        permissions?: string[];
       },
     ) =>
       requestJson<{ ok: boolean }>(`/api/admin/users/${id}`, {
