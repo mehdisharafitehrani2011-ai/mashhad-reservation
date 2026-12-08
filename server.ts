@@ -2830,8 +2830,6 @@ app.post(
         throw new Error('Database integrity check failed after restore');
       }
 
-      db.exec('COMMIT');
-
       writeAuditLog({
         event_type: 'SYSTEM_BACKUP_RESTORED',
         actor_type: 'admin',
@@ -2839,6 +2837,8 @@ app.post(
         ip_address: ip,
         details: `پشتیبان کامل سامانه بازیابی شد (${backup.bookings.length} رزرو، ${backup.employees.length} همکار، ${backup.villas.length} اقامتگاه).`,
       });
+
+      db.exec('COMMIT');
 
       res.json({
         ok: true,
