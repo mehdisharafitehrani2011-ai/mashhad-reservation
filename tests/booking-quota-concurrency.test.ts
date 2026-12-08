@@ -517,9 +517,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
       token: adminToken,
       body: JSON.stringify({ winner_id: bookingId }),
     });
-    assert.equal(manualSelection.status, 200);
-    assert.equal(manualSelection.data.winner.id, bookingId);
-    assert.equal(manualSelection.data.winner.tracking_code, rebookRes.data.booking.tracking_code);
+    assert.equal(manualSelection.status, 409, 'single applicants must be explicitly approved or rejected, not manually selected');
 
     const rejectRes = await apiJson(`/api/admin/bookings/${bookingId}/status`, {
       method: 'PATCH',
