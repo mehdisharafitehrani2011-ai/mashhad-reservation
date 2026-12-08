@@ -2052,7 +2052,7 @@ export function AdminPanel({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    افق تقویم باز (روز آینده)
+                    بازه مجاز رزرو از امروز (روز آینده)
                   </label>
                   <input
                     type="number"
@@ -2067,6 +2067,7 @@ export function AdminPanel({
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
+                  <p className="mt-1 text-[11px] leading-5 text-[#6B806E]">برای فعال شدن رزرو در سال‌های دورتر، تعداد روزهای این بازه را افزایش دهید. سال تقویم تا ۹۹۹۸ قابل انتخاب است؛ روزهای خارج از این بازه فقط برای مشاهده هستند و امکان ثبت رزرو ندارند.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
