@@ -130,6 +130,25 @@ export interface SiteContent {
   booking_notes_label: string;
   booking_verify_quota_label: string;
   booking_verifying_quota_label: string;
+  booking_national_id_placeholder: string;
+  booking_personnel_code_placeholder: string;
+  booking_mobile_placeholder: string;
+  booking_full_name_placeholder: string;
+  booking_department_placeholder: string;
+  booking_companions_placeholder: string;
+  booking_notes_placeholder: string;
+  receipt_copy_label: string;
+  receipt_copied_label: string;
+  receipt_print_label: string;
+  receipt_tracking_code_label: string;
+  receipt_villa_label: string;
+  receipt_duration_label: string;
+  receipt_checkin_label: string;
+  receipt_checkout_label: string;
+  receipt_person_label: string;
+  receipt_personnel_province_label: string;
+  receipt_address_label: string;
+  receipt_close_label: string;
 
   booking_section_kicker: string;
   booking_section_title: string;
