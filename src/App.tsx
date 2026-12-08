@@ -96,27 +96,37 @@ export default function App() {
           />
         ) : (
           <>
-            <HeroSection
-              settings={settings}
-              activeVilla={activeVilla}
-              currentJalaliYear={today.jy}
-            />
-            <VillaShowcase
-              villas={villas}
-              selectedVillaId={selectedVillaId}
-              onSelectVilla={setSelectedVillaId}
-              content={settings.site_content}
-            />
-            <BookingSection
-              villas={villas}
-              selectedVillaId={selectedVillaId}
-              onSelectVilla={setSelectedVillaId}
-              settings={settings}
-              today={today}
-              provinces={provinces}
-            />
-            <TrackingSection settings={settings} />
-            <RulesSection settings={settings} />
+            <div className="nomad-zone nomad-zone-intro">
+              <HeroSection
+                settings={settings}
+                activeVilla={activeVilla}
+                currentJalaliYear={today.jy}
+              />
+            </div>
+            <div className="nomad-zone nomad-zone-villa">
+              <VillaShowcase
+                villas={villas}
+                selectedVillaId={selectedVillaId}
+                onSelectVilla={setSelectedVillaId}
+                content={settings.site_content}
+              />
+            </div>
+            <div className="nomad-zone nomad-zone-booking">
+              <BookingSection
+                villas={villas}
+                selectedVillaId={selectedVillaId}
+                onSelectVilla={setSelectedVillaId}
+                settings={settings}
+                today={today}
+                provinces={provinces}
+              />
+            </div>
+            <div className="nomad-zone nomad-zone-tracking">
+              <TrackingSection settings={settings} />
+            </div>
+            <div className="nomad-zone nomad-zone-rules">
+              <RulesSection settings={settings} />
+            </div>
           </>
         )}
       </main>
