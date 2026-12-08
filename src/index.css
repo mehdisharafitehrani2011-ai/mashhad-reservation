@@ -263,3 +263,55 @@
 
 /* The hero already has its own caption gradient; avoid stacking a second overlay. */
 .hero-photo-frame::after { display: none; }
+
+
+/* Iranian nomadic textile motif: restrained Qashqai/Khorasan-inspired diamonds and hooks */
+:root {
+  --iran-nomad-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144' viewBox='0 0 144 144'%3E%3Cg fill='none' stroke='%2328784b' stroke-width='1.15' stroke-opacity='.14'%3E%3Cpath d='M72 8 88 24 72 40 56 24Z M72 104 88 120 72 136 56 120Z M8 72 24 56 40 72 24 88Z M104 72 120 56 136 72 120 88Z'/%3E%3Cpath d='M72 30 82 40 72 50 62 40Z M72 94 82 104 72 114 62 104Z M30 72 40 62 50 72 40 82Z M94 72 104 62 114 72 104 82Z'/%3E%3Cpath d='M8 8h16v8H16v8H8z M136 8h-16v8h8v8h8z M8 136h16v-8h-8v-8H8z M136 136h-16v-8h8v-8h8z'/%3E%3Cpath d='M54 54l8 8-8 8-8-8z M90 54l8 8-8 8-8-8z M54 90l8 8-8 8-8-8z M90 90l8 8-8 8-8-8z'/%3E%3C/g%3E%3C/svg%3E");
+}
+html, body { cursor: default; }
+body, body * { cursor: inherit; }
+button, a, select, summary, [role="button"], [data-clickable="true"] { cursor: pointer; }
+input, textarea, [contenteditable="true"], [role="textbox"] { cursor: text; }
+input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+
+.app-ambient {
+  background-image:
+    var(--iran-nomad-pattern),
+    radial-gradient(ellipse at 8% 18%, rgba(86, 155, 101, 0.055), transparent 34rem),
+    radial-gradient(ellipse at 92% 58%, rgba(203, 177, 103, 0.045), transparent 30rem),
+    linear-gradient(180deg, rgba(255,255,255,0.28), rgba(235,245,236,0.18));
+  background-size: 180px 180px, auto, auto, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  background-blend-mode: soft-light, normal, normal, normal;
+}
+.app-ambient > section {
+  background-image: var(--iran-nomad-pattern);
+  background-repeat: repeat;
+  background-size: 210px 210px;
+  background-blend-mode: soft-light;
+}
+.admin-workspace::before {
+  background-image:
+    var(--iran-nomad-pattern),
+    radial-gradient(ellipse at 92% 4%, rgba(64, 135, 82, 0.055), transparent 28rem),
+    radial-gradient(ellipse at 4% 55%, rgba(203, 177, 103, 0.045), transparent 26rem);
+  background-size: 190px 190px, auto, auto;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+.site-topbar {
+  isolation: isolate;
+  box-shadow: 0 5px 20px rgba(23, 61, 40, 0.06);
+}
+.news-ticker-track[data-ready="false"] {
+  visibility: visible;
+  animation-play-state: paused;
+  transform: translate3d(-100%, 0, 0);
+}
+.news-ticker-track[data-ready="true"] {
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-topbar { position: static; }
+  .news-ticker-track[data-ready="false"] { transform: none; }
+}
