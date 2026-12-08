@@ -11,6 +11,13 @@ interface VillaShowcaseProps {
   content: SiteContent;
 }
 
+function fillContentTemplate(template: string, values: Record<string, string>): string {
+  return Object.entries(values).reduce(
+    (result, [key, value]) => result.replaceAll(`{${key}}`, value),
+    template,
+  );
+}
+
 function ResilientPhoto({
   src,
   alt,
@@ -106,20 +113,20 @@ export function VillaShowcase({
         <div className="lg:col-span-7 aspect-[4/3] rounded-xl overflow-hidden border border-[#E6E0D6] bg-white">
           <ResilientPhoto
             src={gallery[0]}
-            alt={`نمای بیرونی و حیاط ${activeVilla.name}`}
+            alt={fillContentTemplate(content.villa_photo_exterior_alt_template, { villa: activeVilla.name })}
           />
         </div>
         <div className="lg:col-span-5 grid grid-cols-2 lg:grid-cols-1 gap-4">
           <div className="aspect-[4/3] lg:aspect-[16/10] rounded-xl overflow-hidden border border-[#E6E0D6] bg-white">
             <ResilientPhoto
               src={gallery[1]}
-              alt={`سالن پذیرایی ${activeVilla.name}`}
+              alt={fillContentTemplate(content.villa_photo_living_alt_template, { villa: activeVilla.name })}
             />
           </div>
           <div className="aspect-[4/3] lg:aspect-[16/10] rounded-xl overflow-hidden border border-[#E6E0D6] bg-white">
             <ResilientPhoto
               src={gallery[2]}
-              alt={`اتاق خواب مستر ${activeVilla.name}`}
+              alt={fillContentTemplate(content.villa_photo_bedroom_alt_template, { villa: activeVilla.name })}
             />
           </div>
         </div>
@@ -151,14 +158,14 @@ export function VillaShowcase({
               <Users className="w-4 h-4 text-[#0E6B74] mb-1.5" />
               <p className="text-xs text-[#57534E]">{content.villa_capacity_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
-                تا {toPersianDigits(activeVilla.capacity)} نفر
+                {fillContentTemplate(content.villa_capacity_value_template, { capacity: toPersianDigits(activeVilla.capacity) })}
               </p>
             </div>
             <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
               <BedDouble className="w-4 h-4 text-[#0E6B74] mb-1.5" />
               <p className="text-xs text-[#57534E]">{content.villa_bedrooms_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
-                {toPersianDigits(activeVilla.bedrooms)} خوابه
+                {fillContentTemplate(content.villa_bedrooms_value_template, { bedrooms: toPersianDigits(activeVilla.bedrooms) })}
               </p>
             </div>
             <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
