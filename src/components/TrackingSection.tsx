@@ -306,7 +306,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                       </p>
                     )}
 
-                    {b.status === 'rejected' && (
+                    {b.status === 'rejected' && b.package_id != null && (
                       <p className="text-sm leading-7 text-[#9F1239] bg-[#FFF1F2] border border-[#FECDD3] rounded-lg px-4 py-3">
                         {fillTrackingTemplate(settings.site_content.tracking_lottery_not_selected_message, {
                           checkin: formatJalaliReadable(b.checkin_jalali, true),
