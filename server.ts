@@ -1874,7 +1874,18 @@ app.put(
   res.json({ settings: updated });
 });
 
-app.post('/api/admin/upload-image', requireAdmin, requirePermission('content.update'), (req, res) => {
+app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
+  const uploadScope = req.body?.scope === 'villa' ? 'villa' : 'content';
+  const requiredPermission = uploadScope === 'villa' ? 'villas.update' : 'content.update';
+  const canUpload = Boolean(
+    req.adminUser?.isOwner ||
+    req.adminUser?.permissions?.includes('*') ||
+    req.adminUser?.permissions?.includes(requiredPermission),
+  );
+  if (!canUpload) {
+    res.status(403).json({ error: uploadScope === 'villa' ? 'برای بارگذاری تصویر اقامتگاه مجوز مدیریت اقامتگاه‌ها لازم است.' : 'برای بارگذاری تصویر محتوای سایت مجوز ویرایش محتوا لازم است.' });
+    return;
+  }
   const ip = getClientIp(req);
   const raw = String(req.body?.dataBase64 ?? '').trim();
   if (!raw) {
