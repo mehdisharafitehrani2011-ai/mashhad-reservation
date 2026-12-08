@@ -119,3 +119,5 @@
 
 - مستندات کامل API: [`docs/API.md`](./docs/API.md)
 - ساختار پایگاه‌داده و مهاجرت‌ها: [`docs/DATABASE.md`](./docs/DATABASE.md)
+
+Deployment note: the `/mashhad/` base path is resolved safely in both Vite builds and Node-based tests.
