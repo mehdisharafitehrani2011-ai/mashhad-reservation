@@ -11,7 +11,7 @@ export function RulesSection({ settings }: RulesSectionProps) {
   return (
     <section
       id="stay-rules"
-      className="border-t border-[#DCE9DE] bg-gradient-to-br from-white via-[#F9FCF8] to-[#F0F6F0] py-14 lg:py-20"
+      className="khorasan-lattice border-t border-[#DCE9DE] bg-gradient-to-br from-white via-[#F9FCF8] to-[#F0F6F0] py-14 lg:py-20"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mb-8">
