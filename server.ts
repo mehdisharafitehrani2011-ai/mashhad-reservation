@@ -138,6 +138,7 @@ function toPublicReceipt(
 ): BookingPublicReceipt {
   return {
     tracking_code: String(row.tracking_code),
+    package_id: row.package_id == null ? null : Number(row.package_id),
     villa_id: Number(row.villa_id),
     villa_name: String(villa.name),
     villa_address: String(villa.address ?? ''),
@@ -1446,10 +1447,15 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
     return;
   }
   const dateRows = db.prepare(
-    `SELECT checkin_iso, checkin_jalali, COUNT(*) AS applicant_count
-     FROM bookings WHERE jalali_year = ? AND status = 'lottery_pending'
-     GROUP BY checkin_iso, checkin_jalali ORDER BY checkin_iso ASC`,
-  ).all(year) as Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }>;
+    `SELECT b.checkin_iso, b.checkin_jalali, b.checkout_jalali,
+            COALESCE(MAX(sp.title), 'بسته اقامتی') AS package_title,
+            COUNT(*) AS applicant_count
+     FROM bookings b
+     LEFT JOIN stay_packages sp ON sp.id = b.package_id
+     WHERE b.jalali_year = ? AND b.status = 'lottery_pending'
+     GROUP BY b.checkin_iso, b.checkin_jalali, b.checkout_jalali
+     ORDER BY b.checkin_iso ASC`,
+  ).all(year) as Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number }>;
   const dates = dateRows.map((date) => ({
     ...date,
     applicants: db.prepare(
