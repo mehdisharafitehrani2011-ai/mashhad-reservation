@@ -74,6 +74,8 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
                 src={sanitizeClientAssetUrl(c.hero_image_url)}
                 alt={c.hero_image_caption_title}
                 referrerPolicy="no-referrer"
+                fetchPriority="high"
+                decoding="async"
                 onError={() => setImgFailed(true)}
                 className="w-full h-full min-h-[300px] object-cover lg:h-full"
               />
