@@ -36,9 +36,15 @@ jobs:
           path: |
             dist/
             server.ts
-            server/db.ts
+            server/
+            src/shared/types.ts
+            src/shared/siteContentDefaults.ts
+            src/shared/bookingRules.ts
+            src/shared/jalali.ts
+            src/shared/validation.ts
             src/shared/stayPackages.ts
             docs/API.md
             docs/DATABASE.md
+            docs/Vazirmatn-OFL.txt
           if-no-files-found: error
           retention-days: 7
