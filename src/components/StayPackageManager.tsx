@@ -8,9 +8,10 @@ import type { StayPackageRecord } from '../shared/types.ts';
 interface StayPackageManagerProps {
   token: string;
   year: number;
+  refreshSignal: number;
 }
 
-export function StayPackageManager({ token, year }: StayPackageManagerProps) {
+export function StayPackageManager({ token, year, refreshSignal }: StayPackageManagerProps) {
   const api = createAdminApi(token);
   const [packages, setPackages] = useState<StayPackageRecord[]>([]);
   const [title, setTitle] = useState('');
@@ -31,7 +32,7 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
 
   useEffect(() => {
     refresh().catch((err: any) => setError(err?.message || 'خطا در دریافت بسته‌های اقامتی'));
-  }, [refresh]);
+  }, [refresh, refreshSignal]);
 
   useEffect(() => {
     setCheckin(`${year}-01-01`);
