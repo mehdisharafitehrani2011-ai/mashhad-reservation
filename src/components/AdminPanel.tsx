@@ -3672,7 +3672,7 @@ export function AdminPanel({
                 onChange={(e) =>
                   setEditingVilla({ ...editingVilla, distance_to_haram: e.target.value })
                 }
-                placeholder="فاصله تا حرم"
+                placeholder="فاصله / زمان دسترسی"
                 className="px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
               />
               <input
