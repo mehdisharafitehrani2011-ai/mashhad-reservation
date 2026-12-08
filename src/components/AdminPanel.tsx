@@ -1648,6 +1648,9 @@ export function AdminPanel({
                     <p className="text-xs text-[#57534E] mt-1">
                       تمام استثناها بر اساس سال شمسی تاریخ ورود محاسبه می‌شوند و در گزارش امنیت و اکسل ثبت خواهند شد.
                     </p>
+                    <p className="text-xs text-[#287A4B] mt-2 bg-[#F5FAF6] border border-[#DCE8DF] rounded-lg p-3">
+                      برای نمونه، اگر سهمیه پایه ۱ باشد، با ثبت «افزایش سهمیه» به تعداد ۱ برای یک کد ملی و سال ۱۴۰۶، همان همکار در سال ۱۴۰۶ مجموعاً ۲ رزرو فعال خواهد داشت. این مجوز فقط برای همان سال است.
+                    </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
