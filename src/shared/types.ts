@@ -259,6 +259,7 @@ export interface StayPackageRecord {
   status: 'open' | 'closed';
   applicant_count?: number;
   confirmed_count?: number;
+  booking_count?: number;
   created_at?: string;
   updated_at?: string;
 }
