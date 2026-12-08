@@ -1029,19 +1029,19 @@ export function AdminPanel({
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#1C1917]">بخش‌های مدیریت</span>
               <input
-                type="number"
-                min={1380}
-                max={9998}
-                step={1}
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
                 key={selectedYear}
-                defaultValue={selectedYear}
+                defaultValue={toPersianDigits(selectedYear)}
                 aria-label="سال گزارش"
                 onBlur={(e) => {
                   const year = Number(normalizeDigits(e.currentTarget.value));
                   if (Number.isInteger(year) && year >= 1380 && year <= 9998) {
                     setSelectedYear(year);
                   } else {
-                    e.currentTarget.value = String(selectedYear);
+                    e.currentTarget.value = toPersianDigits(selectedYear);
                   }
                 }}
                 className="w-24 text-xs font-semibold bg-[#FAF8F5] border border-[#E6E0D6] rounded px-2 py-1"
