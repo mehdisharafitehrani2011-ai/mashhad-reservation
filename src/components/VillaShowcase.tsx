@@ -65,6 +65,13 @@ export function VillaShowcase({
   const activeVilla = villas.find((v) => v.id === selectedVillaId) ?? villas[0];
   if (!activeVilla) return null;
 
+  const mapAddress = activeVilla.address.trim() || 'حرم مطهر امام رضا، مشهد';
+  const safeLocationUrl = sanitizeClientAssetUrl(activeVilla.location_url || '');
+  const mapEmbedUrl = safeLocationUrl.includes('google.com/maps/embed')
+    ? safeLocationUrl
+    : `https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`;
+  const mapOpenUrl = safeLocationUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`;
+
   const gallery =
     activeVilla.gallery.length >= 3
       ? activeVilla.gallery
@@ -192,6 +199,35 @@ export function VillaShowcase({
           </div>
         </div>
       </div>
+
+      <section className="mt-10 overflow-hidden rounded-[1.6rem] border border-[#D5E6D8] bg-white shadow-[0_18px_48px_rgba(28,74,42,0.09)]">
+        <div className="flex flex-col gap-3 border-b border-[#E5EEE6] bg-gradient-to-l from-[#F0F7F1] via-white to-[#F8F5E9] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <div>
+            <p className="text-[11px] font-bold tracking-wide text-[#3B8051]">دسترسی و مسیریابی</p>
+            <h3 className="mt-1 text-lg font-extrabold text-[#173D28]">{content.villa_map_section_title}</h3>
+            <p className="mt-1 text-xs leading-6 text-[#65766A]">{mapAddress}</p>
+          </div>
+          <a
+            href={mapOpenUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#CFE1D2] bg-white px-4 py-2.5 text-xs font-bold text-[#236B40] shadow-sm transition hover:-translate-y-0.5 hover:border-[#8FBE98] hover:shadow-md"
+          >
+            <MapPin className="h-4 w-4" />
+            {content.villa_map_link_label}
+          </a>
+        </div>
+        <div className="relative h-[260px] bg-[#EAF2EB] sm:h-[340px]">
+          <iframe
+            title={`نقشه موقعیت ${activeVilla.name}`}
+            src={mapEmbedUrl}
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+        </div>
+      </section>
     </section>
   );
 }
