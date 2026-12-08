@@ -17,7 +17,7 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
   super_admin: ['*'],
   manager: ['overview.view', 'bookings.view', 'bookings.create', 'bookings.update', 'employees.view', 'employees.update', 'exceptions.view', 'exceptions.update', 'content.view', 'content.update', 'settings.view', 'settings.update', 'villas.view', 'villas.update', 'blackouts.view', 'blackouts.update', 'exports.xlsx', 'exports.data', 'security.view'],
   operator: ['overview.view', 'bookings.view', 'bookings.create', 'bookings.update', 'villas.view'],
-  auditor: ['overview.view', 'bookings.view', 'employees.view', 'exceptions.view', 'villas.view', 'blackouts.view', 'security.view'],
+  auditor: ['overview.view', 'bookings.view', 'employees.view', 'exceptions.view', 'villas.view', 'blackouts.view', 'security.view', 'exports.data', 'exports.xlsx'],
 };
 
 export function resolveAdminPermissions(raw: unknown, role: AdminRole): string[] {
