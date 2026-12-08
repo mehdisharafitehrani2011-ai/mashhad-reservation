@@ -159,6 +159,7 @@ export function AdminPanel({
     subtitle: '',
     address: '',
     distance_to_haram: '',
+    location_url: '',
     capacity: 6,
     bedrooms: 2,
     area_sqm: 160,
@@ -172,6 +173,7 @@ export function AdminPanel({
     subtitle: string;
     address: string;
     distance_to_haram: string;
+    location_url: string;
     capacity: number;
     bedrooms: number;
     area_sqm: number;
@@ -553,6 +555,7 @@ export function AdminPanel({
         subtitle: newVilla.subtitle,
         address: newVilla.address,
         distance_to_haram: newVilla.distance_to_haram,
+        location_url: newVilla.location_url,
         capacity: Number(newVilla.capacity),
         bedrooms: Number(newVilla.bedrooms),
         area_sqm: Number(newVilla.area_sqm),
@@ -568,6 +571,7 @@ export function AdminPanel({
         subtitle: '',
         address: '',
         distance_to_haram: '',
+        location_url: '',
         capacity: 6,
         bedrooms: 2,
         area_sqm: 160,
@@ -594,6 +598,7 @@ export function AdminPanel({
         subtitle: editingVilla.subtitle,
         address: editingVilla.address,
         distance_to_haram: editingVilla.distance_to_haram,
+        location_url: editingVilla.location_url,
         capacity: editingVilla.capacity,
         bedrooms: editingVilla.bedrooms,
         area_sqm: editingVilla.area_sqm,
@@ -2929,7 +2934,23 @@ export function AdminPanel({
                     className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     required
                   />
-                  <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={newVilla.location_url}
+                    onChange={(e) => setNewVilla({ ...newVilla, location_url: e.target.value })}
+                    placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
+                    className="sm:col-span-2 px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                  />
+                  <input
+                type="url"
+                dir="ltr"
+                value={editingVilla.location_url}
+                onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })}
+                placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
+                className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+              />
+              <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
                       <input
