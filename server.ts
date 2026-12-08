@@ -1057,7 +1057,7 @@ app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
 
 // ---------- ADMIN USERS & RBAC (super_admin) ----------
 
-app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), (_req, res) => {
+app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), requirePermission('users.manage'), (_req, res) => {
   const users = db
     .prepare(
       `SELECT id, username, full_name, role, is_active, is_owner, permissions_json, created_at, updated_at
@@ -1073,7 +1073,7 @@ app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), (_req, re
   res.json({ users });
 });
 
-app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, res) => {
+app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), requirePermission('users.manage'), (req, res) => {
   const ip = getClientIp(req);
   const actor = req.adminUser!;
   const username = normalizeDigits(String(req.body?.username ?? '')).trim().toLowerCase();
@@ -1081,7 +1081,7 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, re
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
   const permissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage)$/.test(p)))].slice(0, 100)
     : [];
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
@@ -1126,7 +1126,7 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, re
   }
 });
 
-app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (req, res) => {
+app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), requirePermission('users.manage'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   const actor = req.adminUser!;
@@ -1150,7 +1150,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (re
       ? req.body.full_name.trim().slice(0, 80)
       : String(target.full_name);
   const nextPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage)$/.test(p)))].slice(0, 100)
     : JSON.parse(String(target.permissions_json || '[]'));
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
