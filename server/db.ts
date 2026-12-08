@@ -374,7 +374,7 @@ export function getSettings(): SystemSettings {
         };
         for (const key of Object.keys(legacyTextDefaults) as Array<keyof SiteContent>) {
           if (savedContent[key] === legacyTextDefaults[key]) {
-            (savedContent as Record<string, unknown>)[key] = DEFAULT_SITE_CONTENT[key];
+            (savedContent as unknown as Record<string, unknown>)[key] = DEFAULT_SITE_CONTENT[key];
           }
         }
         merged.site_content = {
