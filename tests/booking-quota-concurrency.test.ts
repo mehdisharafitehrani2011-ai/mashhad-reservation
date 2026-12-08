@@ -87,21 +87,55 @@ async function waitForProcessExit(proc: ChildProcess, timeoutMs: number): Promis
   });
 }
 
+const testPackagePromises = new Map<string, Promise<number>>();
+
+async function ensureTestPackage(checkinJalali: string, nights: number): Promise<number> {
+  const key = `${checkinJalali}|${nights}`;
+  const existing = testPackagePromises.get(key);
+  if (existing) return existing;
+  const creation = (async () => {
+    const start = jalaliToIso(
+      Number(checkinJalali.slice(0, 4)),
+      Number(checkinJalali.slice(5, 7)),
+      Number(checkinJalali.slice(8, 10)),
+    );
+    const checkout = isoToJalali(addDaysIso(start, nights));
+    const checkoutJalali = formatJalaliString(checkout.jy, checkout.jm, checkout.jd);
+    const result = await apiJson('/api/admin/stay-packages', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ title: `E2E ${key}`, checkin_jalali: checkinJalali, checkout_jalali: checkoutJalali }),
+    });
+    if (result.status !== 201) throw new Error(`Could not create E2E stay package ${key}: ${JSON.stringify(result.data)}`);
+    return Number(result.data.id);
+  })();
+  testPackagePromises.set(key, creation);
+  return creation;
+}
+
 async function apiJson<T = any>(
   route: string,
   options: RequestInit & { fakeIp?: string; token?: string } = {},
 ): Promise<{ status: number; data: T }> {
-  const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body) {
+  let requestOptions = options;
+  if (route === '/api/bookings' && typeof options.body === 'string') {
+    const payload = JSON.parse(options.body) as Record<string, any>;
+    if (!payload.package_id) {
+      payload.package_id = await ensureTestPackage(String(payload.checkin_jalali), Number(payload.nights));
+      requestOptions = { ...options, body: JSON.stringify(payload) };
+    }
+  }
+  const headers = new Headers(requestOptions.headers);
+  if (!headers.has('Content-Type') && requestOptions.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (options.token) {
-    headers.set('Authorization', `Bearer ${options.token}`);
+  if (requestOptions.token) {
+    headers.set('Authorization', `Bearer ${requestOptions.token}`);
   }
-  if (options.fakeIp) {
-    headers.set('X-Forwarded-For', options.fakeIp);
+  if (requestOptions.fakeIp) {
+    headers.set('X-Forwarded-For', requestOptions.fakeIp);
   }
-  const res = await fetch(`${baseUrl}${route}`, { ...options, headers });
+  const res = await fetch(`${baseUrl}${route}`, { ...requestOptions, headers });
   const data = (await res.json()) as T;
   return { status: res.status, data };
 }
@@ -206,6 +240,43 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     });
   });
 
+  it('manages fixed stay packages, prevents overlap, and exposes only open packages', async () => {
+    const year = todayJy + 1;
+    const created = await apiJson('/api/admin/stay-packages', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ title: 'نوبت آزمایشی مدیریت', checkin_jalali: `${year}-02-01`, checkout_jalali: `${year}-02-04` }),
+    });
+    assert.equal(created.status, 201);
+    const packageId = created.data.id;
+
+    const overlapping = await apiJson('/api/admin/stay-packages', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ title: 'بسته هم‌پوشان', checkin_jalali: `${year}-02-03`, checkout_jalali: `${year}-02-06` }),
+    });
+    assert.equal(overlapping.status, 409);
+
+    const closed = await apiJson(`/api/admin/stay-packages/${packageId}/status`, {
+      method: 'PATCH', token: adminToken, body: JSON.stringify({ status: 'closed' }),
+    });
+    assert.equal(closed.status, 200);
+    const hidden = await apiJson(`/api/stay-packages?year=${year}`);
+    assert.equal(hidden.data.packages.some((item: any) => item.id === packageId), false);
+
+    const reopened = await apiJson(`/api/admin/stay-packages/${packageId}/status`, {
+      method: 'PATCH', token: adminToken, body: JSON.stringify({ status: 'open' }),
+    });
+    assert.equal(reopened.status, 200);
+    const visible = await apiJson(`/api/stay-packages?year=${year}`);
+    assert.equal(visible.data.packages.some((item: any) => item.id === packageId), true);
+
+    const deleted = await apiJson(`/api/admin/stay-packages/${packageId}`, {
+      method: 'DELETE', token: adminToken,
+    });
+    assert.equal(deleted.status, 200);
+  });
+
   it('enforces single annual quota across national ID, personnel code, mobile, and supports idempotency + self-cancel release', async () => {
     const checkinIso = addDaysIso(todayIso, 20);
     const checkinJ = isoToJalali(checkinIso);
@@ -279,8 +350,13 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(createRes.data.booking.jalali_year, checkinJ.jy);
     assert.equal(createRes.data.booking.status, 'lottery_pending');
 
-    // Closing a date with exactly one applicant automatically confirms that colleague.
-    const singleDraw = await apiJson(`/api/admin/lotteries/${checkinIso}/draw`, {
+    // A single applicant is never auto-approved; manager approval is explicit.
+    const singleDrawRejected = await apiJson(`/api/admin/lotteries/${checkinIso}/draw`, {
+      method: 'POST',
+      token: adminToken,
+    });
+    assert.equal(singleDrawRejected.status, 409);
+    const singleDraw = await apiJson(`/api/admin/lotteries/${checkinIso}/approve-single`, {
       method: 'POST',
       token: adminToken,
     });
