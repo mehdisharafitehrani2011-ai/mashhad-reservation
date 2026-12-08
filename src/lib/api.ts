@@ -32,8 +32,13 @@ export interface AvailabilityResponse {
   blackouts: BlackoutRange[];
 }
 
+function appPath(path: string): string {
+  const base = import.meta.env.BASE_URL.replace(/\\/$/, '');
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(appPath(url), {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -48,7 +53,7 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 async function downloadBinary(url: string, headers: Record<string, string>, fallbackName: string) {
-  const res = await fetch(url, { headers });
+  const res = await fetch(appPath(url), { headers });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data?.error || 'خطا در دریافت فایل');
