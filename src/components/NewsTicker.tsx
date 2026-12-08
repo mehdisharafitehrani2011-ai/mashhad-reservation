@@ -7,7 +7,7 @@ interface NewsTickerProps {
 export function NewsTicker({ text }: NewsTickerProps) {
   const message = text.trim();
   if (!message) return null;
-  const duration = Math.max(24, Math.min(90, 18 + message.length * 0.42));
+  const duration = Math.max(24, Math.min(90, 28 + message.length * 0.55));
 
   return (
     <section
