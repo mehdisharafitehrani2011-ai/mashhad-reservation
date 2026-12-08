@@ -22,7 +22,7 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
                 {logoUrl ? (
-                  <img src={logoUrl} alt="آرم سازمان" referrerPolicy="no-referrer" className="w-full h-full object-contain p-1.5" />
+                  <img src={logoUrl} alt={content.navbar_logo_alt} referrerPolicy="no-referrer" className="w-full h-full object-contain p-1.5" />
                 ) : (
                   <Building2 className="w-8 h-8 text-[#287A4B]" aria-hidden="true" />
                 )}
@@ -41,7 +41,7 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
               <button
                 type="button"
                 onClick={() => setMobileOpen((v) => !v)}
-                aria-label="منوی ناوبری"
+                aria-label={content.navbar_menu_aria_label}
                 aria-expanded={mobileOpen}
                 className="md:hidden p-2 text-[#153D28] rounded-lg border border-[#DCE8DF] hover:bg-[#F1F7F2] cursor-pointer shrink-0"
               >
@@ -60,7 +60,7 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
                   <a href="#stay-rules" className="hover:text-[#287A4B] transition-colors whitespace-nowrap">{content.nav_rules_label}</a>
                 </>
               ) : (
-                <span className="whitespace-nowrap">پنل مدیریت و راهبری سامانه</span>
+                <span className="whitespace-nowrap">{content.navbar_admin_mode_label}</span>
               )}
             </div>
             <button
@@ -68,13 +68,13 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
               onClick={onToggleMode}
               className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#287A4B] rounded-lg hover:bg-[#1D6039] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287A4B]"
             >
-              {mode === 'public' ? content.nav_admin_btn_label : 'بازگشت به رزرو'}
+              {mode === 'public' ? content.nav_admin_btn_label : content.navbar_back_to_booking_label}
             </button>
             <div className="hidden lg:block w-40 xl:w-52 h-16 rounded-lg overflow-hidden border border-[#DCE8DF] bg-[#F5FAF6] shrink-0">
               {leftImageUrl ? (
-                <img src={leftImageUrl} alt="تصویر سربرگ" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                <img src={leftImageUrl} alt={content.navbar_header_image_alt} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-[11px] text-[#7A9181]">محل بارگذاری تصویر سربرگ</div>
+                <div className="w-full h-full flex items-center justify-center text-[11px] text-[#7A9181]">{content.navbar_header_image_placeholder}</div>
               )}
             </div>
           </div>
@@ -88,7 +88,7 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
           <a href="#tracking-section" onClick={() => setMobileOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#F1F7F2]">{content.nav_tracking_label}</a>
           <a href="#stay-rules" onClick={() => setMobileOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#F1F7F2]">{content.nav_rules_label}</a>
           <div className="mt-2 h-24 rounded-lg overflow-hidden bg-[#F5FAF6]">
-            {leftImageUrl && <img src={leftImageUrl} alt="تصویر سربرگ" className="w-full h-full object-cover" />}
+            {leftImageUrl && <img src={leftImageUrl} alt={content.navbar_header_image_alt} className="w-full h-full object-cover" />}
           </div>
         </nav>
       )}
