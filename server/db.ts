@@ -364,6 +364,11 @@ export function getSettings(): SystemSettings {
             ? (parsed as Partial<SiteContent>).rules_items!
             : DEFAULT_SITE_CONTENT.rules_items,
         };
+      } else if (row.key === 'booking_fields' && parsed && typeof parsed === 'object') {
+        merged.booking_fields = {
+          ...DEFAULT_SETTINGS.booking_fields,
+          ...(parsed as Partial<SystemSettings['booking_fields']>),
+        };
       } else {
         merged[row.key] = parsed;
       }
