@@ -300,7 +300,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                     )}
 
                     {settings.allow_self_cancel &&
-                      (b.status === 'confirmed' || b.status === 'pending') && (
+                      (b.status === 'confirmed' || b.status === 'pending' || b.status === 'lottery_pending') && (
                         <div className="pt-2 space-y-2">
                           {showingInlineMobile && (
                             <div className="flex flex-wrap items-center justify-end gap-2 bg-white border border-[#FECACA] rounded-lg p-2.5">
