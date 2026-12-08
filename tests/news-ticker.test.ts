@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getNewsTickerDuration, parseNewsTickerMessages } from '../src/shared/newsTicker.ts';
+import { getNewsTickerDuration, getNewsTickerRepeatCount, parseNewsTickerMessages } from '../src/shared/newsTicker.ts';
 
 test('empty ticker content produces no announcements', () => {
   assert.deepEqual(parseNewsTickerMessages('  \n \n\t'), []);
@@ -32,4 +32,13 @@ test('adding announcements extends the travel duration without creating a blank 
   const several = getNewsTickerDuration(['خبر اول', 'خبر دوم', 'خبر سوم'], 5);
   assert.ok(several > one);
   assert.ok(Number.isFinite(several));
+});
+
+test('short announcement queues repeat enough to keep the marquee continuously filled', () => {
+  assert.ok(getNewsTickerRepeatCount(['خبر کوتاه']) > 1);
+});
+
+test('long queues are not unnecessarily repeated', () => {
+  const longMessages = ['الف'.repeat(220), 'ب'.repeat(220)];
+  assert.equal(getNewsTickerRepeatCount(longMessages), 1);
 });
