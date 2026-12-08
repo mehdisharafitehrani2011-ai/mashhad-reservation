@@ -1393,6 +1393,20 @@ app.get('/api/admin/bookings', requireAdmin, requireAnyPermission('bookings.view
 });
 
 
+app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update'), (req, res) => {
+  const year = Number(req.query.year || getTodayTehranJalali().jy);
+  if (!Number.isInteger(year) || year < 1380 || year > 9998) {
+    res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
+    return;
+  }
+  const dates = db.prepare(
+    `SELECT checkin_iso, checkin_jalali, COUNT(*) AS applicant_count
+     FROM bookings WHERE jalali_year = ? AND status = 'lottery_pending'
+     GROUP BY checkin_iso, checkin_jalali ORDER BY checkin_iso ASC`,
+  ).all(year);
+  res.json({ dates });
+});
+
 app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermission('bookings.update'), (req, res) => {
   const checkinIso = String(req.params.checkinIso ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkinIso)) {
