@@ -30,7 +30,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
         </div>
       )}
 
-      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-20">
+      <div className="motion-rise relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 lg:gap-12 items-center">
           <div className="lg:col-span-6 flex flex-col justify-between py-2">
             <div>
