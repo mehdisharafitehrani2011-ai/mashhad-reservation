@@ -1459,7 +1459,7 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
 
 app.post('/api/admin/lotteries/:checkinIso/approve-single', requireAdmin, requirePermission('bookings.update'), (req, res) => {
   const checkinIso = String(req.params.checkinIso ?? '');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(checkinIso)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkinIso)) {
     res.status(400).json({ error: 'تاریخ بسته اقامتی نامعتبر است.' });
     return;
   }
@@ -2351,7 +2351,7 @@ app.post('/api/admin/stay-packages', requireAdmin, requirePermission('bookings.u
   const checkinIso = jalaliToIso(start.jy, start.jm, start.jd);
   const checkoutIso = jalaliToIso(end.jy, end.jm, end.jd);
   const nights = diffDaysIso(checkinIso, checkoutIso);
-  if (nights < 1 || nights > 30 || start.jy !== end.jy) {
+  if (nights < 1 || nights > 30) {
     res.status(400).json({ error: 'بازه بسته باید بین ۱ تا ۳۰ شب و در یک سال شمسی باشد.' });
     return;
   }
