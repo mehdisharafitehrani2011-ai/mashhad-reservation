@@ -20,7 +20,7 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
   auditor: ['overview.view', 'bookings.view', 'employees.view', 'exceptions.view', 'villas.view', 'blackouts.view', 'security.view'],
 };
 
-function parsePermissions(raw: unknown, role: AdminRole): string[] {
+export function resolveAdminPermissions(raw: unknown, role: AdminRole): string[] {
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
     return Array.isArray(parsed) && parsed.length
@@ -120,7 +120,7 @@ export function authenticateAdminLogin(
       fullName: String(userRow.full_name),
       role: userRow.role,
       isOwner: Boolean(userRow.is_owner),
-      permissions: parsePermissions(userRow.permissions_json, userRow.role),
+      permissions: resolveAdminPermissions(userRow.permissions_json, userRow.role),
     };
   }
 
@@ -303,7 +303,7 @@ export function verifyAdminToken(token: string): AdminSessionInfo | null {
         fullName: String(dbUser.full_name),
         role: dbUser.role,
         isOwner: Boolean(dbUser.is_owner),
-        permissions: parsePermissions(dbUser.permissions_json, dbUser.role),
+        permissions: resolveAdminPermissions(dbUser.permissions_json, dbUser.role),
       };
     }
 
