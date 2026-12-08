@@ -25,6 +25,7 @@ import {
   isAdminConfigured,
   issueAdminToken,
   requireAdmin,
+  requirePermission,
   requireRoles,
   updateUserPasswordInDb,
   verifyPasswordScrypt,
@@ -1059,7 +1060,7 @@ app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
 app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), (_req, res) => {
   const users = db
     .prepare(
-      `SELECT id, username, full_name, role, is_active, created_at, updated_at
+      `SELECT id, username, full_name, role, is_active, is_owner, permissions_json, created_at, updated_at
        FROM admin_users ORDER BY id ASC`,
     )
     .all()
@@ -1077,6 +1078,9 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, re
   const fullName = String(req.body?.full_name ?? '').trim().slice(0, 80);
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
+  const permissions = Array.isArray(req.body?.permissions)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
+    : [];
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
     res.status(400).json({
@@ -1101,10 +1105,10 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, re
   try {
     const ins = db
       .prepare(
-        `INSERT INTO admin_users (username, full_name, role, password_hash, salt, is_active)
-         VALUES (?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO admin_users (username, full_name, role, password_hash, salt, is_active, permissions_json)
+         VALUES (?, ?, ?, ?, ?, 1, ?)`,
       )
-      .run(username, fullName, role, hash, salt);
+      .run(username, fullName, role, hash, salt, JSON.stringify(permissions));
 
     writeAuditLog({
       event_type: 'ADMIN_USER_CREATED',
@@ -1143,12 +1147,23 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (re
     typeof req.body?.full_name === 'string' && req.body.full_name.trim()
       ? req.body.full_name.trim().slice(0, 80)
       : String(target.full_name);
+  const nextPermissions = Array.isArray(req.body?.permissions)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
+    : JSON.parse(String(target.permissions_json || '[]'));
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
     res.status(400).json({ error: 'نقش کاربری معتبر نیست.' });
     return;
   }
 
+  if (Boolean(target.is_owner) && actor.userId !== id) {
+    res.status(403).json({ error: 'حساب مالک سامانه دائمی است و توسط حساب دیگری قابل تغییر نیست.' });
+    return;
+  }
+  if (Boolean(target.is_owner) && (nextRole !== target.role || !nextActive)) {
+    res.status(400).json({ error: 'نقش و وضعیت حساب مالک سامانه قابل تغییر نیست.' });
+    return;
+  }
   if (actor.userId === id && (!nextActive || nextRole !== 'super_admin')) {
     res.status(400).json({ error: 'نمی‌توانید حساب مدیر کل فعلی خود را غیرفعال یا تنزل دهید.' });
     return;
@@ -1170,7 +1185,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (re
     `UPDATE admin_users
      SET full_name = ?, role = ?, is_active = ?, password_hash = ?, salt = ?, updated_at = datetime('now')
      WHERE id = ?`,
-  ).run(nextFullName, nextRole, nextActive ? 1 : 0, nextHash, nextSalt, id);
+  ).run(nextFullName, nextRole, nextActive ? 1 : 0, nextHash, nextSalt, JSON.stringify(nextPermissions), id);
 
   writeAuditLog({
     event_type: 'ADMIN_USER_UPDATED',
@@ -2792,6 +2807,7 @@ app.get(
   '/api/admin/export/project-zip',
   requireAdmin,
   requireRoles('super_admin', 'manager'),
+  requirePermission('exports.project'),
   async (req, res) => {
     const ip = getClientIp(req);
     try {
