@@ -31,7 +31,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
           <div className="lg:col-span-6 flex flex-col justify-between py-2">
             <div>
               <p className="text-sm font-medium text-[#0E6B74] mb-3">
-                {settings.organization_name} · سال {toPersianDigits(currentJalaliYear)}
+                {c.organization_header_title} · سال {toPersianDigits(currentJalaliYear)}
               </p>
 
               <h1
