@@ -358,11 +358,30 @@ export function getSettings(): SystemSettings {
     try {
       const parsed = JSON.parse(row.value_json);
       if (row.key === 'site_content' && parsed && typeof parsed === 'object') {
+        const savedContent = { ...(parsed as Partial<SiteContent>) };
+        const legacyTextDefaults: Partial<Record<keyof SiteContent, string>> = {
+          brand_title: 'اقامتگاه رضوی مشهد',
+          hero_title: 'رزرو سراسری اقامتگاه همکاران در جوار حرم مطهر رضوی',
+          hero_description:
+            'همکاران محترم از سراسر کشور می‌توانند در طول سال، اقامت استاندارد خود را در تقویم یکپارچه انتخاب و با احراز کد ملی و کد پرسنلی به‌صورت قطعی ثبت نمایند.',
+          hero_image_caption_title: 'السّلام علیک یا علی‌بن‌موسی‌الرضا (ع)',
+          hero_image_caption_subtitle: 'دسترسی مستقیم و سریع به بارگاه منور رضوی',
+          booking_form_subtitle:
+            'اطلاعات هویتی به‌صورت مستقیم با سهمیه سالانه کد ملی و کد پرسنلی کنترل می‌شود.',
+          rules_section_title: 'شیوه‌نامه اقامت همکاران در مشهد مقدس',
+          footer_legal_text:
+            'تمامی حقوق مادی و معنوی این سامانه متعلق به مدیریت رفاهی و امور اقامتگاه‌های همکاران در مشهد مقدس است و هرگونه استفاده غیرمجاز یا واگذاری سهمیه ممنوع می‌باشد.',
+        };
+        for (const key of Object.keys(legacyTextDefaults) as Array<keyof SiteContent>) {
+          if (savedContent[key] === legacyTextDefaults[key]) {
+            (savedContent as Record<string, unknown>)[key] = DEFAULT_SITE_CONTENT[key];
+          }
+        }
         merged.site_content = {
           ...DEFAULT_SITE_CONTENT,
-          ...(parsed as Partial<SiteContent>),
-          rules_items: Array.isArray((parsed as Partial<SiteContent>).rules_items)
-            ? (parsed as Partial<SiteContent>).rules_items!
+          ...savedContent,
+          rules_items: Array.isArray(savedContent.rules_items)
+            ? savedContent.rules_items
             : DEFAULT_SITE_CONTENT.rules_items,
         };
       } else if (row.key === 'booking_fields' && parsed && typeof parsed === 'object') {
@@ -370,6 +389,11 @@ export function getSettings(): SystemSettings {
           ...DEFAULT_SETTINGS.booking_fields,
           ...(parsed as Partial<SystemSettings['booking_fields']>),
         };
+      } else if (
+        row.key === 'organization_name' &&
+        parsed === 'سامانه سراسری رزرواسیون اقامتگاه‌های مشهد مقدس'
+      ) {
+        merged.organization_name = DEFAULT_SETTINGS.organization_name;
       } else {
         merged[row.key] = parsed;
       }
