@@ -50,6 +50,10 @@ interface BookingSectionProps {
   provinces: string[];
 }
 
+function fillDurationTemplate(template: string, nights: string, days: string): string {
+  return template.replaceAll('{nights}', nights).replaceAll('{days}', days);
+}
+
 export function BookingSection({
   villas,
   selectedVillaId,
@@ -538,7 +542,7 @@ export function BookingSection({
             <p className="mt-1.5 text-sm text-[#57534E]">
               {settings.site_content.booking_section_subtitle}{' '}
               <span className="font-semibold text-[#1C1917]">
-                ({toPersianDigits(nights)} شب و {toPersianDigits(nights + 1)} روز)
+                ({fillDurationTemplate(settings.site_content.booking_duration_template, toPersianDigits(nights), toPersianDigits(nights + 1))})
               </span>
             </p>
           </div>
