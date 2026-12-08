@@ -3324,7 +3324,7 @@ export function AdminPanel({
                           {v.is_active ? 'فعال' : 'غیرفعال'}
                         </p>
                         <p className="mt-1 text-[11px] text-[#6B806E]">
-                          {v.location_url ? 'موقعیت نقشه ثبت شده' : 'موقعیت نقشه ثبت نشده'} · {toPersianDigits(v.gallery.filter(Boolean).length)} تصویر ثبت‌شده
+                          {v.location_url ? 'موقعیت نقشه ثبت شده' : 'موقعیت نقشه ثبت نشده'} · {toPersianDigits([v.gallery[0] || v.image_url, v.gallery[1], v.gallery[2]].filter(Boolean).length)} تصویر ثبت‌شده
                         </p>
                       </div>
                     </div>
