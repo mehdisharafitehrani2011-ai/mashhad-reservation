@@ -105,6 +105,7 @@
 ### مدیریت بسته‌های اقامتی
 - `GET /api/admin/stay-packages?year=1405` *(مشاهده رزروها)*: فهرست بسته‌های سال به همراه تعداد متقاضیان و رزروهای نهایی.
 - `POST /api/admin/stay-packages` *(`bookings.update`)*: تعریف بسته با `title`, `checkin_jalali`, `checkout_jalali`; مدت شب از اختلاف واقعی تاریخ‌ها محاسبه می‌شود (۱ تا ۳۰ شب). بازه‌های هم‌پوشان، حتی با بسته‌های بسته‌شده، پذیرفته نمی‌شوند.
+- `POST /api/admin/stay-packages/generate` *(`bookings.update`)*: ساخت اتمیک ۱ تا ۱۰۰ نوبت پیوسته با `title_prefix`, `start_jalali`, `nights`, `count`; خروج هر نوبت دقیقاً روز ورود نوبت بعدی است و در صورت هرگونه هم‌پوشانی، کل عملیات بدون ثبت لغو می‌شود.
 - `PATCH /api/admin/stay-packages/:id/status` *(`bookings.update`)*: باز یا بسته کردن ثبت‌نام بسته.
 - `DELETE /api/admin/stay-packages/:id` *(`bookings.update`)*: حذف فقط وقتی هیچ سابقه درخواست یا رزرو به بسته متصل نباشد؛ برای حفظ سوابق، بسته‌های دارای سابقه فقط بسته می‌شوند.
 
