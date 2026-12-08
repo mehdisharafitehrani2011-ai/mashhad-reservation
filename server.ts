@@ -1351,7 +1351,6 @@ app.patch(
   '/api/admin/bookings/:id/status',
   requireAdmin,
   requirePermission('bookings.update'),
-  requireRoles('super_admin', 'manager', 'operator'),
   (req, res) => {
     const id = Number(req.params.id);
     const newStatus = String(req.body?.status ?? '') as BookingStatus;
@@ -1502,7 +1501,6 @@ app.put(
   '/api/admin/bookings/:id',
   requireAdmin,
   requirePermission('bookings.update'),
-  requireRoles('super_admin', 'manager', 'operator'),
   (req, res) => {
     const id = Number(req.params.id);
     const ip = getClientIp(req);
@@ -1691,7 +1689,6 @@ app.get('/api/admin/settings', requireAdmin, requireAnyPermission('settings.view
 app.put(
   '/api/admin/settings',
   requireAdmin,
-  requireRoles('super_admin', 'manager'),
   requireAnyPermission('settings.update', 'content.update'),
   (req, res) => {
   const ip = getClientIp(req);
@@ -1840,7 +1837,7 @@ app.put(
   res.json({ settings: updated });
 });
 
-app.post('/api/admin/upload-image', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('content.update'), (req, res) => {
+app.post('/api/admin/upload-image', requireAdmin, requirePermission('content.update'), (req, res) => {
   const ip = getClientIp(req);
   const raw = String(req.body?.dataBase64 ?? '').trim();
   if (!raw) {
@@ -1977,7 +1974,6 @@ app.post(
 app.patch(
   '/api/admin/exceptions/:id/revoke',
   requireAdmin,
-  requireRoles('super_admin', 'manager'),
   requirePermission('exceptions.update'),
   (req, res) => {
     const id = Number(req.params.id);
@@ -2030,7 +2026,7 @@ app.get('/api/admin/blackouts', requireAdmin, requirePermission('blackouts.view'
   res.json({ blackouts: rows });
 });
 
-app.post('/api/admin/blackouts', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('blackouts.update'), (req, res) => {
+app.post('/api/admin/blackouts', requireAdmin, requirePermission('blackouts.update'), (req, res) => {
   const ip = getClientIp(req);
   const actor = req.adminUser!;
   const villaId = req.body?.villa_id ? Number(req.body.villa_id) : null;
@@ -2070,7 +2066,7 @@ app.post('/api/admin/blackouts', requireAdmin, requireRoles('super_admin', 'mana
   res.status(201).json({ id: Number(result.lastInsertRowid) });
 });
 
-app.delete('/api/admin/blackouts/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('blackouts.update'), (req, res) => {
+app.delete('/api/admin/blackouts/:id', requireAdmin, requirePermission('blackouts.update'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   const actor = req.adminUser!;
@@ -2110,7 +2106,7 @@ app.get('/api/admin/employees', requireAdmin, requirePermission('employees.view'
   });
 });
 
-app.post('/api/admin/employees', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
+app.post('/api/admin/employees', requireAdmin, requirePermission('employees.update'), (req, res) => {
   const ip = getClientIp(req);
   const nationalId = normalizeNationalId(String(req.body?.national_id ?? ''));
   const personnelCode = normalizePersonnelCode(String(req.body?.personnel_code ?? ''));
@@ -2165,7 +2161,7 @@ app.post('/api/admin/employees', requireAdmin, requireRoles('super_admin', 'mana
   }
 });
 
-app.patch('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
+app.patch('/api/admin/employees/:id', requireAdmin, requirePermission('employees.update'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   if (!Number.isInteger(id) || id <= 0) {
@@ -2207,7 +2203,7 @@ app.patch('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 
   res.json({ ok: true });
 });
 
-app.post('/api/admin/employees/bulk', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
+app.post('/api/admin/employees/bulk', requireAdmin, requirePermission('employees.update'), (req, res) => {
   const ip = getClientIp(req);
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   const mode = req.body?.mode === 'upsert' ? 'upsert' : 'insert_only';
@@ -2368,7 +2364,7 @@ app.post('/api/admin/employees/bulk', requireAdmin, requireRoles('super_admin', 
   }
 });
 
-app.delete('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
+app.delete('/api/admin/employees/:id', requireAdmin, requirePermission('employees.update'), (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'شناسه نامعتبر است.' });
@@ -2384,7 +2380,7 @@ app.get('/api/admin/villas', requireAdmin, requirePermission('villas.view'), (_r
   res.json({ villas: rows.map(mapVillaRow) });
 });
 
-app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('villas.update'), (req, res) => {
+app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), (req, res) => {
   const ip = getClientIp(req);
   const name = String(req.body?.name ?? '').trim().slice(0, 120);
   const subtitle = String(req.body?.subtitle ?? '').trim().slice(0, 200);
@@ -2466,7 +2462,7 @@ app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager
   res.status(201).json({ id: Number(insertRes.lastInsertRowid) });
 });
 
-app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('villas.update'), (req, res) => {
+app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   if (!Number.isInteger(id) || id <= 0) {
@@ -2572,7 +2568,6 @@ app.get(
   '/api/admin/export/full-json',
   requireAdmin,
   requirePermission('exports.data'),
-  requireRoles('super_admin', 'manager', 'auditor'),
   (req, res) => {
     const ip = getClientIp(req);
     const payload = {
@@ -2620,7 +2615,6 @@ app.get(
 app.post(
   '/api/admin/import/restore-json',
   requireAdmin,
-  requireRoles('super_admin'),
   requirePermission('exports.restore'),
   (req, res) => {
     const ip = getClientIp(req);
@@ -2819,7 +2813,6 @@ app.post(
 app.get(
   '/api/admin/export/project-zip',
   requireAdmin,
-  requireRoles('super_admin', 'manager'),
   requirePermission('exports.project'),
   async (req, res) => {
     const ip = getClientIp(req);
