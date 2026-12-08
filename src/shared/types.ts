@@ -247,6 +247,22 @@ export interface SiteContent {
   tracking_error_not_found: string;
 }
 
+export interface StayPackageRecord {
+  id: number;
+  jalali_year: number;
+  title: string;
+  checkin_jalali: string;
+  checkout_jalali: string;
+  checkin_iso: string;
+  checkout_iso: string;
+  nights: number;
+  status: 'open' | 'closed';
+  applicant_count?: number;
+  confirmed_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Villa {
   id: number;
   slug: string;
