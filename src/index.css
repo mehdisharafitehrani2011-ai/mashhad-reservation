@@ -280,6 +280,11 @@
     linear-gradient(180deg, #F7FAF6 0%, #F4F8F3 48%, #F8FAF6 100%);
 }
 
+.site-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
 .site-topbar > header {
   background-image: none !important;
 }
