@@ -136,7 +136,7 @@ export function VillaShowcase({
                 {activeVilla.address}
               </p>
               <p className="text-xs font-medium text-[#0E6B74] mt-1">
-                فاصله تا حرم مطهر: {activeVilla.distance_to_haram}
+                فاصله / زمان دسترسی: {activeVilla.distance_to_haram}
               </p>
             </div>
           </div>
