@@ -587,7 +587,7 @@ export function BookingSection({
               </div>
             )}
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#BFD9C4] bg-gradient-to-l from-[#EAF5EC] via-white to-[#F8F5E9] px-3.5 py-2 shadow-sm ring-1 ring-white">
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#BFD9C4] bg-gradient-to-l from-[#EAF5EC] via-white to-[#F8F5E9] px-2 py-1 shadow-sm ring-1 ring-white">
               <CalendarIcon className="h-4 w-4 text-[#287A4B]" aria-hidden="true" />
               <label htmlFor="booking-calendar-year" className="text-xs font-extrabold text-[#315D3D]">{settings.site_content.calendar_year_label}</label>
               <span className="relative inline-flex items-center">
@@ -605,13 +605,13 @@ export function BookingSection({
                       setCalendarFeedback(null);
                     }
                   }}
-                  className="min-w-[6.25rem] appearance-none rounded-lg border border-[#C7DEC9] bg-white py-1.5 pr-3 pl-8 text-center text-sm font-extrabold tabular-nums text-[#244F35] shadow-inner transition hover:border-[#79AE84] focus:border-[#287A4B] focus:outline-none focus:ring-2 focus:ring-[#287A4B]/15 cursor-pointer"
+                  className="w-[4.25rem] appearance-none rounded-md border border-[#C7DEC9] bg-white py-1 pr-2 pl-6 text-center text-xs font-extrabold tabular-nums text-[#244F35] shadow-inner transition hover:border-[#79AE84] focus:border-[#287A4B] focus:outline-none focus:ring-2 focus:ring-[#287A4B]/15 cursor-pointer"
                 >
                   {availableYears.map((year) => (
                     <option key={year} value={year}>{toPersianDigits(year)}</option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute left-2 h-4 w-4 text-[#287A4B]" aria-hidden="true" />
+                <ChevronDown className="pointer-events-none absolute left-1.5 h-3.5 w-3.5 text-[#287A4B]" aria-hidden="true" />
               </span>
             </div>
           </div>
