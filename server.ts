@@ -2365,6 +2365,7 @@ app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager
   const subtitle = String(req.body?.subtitle ?? '').trim().slice(0, 200);
   const address = String(req.body?.address ?? '').trim().slice(0, 300);
   const distanceToHaram = String(req.body?.distance_to_haram ?? '').trim().slice(0, 100);
+  const locationUrl = isSafeAssetUrl(req.body?.location_url) ? String(req.body.location_url).trim() : '';
   const capacity = Number(req.body?.capacity ?? 6);
   const bedrooms = Number(req.body?.bedrooms ?? 2);
   const areaSqm = Number(req.body?.area_sqm ?? 150);
@@ -2410,9 +2411,9 @@ app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager
   const insertRes = db
     .prepare(
       `INSERT INTO villas (
-        slug, name, subtitle, address, distance_to_haram,
+        slug, name, subtitle, address, distance_to_haram, location_url,
         capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     )
     .run(
       slug,
@@ -2420,6 +2421,7 @@ app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager
       subtitle,
       address,
       distanceToHaram,
+      locationUrl,
       capacity,
       bedrooms,
       areaSqm,
@@ -2461,6 +2463,9 @@ app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'mana
   const distanceToHaram = String(req.body?.distance_to_haram ?? existing.distance_to_haram)
     .trim()
     .slice(0, 100);
+  const locationUrl = req.body?.location_url !== undefined
+    ? (isSafeAssetUrl(req.body.location_url) ? String(req.body.location_url).trim() : '')
+    : String(existing.location_url ?? '');
   const capacity = Number(req.body?.capacity ?? existing.capacity);
   const bedrooms = Number(req.body?.bedrooms ?? existing.bedrooms);
   const areaSqm = Number(req.body?.area_sqm ?? existing.area_sqm);
@@ -2509,6 +2514,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'mana
     subtitle,
     address,
     distanceToHaram,
+    locationUrl,
     capacity,
     bedrooms,
     areaSqm,
