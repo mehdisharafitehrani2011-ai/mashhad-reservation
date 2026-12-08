@@ -18,6 +18,8 @@ export interface AdminUserRecord {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  is_owner?: boolean;
+  permissions?: string[];
 }
 
 export interface AdminSessionInfo {
@@ -25,8 +27,8 @@ export interface AdminSessionInfo {
   username: string;
   fullName: string;
   role: AdminRole;
-  isOwner: boolean;
-  permissions: string[];
+  isOwner?: boolean;
+  permissions?: string[];
 }
 
 export type ExceptionType = 'extra_quota' | 'unblock' | 'whitelist_bypass';
@@ -133,7 +135,7 @@ export interface Villa {
   subtitle: string;
   address: string;
   distance_to_haram: string;
-  location_url: string;
+  location_url?: string;
   capacity: number;
   bedrooms: number;
   area_sqm: number;
