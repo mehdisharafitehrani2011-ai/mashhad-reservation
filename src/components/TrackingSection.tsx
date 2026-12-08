@@ -306,7 +306,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                       </p>
                     )}
 
-                    {b.status === 'rejected' && b.package_id != null && (
+                    {b.status === 'rejected' && b.package_id != null && b.cancel_reason?.includes('متقاضی دیگری انتخاب شد') && (
                       <p className="text-sm leading-7 text-[#9F1239] bg-[#FFF1F2] border border-[#FECDD3] rounded-lg px-4 py-3">
                         {fillTrackingTemplate(settings.site_content.tracking_lottery_not_selected_message, {
                           checkin: formatJalaliReadable(b.checkin_jalali, true),
