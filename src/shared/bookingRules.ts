@@ -19,6 +19,7 @@ import type { AdminRole, BookingStatus } from './types.ts';
 
 export const QUOTA_CONSUMING_STATUSES: readonly BookingStatus[] = [
   'pending',
+  'lottery_pending',
   'confirmed',
   'checked_in',
   'completed',
@@ -56,6 +57,12 @@ export const BOOKING_STATUS_META: Record<
 > = {
   pending: {
     label: 'در انتظار تایید',
+    colorClass: 'text-[#B45309]',
+    badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+    consumesQuota: true,
+  },
+  lottery_pending: {
+    label: 'در انتظار قرعه‌کشی',
     colorClass: 'text-[#B45309]',
     badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
     consumesQuota: true,
