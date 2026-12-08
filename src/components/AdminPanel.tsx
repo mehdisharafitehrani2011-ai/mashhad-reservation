@@ -200,7 +200,7 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
-  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
+  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
   const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
   const [lotterySelectionModes, setLotterySelectionModes] = useState<Record<string, 'random' | 'manual'>>({});
   const [lotteryDrawingDate, setLotteryDrawingDate] = useState<string | null>(null);
@@ -1310,8 +1310,9 @@ export function AdminPanel({
                       <div key={item.checkin_iso} className="rounded-lg bg-white border border-[#FDE68A] p-3 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="text-sm text-[#1C1917]">
-                            <strong>{formatJalaliReadable(item.checkin_jalali, true)}</strong>
-                            <span className="text-xs text-[#78716C] mr-2">{toPersianDigits(item.applicant_count)} متقاضی</span>
+                            <strong>{item.package_title}</strong>
+                            <span className="text-xs text-[#78716C] mr-2">{formatJalaliReadable(item.checkin_jalali, true)} تا {formatJalaliReadable(item.checkout_jalali, true)}</span>
+                            <span className="rounded-full bg-[#E4F3E7] px-2 py-1 text-xs font-bold text-[#174D2D]">{toPersianDigits(item.applicant_count)} متقاضی</span>
                           </div>
                           {hasPermission('bookings.update') && item.applicant_count === 1 && (
                             <div className="flex flex-wrap items-center gap-2">
