@@ -442,3 +442,12 @@ footer > * { position: relative; z-index: 1; }
     background-size: 220px 220px, 100% 100%;
   }
 }
+
+/* A distinct hand-woven hooked-diamond border language for the address/map panel. */
+.villa-map-panel {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='154' height='154' viewBox='0 0 154 154'%3E%3Cg fill='none' stroke='%23a17b36' stroke-opacity='.20' stroke-width='1.3'%3E%3Cpath d='M77 8 91 22 77 36 63 22Z M77 118 91 132 77 146 63 132Z M8 77 22 63 36 77 22 91Z M118 77 132 63 146 77 132 91Z'/%3E%3Cpath d='M22 22h18v10H30v10H20 M132 22h-18v10h10v10h10 M22 132h18v-10H30v-10H20 M132 132h-18v-10h10v-10h10'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(135deg,#fff 0%,#f7faf6 100%);
+  background-size: 154px 154px, 100% 100%;
+  background-repeat: repeat, no-repeat;
+}
