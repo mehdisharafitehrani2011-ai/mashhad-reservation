@@ -641,8 +641,8 @@ export function BookingSection({
                       onClick={() => setCalMonth(mNum)}
                       className={`py-2 px-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                         active
-                          ? 'bg-[#0E6B74] text-white border-[#0E6B74]'
-                          : 'bg-[#FAF8F5] text-[#57534E] border-[#E6E0D6] hover:text-[#1C1917]'
+                          ? 'bg-gradient-to-l from-[#1D6039] to-[#328451] text-white border-[#287A4B] shadow-md shadow-[#287A4B]/15'
+                          : 'bg-[#F4F8F3] text-[#53665A] border-[#DCE9DE] hover:text-[#244F35] hover:border-[#B7D4BC]'
                       }`}
                     >
                       {mName}
@@ -814,7 +814,7 @@ export function BookingSection({
             {/* Booking Form Column */}
             <form
               onSubmit={handleSubmit}
-              className="lg:col-span-5 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6 space-y-4"
+              className="lg:col-span-5 bg-white/95 border border-[#DCE9DE] rounded-2xl p-5 sm:p-6 space-y-4 shadow-[0_16px_42px_rgba(28,74,42,0.08)]"
             >
               <div className="border-b border-[#E6E0D6] pb-3">
                 <h3 className="text-base font-bold text-[#1C1917]">
