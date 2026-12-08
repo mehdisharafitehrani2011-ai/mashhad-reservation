@@ -196,6 +196,9 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
+  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }>>([]);
+  const [lotteryDrawingDate, setLotteryDrawingDate] = useState<string | null>(null);
+  const [lotteryResultMsg, setLotteryResultMsg] = useState<string | null>(null);
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState<string>('all');
   const [bookingProvinceFilter, setBookingProvinceFilter] = useState<string>('all');
@@ -400,7 +403,7 @@ export function AdminPanel({
         const data = await api.overview(selectedYear);
         setStats(data);
       } else if (activeTab === 'bookings') {
-        const [bRes, vRes] = await Promise.all([
+        const [bRes, vRes, lRes] = await Promise.all([
           api.listBookings({
             year: selectedYear,
             status: bookingStatusFilter,
@@ -411,9 +414,11 @@ export function AdminPanel({
           hasPermission('villas.view') || hasPermission('villas.update')
             ? api.listVillas()
             : Promise.resolve({ villas: [] as Villa[] }),
+          api.listDateLotteries(selectedYear),
         ]);
         setBookings(bRes.bookings);
         setVillas(vRes.villas);
+        setLotteryDates(lRes.dates);
       } else if (activeTab === 'settings' || activeTab === 'cms') {
         const res = await api.getSettings();
         setSettingsForm(res.settings);
@@ -494,6 +499,25 @@ export function AdminPanel({
       setAuthError(err?.message || 'خطا در احراز هویت');
     } finally {
       setAuthSubmitting(false);
+    }
+  }
+
+  async function handleDateLotteryDraw(checkinIso: string) {
+    setActionError(null);
+    setLotteryResultMsg(null);
+    setLotteryDrawingDate(checkinIso);
+    try {
+      const result = await api.drawDateLottery(checkinIso);
+      setLotteryResultMsg(
+        result.applicant_count === 1
+          ? `ثبت‌نام تاریخ با یک متقاضی بسته شد و درخواست ${result.winner.full_name} به‌صورت خودکار تأیید شد.`
+          : `قرعه‌کشی با موفقیت انجام شد؛ ${result.winner.full_name} برنده شد و رزرو او تأیید شد. سایر درخواست‌ها رد شدند.`,
+      );
+      await loadTabData();
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در انجام قرعه‌کشی');
+    } finally {
+      setLotteryDrawingDate(null);
     }
   }
 
@@ -1108,6 +1132,12 @@ export function AdminPanel({
               <span>{actionError}</span>
             </div>
           )}
+          {lotteryResultMsg && (
+            <div className="flex items-center gap-2 text-sm text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl p-4">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{lotteryResultMsg}</span>
+            </div>
+          )}
 
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && stats && (
@@ -1221,6 +1251,35 @@ export function AdminPanel({
                 </button>
               </div>
 
+              {lotteryDates.length > 0 && (
+                <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#92400E]">درخواست‌های آماده تعیین تکلیف قرعه‌کشی</h3>
+                    <p className="text-xs text-[#92400E] mt-1">همه متقاضیان هر تاریخ، بدون توجه به اقامتگاه انتخابی، در یک قرعه‌کشی مشترک شرکت می‌کنند.</p>
+                  </div>
+                  <div className="space-y-2">
+                    {lotteryDates.map((item) => (
+                      <div key={item.checkin_iso} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white border border-[#FDE68A] p-3">
+                        <div className="text-sm text-[#1C1917]">
+                          <strong>{formatJalaliReadable(item.checkin_jalali, true)}</strong>
+                          <span className="text-xs text-[#78716C] mr-2">{toPersianDigits(item.applicant_count)} متقاضی</span>
+                        </div>
+                        {hasPermission('bookings.update') && (
+                          <button
+                            type="button"
+                            disabled={lotteryDrawingDate !== null}
+                            onClick={() => handleDateLotteryDraw(item.checkin_iso)}
+                            className="px-3 py-2 text-xs font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
+                          >
+                            {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بستن ثبت‌نام و تأیید خودکار' : 'بستن ثبت‌نام و قرعه‌کشی'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <input
                   type="text"
@@ -1236,6 +1295,7 @@ export function AdminPanel({
                 >
                   <option value="all">همه وضعیت‌ها</option>
                   <option value="pending">در انتظار تایید</option>
+                  <option value="lottery_pending">در انتظار قرعه‌کشی</option>
                   <option value="confirmed">تایید شده</option>
                   <option value="checked_in">ورود انجام‌شده (مقیم)</option>
                   <option value="completed">اقامت تکمیل‌شده</option>
