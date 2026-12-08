@@ -644,6 +644,47 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
       }),
     });
     assert.equal(deniedSuperAdminCreation.status, 403);
+
+    // Image upload authorization follows the target area: villa managers may upload
+    // villa gallery images without gaining permission to upload site-wide content.
+    const villaEditorCreate = await apiJson('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({
+        username: 'villa_editor',
+        full_name: 'مدیر تصاویر اقامتگاه',
+        role: 'operator',
+        password: 'VillaPass#1405',
+        permissions: ['villas.update'],
+      }),
+    });
+    assert.equal(villaEditorCreate.status, 201);
+    const villaEditorLogin = await apiJson('/api/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'villa_editor', password: 'VillaPass#1405' }),
+    });
+    assert.equal(villaEditorLogin.status, 200);
+    const villaEditorToken = villaEditorLogin.data.token;
+
+    const villaUploadPassesPermission = await apiJson('/api/admin/upload-image', {
+      method: 'POST',
+      token: villaEditorToken,
+      body: JSON.stringify({ scope: 'villa', dataBase64: '' }),
+    });
+    assert.equal(villaUploadPassesPermission.status, 400);
+    const villaEditorCannotUploadSiteContent = await apiJson('/api/admin/upload-image', {
+      method: 'POST',
+      token: villaEditorToken,
+      body: JSON.stringify({ scope: 'content', dataBase64: '' }),
+    });
+    assert.equal(villaEditorCannotUploadSiteContent.status, 403);
+
+    const scopedUserCannotUploadVillaImages = await apiJson('/api/admin/upload-image', {
+      method: 'POST',
+      token: scopedToken,
+      body: JSON.stringify({ scope: 'villa', dataBase64: '' }),
+    });
+    assert.equal(scopedUserCannotUploadVillaImages.status, 403);
   });
 
   it('serializes parallel concurrent booking attempts atomically with zero double-booking', async () => {
