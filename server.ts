@@ -488,7 +488,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   }
 
   if (
-    (settings.booking_fields.personnel_code_required && personnelCode.length < 2) ||
+    ((settings.booking_fields.personnel_code_required || settings.enforce_whitelist) && personnelCode.length < 2) ||
     (personnelCode.length > 0 && personnelCode.length < 2) ||
     personnelCode.length > 30
   ) {
