@@ -547,6 +547,37 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(eligAfterRevoke.data.allowed, 1);
   });
 
+  it('saves and returns the map location when an accommodation is edited', async () => {
+    const listBefore = await apiJson('/api/admin/villas', { token: adminToken });
+    assert.equal(listBefore.status, 200);
+    const villa = listBefore.data.villas[0];
+    assert.ok(villa);
+
+    const mapUrl = 'https://maps.google.com/?q=35.6892,51.3890';
+    const update = await apiJson(`/api/admin/villas/${villa.id}`, {
+      method: 'PUT',
+      token: adminToken,
+      body: JSON.stringify({
+        name: villa.name,
+        subtitle: villa.subtitle,
+        address: villa.address,
+        distance_to_haram: villa.distance_to_haram,
+        location_url: mapUrl,
+        capacity: villa.capacity,
+        bedrooms: villa.bedrooms,
+        area_sqm: villa.area_sqm,
+        amenities: villa.amenities,
+        image_url: villa.image_url,
+        gallery: villa.gallery,
+      }),
+    });
+    assert.equal(update.status, 200);
+
+    const listAfter = await apiJson('/api/admin/villas', { token: adminToken });
+    assert.equal(listAfter.status, 200);
+    assert.equal(listAfter.data.villas.find((item: any) => item.id === villa.id).location_url, mapUrl);
+  });
+
   it('enforces RBAC role boundaries across auditor, operator, and super_admin', async () => {
     const createAuditor = await apiJson('/api/admin/users', {
       method: 'POST',
