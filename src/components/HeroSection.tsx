@@ -68,14 +68,14 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
             </div>
           </div>
 
-          <div className="lg:col-span-6 relative min-h-[300px] lg:min-h-[430px] overflow-hidden rounded-[1.75rem] border border-white bg-[#173D28] shadow-[0_28px_70px_rgba(24,73,42,0.22)] ring-1 ring-[#BFD9C4]/70">
+          <div className="villa-photo-frame lg:col-span-6 relative min-h-[300px] lg:min-h-[430px] rounded-[1.75rem] border border-white bg-[#173D28] shadow-[0_28px_70px_rgba(24,73,42,0.22)] ring-1 ring-[#BFD9C4]/70 transition-shadow duration-500 hover:shadow-[0_32px_78px_rgba(24,73,42,0.30)]">
             {!imgFailed && sanitizeClientAssetUrl(c.hero_image_url) ? (
               <img
                 src={sanitizeClientAssetUrl(c.hero_image_url)}
                 alt={c.hero_image_caption_title}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
-                className="w-full h-full object-cover lg:h-full"
+                className="w-full h-full min-h-[300px] object-cover lg:h-full"
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#1D6039] via-[#287A4B] to-[#1C1917] text-white">
