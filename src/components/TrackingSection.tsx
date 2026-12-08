@@ -295,7 +295,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                       </p>
                     )}
 
-                    {b.status === 'confirmed' && (
+                    {b.status === 'confirmed' && b.package_id != null && (
                       <p className="text-sm leading-7 text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg px-4 py-3">
                         {fillTrackingTemplate(settings.site_content.tracking_lottery_winner_message, {
                           checkin: formatJalaliReadable(b.checkin_jalali, true),
