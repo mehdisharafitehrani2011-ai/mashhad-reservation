@@ -87,7 +87,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
         national_id: normalizeNationalId(nationalId),
         tracking_code: booking.tracking_code,
         mobile: mobileNormalized,
-        reason: 'انصراف توسط همکار از طریق سامانه پیگیری',
+        reason: settings.site_content.tracking_self_cancel_reason,
       });
       setCancelMessage(
         fillTrackingTemplate(settings.site_content.tracking_cancel_success_template, { code: booking.tracking_code }),
@@ -100,7 +100,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
             ? {
                 ...item,
                 status: 'cancelled',
-                cancel_reason: 'انصراف توسط همکار از طریق سامانه پیگیری',
+                cancel_reason: settings.site_content.tracking_self_cancel_reason,
               }
             : item,
         ),
@@ -223,15 +223,13 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                 :
               </span>
               <span className="font-semibold text-[#1C1917] tabular-nums">
-                {settings.site_content.tracking_quota_used_label} {toPersianDigits(quotaSummary.used)} از{' '}
-                {toPersianDigits(quotaSummary.allowed)} نوبت · {settings.site_content.tracking_quota_remaining_label}{' '}
-                <span
-                  className={
-                    quotaSummary.remaining > 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'
-                  }
-                >
-                  {toPersianDigits(quotaSummary.remaining)} نوبت
-                </span>
+                {fillTrackingTemplate(settings.site_content.tracking_quota_summary_template, {
+                  used_label: settings.site_content.tracking_quota_used_label,
+                  used: toPersianDigits(quotaSummary.used),
+                  allowed: toPersianDigits(quotaSummary.allowed),
+                  remaining_label: settings.site_content.tracking_quota_remaining_label,
+                  remaining: toPersianDigits(quotaSummary.remaining),
+                })}
               </span>
             </div>
           )}
