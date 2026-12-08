@@ -33,7 +33,8 @@ export interface AvailabilityResponse {
 }
 
 function appPath(path: string): string {
-  const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
+  const baseUrl = typeof import.meta.env === 'undefined' ? '/' : import.meta.env.BASE_URL;
+  const base = baseUrl.replace(/\/$/, '');
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
