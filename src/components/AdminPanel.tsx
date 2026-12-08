@@ -670,7 +670,7 @@ export function AdminPanel({
     e.preventDefault();
     setActionError(null);
     try {
-      const galleryClean = newVilla.gallery.map((g) => g.trim()).filter(Boolean);
+      const galleryClean = newVilla.gallery.map((g) => g.trim());
       const primaryImg = newVilla.image_url.trim() || galleryClean[0] || '';
       await api.createVilla({
         name: newVilla.name,
@@ -688,7 +688,7 @@ export function AdminPanel({
           .map((s) => s.trim())
           .filter(Boolean),
         image_url: primaryImg,
-        gallery: galleryClean.length > 0 ? galleryClean : primaryImg ? [primaryImg] : [],
+        gallery: galleryClean,
       });
       setNewVilla({
         name: '',
@@ -717,7 +717,7 @@ export function AdminPanel({
     if (!editingVilla) return;
     setActionError(null);
     try {
-      const galleryClean = editingVilla.gallery.map((g) => g.trim()).filter(Boolean);
+      const galleryClean = editingVilla.gallery.map((g) => g.trim());
       const primaryImg = editingVilla.image_url.trim() || galleryClean[0] || '';
       await api.updateVilla(editingVilla.id, {
         name: editingVilla.name,
@@ -735,7 +735,7 @@ export function AdminPanel({
           .map((s) => s.trim())
           .filter(Boolean),
         image_url: primaryImg,
-        gallery: galleryClean.length > 0 ? galleryClean : primaryImg ? [primaryImg] : [],
+        gallery: galleryClean,
       });
       setEditingVilla(null);
       await loadTabData();
@@ -1032,7 +1032,7 @@ export function AdminPanel({
   const invalidPreviewCount = excelRows.length - validPreviewCount;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+    <div className="admin-workspace mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Sidebar */}
         <aside className="lg:col-span-3 bg-white border border-[#E6E0D6] rounded-xl p-3 space-y-1">
@@ -1079,7 +1079,7 @@ export function AdminPanel({
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                 activeTab === item.id
-                  ? 'bg-[#0E6B74] text-white'
+                  ? 'admin-nav-active bg-[#0E6B74] text-white'
                   : 'text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#1C1917]'
               }`}
             >
@@ -3254,7 +3254,7 @@ export function AdminPanel({
                                 src={sanitizeClientAssetUrl(newVilla.gallery[idx])}
                                 alt={label}
                                 referrerPolicy="no-referrer"
-                                className="w-full h-24 object-cover rounded border border-[#E6E0D6]"
+                                className="admin-photo-preview w-full h-24 object-cover rounded border border-[#E6E0D6]"
                               />
                             )}
                             <input
@@ -3344,7 +3344,7 @@ export function AdminPanel({
                               src={safeImageUrl}
                               alt={`${v.name} - تصویر ${imageIndex + 1}`}
                               referrerPolicy="no-referrer"
-                              className="h-12 w-12 rounded-lg border border-[#DCE9DE] object-cover"
+                              className="admin-photo-preview h-12 w-12 rounded-lg border border-[#DCE9DE] object-cover"
                             />
                           ) : (
                             <div key={`${v.id}-gallery-empty-${imageIndex}`} className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[#C9DCCB] bg-[#F4F9F4] text-[10px] text-[#78917B]">
@@ -4097,7 +4097,7 @@ export function AdminPanel({
                           src={sanitizeClientAssetUrl(editingVilla.gallery[idx])}
                           alt={label}
                           referrerPolicy="no-referrer"
-                          className="w-full h-24 object-cover rounded border border-[#E6E0D6]"
+                          className="admin-photo-preview w-full h-24 object-cover rounded border border-[#E6E0D6]"
                         />
                       )}
                       <input
