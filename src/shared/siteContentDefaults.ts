@@ -209,4 +209,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   tracking_cancel_success_template: 'رزرو {code} با موفقیت لغو شد و سهمیه سالانه شما آزاد گردید.',
   tracking_error_invalid_national_id: 'لطفاً کد ملی ۱۰ رقمی معتبر وارد کنید.',
   tracking_error_not_found: 'رزروی یافت نشد.',
+  tracking_lottery_pending_message: 'درخواست شما ثبت شده است و در انتظار بررسی مدیر و اعلام نتیجه این نوبت اقامت قرار دارد. نتیجه را از همین بخش پیگیری کنید.',
+  tracking_lottery_winner_message: 'تبریک؛ درخواست اقامت شما برای بازه {checkin} تا {checkout} تأیید شده است. کد رهگیری: {tracking_code}',
+  tracking_lottery_not_selected_message: 'در این نوبت، متقاضی دیگری انتخاب شده است و درخواست شما برای این بازه نهایی نشده است. از همراهی شما سپاسگزاریم؛ می‌توانید سایر تاریخ‌های قابل ثبت‌نام را در سامانه بررسی و برای آن‌ها درخواست جدید ثبت کنید. استان ثبت‌شده: {province}',
 };

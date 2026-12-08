@@ -479,6 +479,15 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(cancelRes.status, 200);
     assert.equal(cancelRes.data.ok, true);
 
+    // A package finalized by a winner stays closed until the manager explicitly reopens it.
+    const rebookPackageId = await ensureTestPackage(checkinJalali, 3);
+    const reopenAfterCancellation = await apiJson(`/api/admin/stay-packages/${rebookPackageId}/status`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: JSON.stringify({ status: 'open' }),
+    });
+    assert.equal(reopenAfterCancellation.status, 200);
+
     // 5. Same colleague can now re-book on the exact same previously occupied dates
     const rebookRes = await apiJson('/api/bookings', {
       method: 'POST',
@@ -508,9 +517,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
       token: adminToken,
       body: JSON.stringify({ winner_id: bookingId }),
     });
-    assert.equal(manualSelection.status, 200);
-    assert.equal(manualSelection.data.winner.id, bookingId);
-    assert.equal(manualSelection.data.winner.tracking_code, rebookRes.data.booking.tracking_code);
+    assert.equal(manualSelection.status, 409, 'single applicants must be explicitly approved or rejected, not manually selected');
 
     const rejectRes = await apiJson(`/api/admin/bookings/${bookingId}/status`, {
       method: 'PATCH',

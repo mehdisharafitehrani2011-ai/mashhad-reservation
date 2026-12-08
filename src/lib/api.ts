@@ -237,6 +237,8 @@ export function createAdminApi(token: string | null) {
         dates: Array<{
           checkin_iso: string;
           checkin_jalali: string;
+          checkout_jalali: string;
+          package_title: string;
           applicant_count: number;
           applicants: Array<{
             id: number;

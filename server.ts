@@ -138,6 +138,7 @@ function toPublicReceipt(
 ): BookingPublicReceipt {
   return {
     tracking_code: String(row.tracking_code),
+    package_id: row.package_id == null ? null : Number(row.package_id),
     villa_id: Number(row.villa_id),
     villa_name: String(villa.name),
     villa_address: String(villa.address ?? ''),
@@ -453,6 +454,28 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   }
 
   const body = req.body ?? {};
+  const earlyIdempotencyKey = String(body.idempotency_key ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const earlyNationalId = normalizeNationalId(String(body.national_id ?? ''));
+  if (earlyIdempotencyKey.length >= 8) {
+    const priorRequest = db
+      .prepare(`SELECT * FROM bookings WHERE idempotency_key = ?`)
+      .get(earlyIdempotencyKey) as Record<string, any> | undefined;
+    if (priorRequest) {
+      if (String(priorRequest.national_id) !== earlyNationalId) {
+        res.status(409).json({ error: 'کلید ثبت تکراری قبلاً برای درخواست دیگری استفاده شده است.' });
+        return;
+      }
+      const priorVilla = db
+        .prepare(`SELECT * FROM villas WHERE id = ?`)
+        .get(Number(priorRequest.villa_id)) as Record<string, any>;
+      res.status(200).json({
+        booking: toPublicReceipt(priorRequest, priorVilla, settings),
+        idempotent: true,
+      });
+      return;
+    }
+  }
+
   const villaId = Number(body.villa_id);
   const packageId = Number(body.package_id);
   const stayPackage = Number.isInteger(packageId) && packageId > 0
@@ -1446,10 +1469,15 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
     return;
   }
   const dateRows = db.prepare(
-    `SELECT checkin_iso, checkin_jalali, COUNT(*) AS applicant_count
-     FROM bookings WHERE jalali_year = ? AND status = 'lottery_pending'
-     GROUP BY checkin_iso, checkin_jalali ORDER BY checkin_iso ASC`,
-  ).all(year) as Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }>;
+    `SELECT b.checkin_iso, b.checkin_jalali, b.checkout_jalali,
+            COALESCE(MAX(sp.title), 'بسته اقامتی') AS package_title,
+            COUNT(*) AS applicant_count
+     FROM bookings b
+     LEFT JOIN stay_packages sp ON sp.id = b.package_id
+     WHERE b.jalali_year = ? AND b.status = 'lottery_pending'
+     GROUP BY b.checkin_iso, b.checkin_jalali, b.checkout_jalali
+     ORDER BY b.checkin_iso ASC`,
+  ).all(year) as Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number }>;
   const dates = dateRows.map((date) => ({
     ...date,
     applicants: db.prepare(
@@ -1493,6 +1521,9 @@ app.post('/api/admin/lotteries/:checkinIso/approve-single', requireAdmin, requir
       return;
     }
     db.prepare(`UPDATE bookings SET status = 'confirmed', cancel_reason = NULL, updated_at = datetime('now') WHERE id = ?`).run(Number(winner.id));
+    if (winner.package_id != null) {
+      db.prepare(`UPDATE stay_packages SET status = 'closed', updated_at = datetime('now') WHERE id = ?`).run(Number(winner.package_id));
+    }
     writeAuditLog({ event_type: 'BOOKING_SINGLE_APPLICANT_APPROVED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, national_id_masked: maskNationalId(String(winner.national_id)), ip_address: ip, details: `درخواست یگانه بسته ${checkinIso} پس از بررسی مدیر تأیید شد؛ کد رهگیری ${winner.tracking_code}.` });
     db.exec('COMMIT');
     res.json({ ok: true, applicant_count: 1, winner: { id: Number(winner.id), tracking_code: String(winner.tracking_code), full_name: String(winner.full_name), villa_id: Number(winner.villa_id) } });
@@ -1548,7 +1579,11 @@ app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermissio
     const loserIds = applicants.filter((_, index) => index !== winnerIndex).map((row) => Number(row.id));
     if (loserIds.length) {
       const placeholders = loserIds.map(() => '?').join(',');
-      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'در قرعه‌کشی این تاریخ انتخاب نشدید', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'در این نوبت، متقاضی دیگری انتخاب شد.', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+    }
+    const packageId = winner.package_id == null ? null : Number(winner.package_id);
+    if (packageId != null) {
+      db.prepare(`UPDATE stay_packages SET status = 'closed', updated_at = datetime('now') WHERE id = ?`).run(packageId);
     }
     writeAuditLog({
       event_type: 'BOOKING_DATE_LOTTERY_DRAWN',
@@ -1586,6 +1621,11 @@ app.post('/api/admin/lotteries/:checkinIso/select', requireAdmin, requirePermiss
       res.status(404).json({ error: 'برای این تاریخ متقاضیِ در انتظار تعیین تکلیف وجود ندارد.' });
       return;
     }
+    if (applicants.length === 1) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'برای یک متقاضی، انتخاب دستی برنده انجام نمی‌شود؛ درخواست باید با دکمه تأیید یا رد توسط مدیر تعیین تکلیف شود.' });
+      return;
+    }
     const alreadyWon = db.prepare(
       `SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed', 'checked_in', 'completed') LIMIT 1`,
     ).get(checkinIso);
@@ -1616,7 +1656,11 @@ app.post('/api/admin/lotteries/:checkinIso/select', requireAdmin, requirePermiss
     const loserIds = applicants.filter((row) => Number(row.id) !== winnerId).map((row) => Number(row.id));
     if (loserIds.length) {
       const placeholders = loserIds.map(() => '?').join(',');
-      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'این درخواست توسط مدیریت برای تاریخ انتخاب نشد', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'در این نوبت، متقاضی دیگری انتخاب شد.', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+    }
+    const packageId = winner.package_id == null ? null : Number(winner.package_id);
+    if (packageId != null) {
+      db.prepare(`UPDATE stay_packages SET status = 'closed', updated_at = datetime('now') WHERE id = ?`).run(packageId);
     }
     writeAuditLog({
       event_type: 'BOOKING_DATE_LOTTERY_MANUAL_SELECTED',
