@@ -26,6 +26,7 @@ import {
   issueAdminToken,
   requireAdmin,
   requirePermission,
+  requireAnyPermission,
   resolveAdminPermissions,
   requireRoles,
   updateUserPasswordInDb,
@@ -1683,7 +1684,7 @@ app.put(
   },
 );
 
-app.get('/api/admin/settings', requireAdmin, requirePermission('settings.view'), (_req, res) => {
+app.get('/api/admin/settings', requireAdmin, requireAnyPermission('settings.view', 'content.view'), (_req, res) => {
   res.json({ settings: getSettings() });
 });
 
@@ -1691,10 +1692,11 @@ app.put(
   '/api/admin/settings',
   requireAdmin,
   requireRoles('super_admin', 'manager'),
-  requirePermission('settings.update'),
+  requireAnyPermission('settings.update', 'content.update'),
   (req, res) => {
   const ip = getClientIp(req);
-  const body = req.body ?? {};
+  const canUpdateSettings = Boolean(req.adminUser?.isOwner || req.adminUser?.permissions?.includes('*') || req.adminUser?.permissions?.includes('settings.update'));
+  const body = canUpdateSettings ? (req.body ?? {}) : { site_content: req.body?.site_content };
 
   const patch: Partial<SystemSettings> = {};
   if (typeof body.organization_name === 'string' && body.organization_name.trim()) {
