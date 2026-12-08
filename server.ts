@@ -2354,19 +2354,28 @@ app.post('/api/admin/stay-packages', requireAdmin, requirePermission('bookings.u
     res.status(400).json({ error: 'عنوان بسته و بازه معتبر یک تا ۳۰ شب الزامی است.' });
     return;
   }
-  const existingPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages`).all() as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
-  const overlap = existingPackages.find((item) => stayPackageRangesOverlap(range, item));
-  if (overlap) {
-    res.status(409).json({ error: `این بازه با بسته «${overlap.title}» تداخل دارد.` });
-    return;
-  }
   const actor = req.adminUser!;
-  const result = db.prepare(
-    `INSERT INTO stay_packages (jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, `${actor.username} (${actor.role})`);
-  writeAuditLog({ event_type: 'STAY_PACKAGE_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${title}» از ${range.checkin_jalali} تا ${range.checkout_jalali} با ${range.nights} شب ایجاد شد.`, ip_address: getClientIp(req) });
-  res.status(201).json({ id: Number(result.lastInsertRowid) });
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existingPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages`).all() as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
+    const overlap = existingPackages.find((item) => stayPackageRangesOverlap(range, item));
+    if (overlap) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `این بازه با بسته «${overlap.title}» تداخل دارد.` });
+      return;
+    }
+    const result = db.prepare(
+      `INSERT INTO stay_packages (jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, `${actor.username} (${actor.role})`);
+    writeAuditLog({ event_type: 'STAY_PACKAGE_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${title}» از ${range.checkin_jalali} تا ${range.checkout_jalali} با ${range.nights} شب ایجاد شد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.status(201).json({ id: Number(result.lastInsertRowid) });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package creation error:', err);
+    res.status(500).json({ error: 'ایجاد بسته اقامتی با خطا مواجه شد؛ هیچ تغییری ثبت نشد.' });
+  }
 });
 
 app.patch('/api/admin/stay-packages/:id/status', requireAdmin, requirePermission('bookings.update'), (req, res) => {
