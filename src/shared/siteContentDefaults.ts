@@ -195,6 +195,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   tracking_duration_guests_label: 'مدت و نفرات:',
   tracking_address_label: 'نشانی:',
   tracking_cancel_reason_template: 'دلیل {status}: {reason}',
+  tracking_rejected_label: 'رد درخواست',
+  tracking_cancelled_label: 'لغو',
   tracking_cancel_confirm_label: 'تایید و لغو نهایی',
   tracking_cancel_loading_label: 'در حال لغو...',
   tracking_cancel_button_label: 'لغو رزرو و آزادسازی سهمیه',
