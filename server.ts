@@ -2385,22 +2385,32 @@ app.patch('/api/admin/stay-packages/:id/status', requireAdmin, requirePermission
     res.status(400).json({ error: 'شناسه یا وضعیت بسته معتبر نیست.' });
     return;
   }
-  const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
-  if (!row) {
-    res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
-    return;
-  }
-  if (status === 'open') {
-    const overlap = db.prepare(`SELECT id, title FROM stay_packages WHERE id != ? AND status = 'open' AND checkin_iso < ? AND checkout_iso > ? LIMIT 1`).get(id, row.checkout_iso, row.checkin_iso) as { id: number; title: string } | undefined;
-    if (overlap) {
-      res.status(409).json({ error: `امکان بازگشایی وجود ندارد؛ با بسته «${overlap.title}» تداخل دارد.` });
+  const actor = req.adminUser!;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
+    if (!row) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
       return;
     }
+    if (status === 'open') {
+      const overlap = db.prepare(`SELECT id, title FROM stay_packages WHERE id != ? AND status = 'open' AND checkin_iso < ? AND checkout_iso > ? LIMIT 1`).get(id, row.checkout_iso, row.checkin_iso) as { id: number; title: string } | undefined;
+      if (overlap) {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: `امکان بازگشایی وجود ندارد؛ با بسته «${overlap.title}» تداخل دارد.` });
+        return;
+      }
+    }
+    db.prepare(`UPDATE stay_packages SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(status, id);
+    writeAuditLog({ event_type: 'STAY_PACKAGE_STATUS_CHANGED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `وضعیت بسته «${row.title}» به ${status === 'open' ? 'باز' : 'بسته'} تغییر کرد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package status error:', err);
+    res.status(500).json({ error: 'تغییر وضعیت بسته با خطا مواجه شد.' });
   }
-  db.prepare(`UPDATE stay_packages SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(status, id);
-  const actor = req.adminUser!;
-  writeAuditLog({ event_type: 'STAY_PACKAGE_STATUS_CHANGED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `وضعیت بسته «${row.title}» به ${status === 'open' ? 'باز' : 'بسته'} تغییر کرد.`, ip_address: getClientIp(req) });
-  res.json({ ok: true });
 });
 
 app.delete('/api/admin/stay-packages/:id', requireAdmin, requirePermission('bookings.update'), (req, res) => {
@@ -2409,20 +2419,30 @@ app.delete('/api/admin/stay-packages/:id', requireAdmin, requirePermission('book
     res.status(400).json({ error: 'شناسه بسته معتبر نیست.' });
     return;
   }
-  const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
-  if (!row) {
-    res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
-    return;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
+    if (!row) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
+      return;
+    }
+    const count = db.prepare(`SELECT COUNT(*) AS count FROM bookings WHERE package_id = ?`).get(id) as { count: number };
+    if (count.count > 0) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'این بسته سابقه درخواست یا رزرو دارد؛ برای جلوگیری از حذف سوابق، آن را ببندید.' });
+      return;
+    }
+    db.prepare(`DELETE FROM stay_packages WHERE id = ?`).run(id);
+    const actor = req.adminUser!;
+    writeAuditLog({ event_type: 'STAY_PACKAGE_DELETED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${row.title}» حذف شد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package deletion error:', err);
+    res.status(500).json({ error: 'حذف بسته با خطا مواجه شد.' });
   }
-  const count = db.prepare(`SELECT COUNT(*) AS count FROM bookings WHERE package_id = ?`).get(id) as { count: number };
-  if (count.count > 0) {
-    res.status(409).json({ error: 'این بسته سابقه درخواست یا رزرو دارد؛ برای جلوگیری از حذف سوابق، آن را ببندید.' });
-    return;
-  }
-  db.prepare(`DELETE FROM stay_packages WHERE id = ?`).run(id);
-  const actor = req.adminUser!;
-  writeAuditLog({ event_type: 'STAY_PACKAGE_DELETED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${row.title}» حذف شد.`, ip_address: getClientIp(req) });
-  res.json({ ok: true });
 });
 
 // Blackout dates management
