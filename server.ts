@@ -280,7 +280,7 @@ app.get('/api/availability', (req, res) => {
   const today = getTodayTehranJalali();
   const year = Number(req.query.year || today.jy);
 
-  if (!Number.isInteger(villaId) || villaId <= 0 || !Number.isInteger(year) || year < 1400 || year > 1450) {
+  if (!Number.isInteger(villaId) || villaId <= 0 || !Number.isInteger(year) || year < 1400 || year > 9998) {
     res.status(400).json({ error: 'پارامترهای استعلام تقویم نامعتبر است.' });
     return;
   }
@@ -1188,7 +1188,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (re
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
   const today = getTodayTehranJalali();
   const year = Number(req.query.year || today.jy);
-  if (!Number.isInteger(year) || year < 1380 || year > 1450) {
+  if (!Number.isInteger(year) || year < 1380 || year > 9998) {
     res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
     return;
   }
@@ -1712,7 +1712,7 @@ app.put(
   }
   if (body.booking_horizon_days !== undefined) {
     const n = Number(body.booking_horizon_days);
-    if (Number.isInteger(n) && n >= 7 && n <= 730) patch.booking_horizon_days = n;
+    if (Number.isInteger(n) && n >= 7 && n <= 36500) patch.booking_horizon_days = n;
   }
   if (body.min_advance_days !== undefined) {
     const n = Number(body.min_advance_days);
