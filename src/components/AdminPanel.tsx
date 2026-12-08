@@ -1314,6 +1314,21 @@ export function AdminPanel({
                               {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بررسی و تأیید توسط مدیر' : 'بستن ثبت‌نام و قرعه‌کشی تصادفی'}
                             </button>
                           )}
+                          {hasPermission('bookings.update') && item.applicant_count === 1 && (
+                            <button
+                              type="button"
+                              disabled={lotteryDrawingDate !== null}
+                              onClick={() => {
+                                const applicant = item.applicants[0];
+                                if (applicant && window.confirm(`درخواست «${applicant.full_name}» رد شود؟`)) {
+                                  void handleStatusChange(applicant.id, 'rejected', 'رد درخواست توسط مدیر');
+                                }
+                              }}
+                              className="px-3 py-2 text-xs font-bold text-[#991B1B] bg-white border border-[#FECACA] rounded-lg hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                            >
+                              رد درخواست
+                            </button>
+                          )}
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                           {item.applicants.map((applicant) => (
