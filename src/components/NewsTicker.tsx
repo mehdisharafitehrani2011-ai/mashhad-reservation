@@ -9,7 +9,7 @@ export function NewsTicker({ text }: NewsTickerProps) {
   const message = text.trim();
   const viewportRef = useRef<HTMLDivElement>(null);
   const messageRef = useRef<HTMLSpanElement>(null);
-  const [motion, setMotion] = useState({ end: 0, duration: 24, ready: false });
+  const [motion, setMotion] = useState({ end: 0, messageWidth: 0, duration: 24, ready: false });
 
   useEffect(() => {
     const measure = () => {
@@ -18,7 +18,8 @@ export function NewsTicker({ text }: NewsTickerProps) {
       if (!viewportWidth || !messageWidth) return;
       const distance = viewportWidth + messageWidth;
       setMotion({
-        end: distance,
+        end: viewportWidth,
+        messageWidth,
         duration: Math.max(12, distance / 48),
         ready: true,
       });
@@ -54,6 +55,7 @@ export function NewsTicker({ text }: NewsTickerProps) {
             data-ready={motion.ready ? 'true' : 'false'}
             style={{
               '--ticker-end': `${motion.end}px`,
+              '--ticker-message-width': `${motion.messageWidth}px`,
               '--ticker-duration': `${motion.duration}s`,
             } as React.CSSProperties}
           >
