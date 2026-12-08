@@ -37,6 +37,7 @@ jobs:
             dist/
             server.ts
             server/db.ts
+            src/shared/stayPackages.ts
             docs/API.md
             docs/DATABASE.md
           if-no-files-found: error
