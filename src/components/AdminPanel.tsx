@@ -1028,7 +1028,10 @@ export function AdminPanel({
           <div className="px-3 py-2.5 border-b border-[#E6E0D6] mb-2 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#1C1917]">بخش‌های مدیریت</span>
-              <input
+              <label htmlFor="admin-report-year" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#42684A]">
+                سال گزارش
+                <input
+                id="admin-report-year"
                 type="text"
                 inputMode="numeric"
                 dir="ltr"
@@ -1044,8 +1047,9 @@ export function AdminPanel({
                     e.currentTarget.value = toPersianDigits(selectedYear);
                   }
                 }}
-                className="w-24 text-xs font-semibold bg-[#FAF8F5] border border-[#E6E0D6] rounded px-2 py-1"
-              />
+                className="w-24 rounded-lg border border-[#BFD9C4] bg-[#F4F9F4] px-2 py-1 text-center text-xs font-extrabold tabular-nums text-[#244F35] focus:border-[#287A4B] focus:outline-none"
+                />
+              </label>
             </div>
             {adminUser && (
               <div className="text-[11px] bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-2.5 py-1.5 flex items-center justify-between">
@@ -1969,8 +1973,10 @@ export function AdminPanel({
                     onChange={(e) =>
                       setSettingsForm({ ...settingsForm, support_phone: e.target.value })
                     }
+                    placeholder="۰۵۱-۳۲۲۰۰۰۰۰"
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
+                  <p className="mt-1 text-[11px] leading-5 text-[#6B806E]">ابتدا کد شهر، سپس خط تیره و بعد شماره تلفن را وارد کنید؛ نمونه: ۰۵۱-۳۲۲۰۰۰۰۰</p>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -2950,7 +2956,7 @@ export function AdminPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">متن طراحی و توسعه (نمایش با رنگ سبز در پایین جمله حقوقی)</label>
+                    <label className="block text-xs font-semibold mb-1">متن طراح سامانه (نمایش داخل کادر سبز ملایم در پایین جمله حقوقی)</label>
                     <input type="text" value={settingsForm.site_content.footer_credit_text}
                       onChange={(e) => updateSiteContent('footer_credit_text', e.target.value)}
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
@@ -3130,14 +3136,19 @@ export function AdminPanel({
                     className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     required
                   />
-                  <input
-                    type="url"
-                    dir="ltr"
-                    value={newVilla.location_url}
-                    onChange={(e) => setNewVilla({ ...newVilla, location_url: e.target.value })}
-                    placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
-                    className="sm:col-span-2 px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
-                  />
+                  <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
+                    <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه روی نقشه</label>
+                    <input
+                      type="url"
+                      dir="ltr"
+                      value={newVilla.location_url}
+                      onChange={(e) => setNewVilla({ ...newVilla, location_url: e.target.value })}
+                      placeholder="پیوند Google Maps، نشان یا بلد را اینجا قرار دهید"
+                      className="w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg"
+                    />
+                    <p className="text-[11px] leading-5 text-[#607B65]">در Google Maps یا نشان، گزینه اشتراک‌گذاری را بزنید و پیوند مکان را در این قسمت وارد کنید.</p>
+                    {sanitizeClientAssetUrl(newVilla.location_url) && <a href={sanitizeClientAssetUrl(newVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده موقعیت واردشده روی نقشه</a>}
+                  </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
@@ -3188,9 +3199,10 @@ export function AdminPanel({
                   />
 
                   <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
-                    <p className="text-xs font-bold text-[#1C1917]">
-                      تصاویر اقامتگاه (آپلود مستقیم یا نشانی فایل)
-                    </p>
+                    <div className="space-y-1">
+                      <p className="text-sm font-extrabold text-[#244F35]">سه تصویر اقامتگاه</p>
+                      <p className="text-[11px] leading-5 text-[#607B65]">برای هر تصویر می‌توانید فایل جدید آپلود کنید یا نشانی تصویر را جایگزین کنید. تصاویر پس از ذخیره در صفحه معرفی اقامتگاه نمایش داده می‌شوند.</p>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {(['نمای بیرونی و اصلی', 'سالن پذیرایی', 'اتاق خواب'] as const).map(
                         (label, idx) => (
@@ -3275,7 +3287,10 @@ export function AdminPanel({
               </form>
 
               <div className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-3">
-                <h3 className="text-base font-bold text-[#1C1917]">اقامتگاه‌های ثبت‌شده</h3>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#244F35]">اقامتگاه‌های ثبت‌شده</h3>
+                  <p className="mt-1 text-xs leading-5 text-[#687D6B]">برای تغییر عکس‌ها یا موقعیت نقشه هر اقامتگاه، دکمه «ویرایش مشخصات و تصاویر» همان اقامتگاه را انتخاب کنید.</p>
+                </div>
                 {villas.map((v) => (
                   <div
                     key={v.id}
@@ -3324,7 +3339,7 @@ export function AdminPanel({
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F2EFE9] cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                        <span>ویرایش و عکس‌ها</span>
+                        <span>ویرایش مشخصات و تصاویر</span>
                       </button>
                       <button
                         type="button"
@@ -3907,7 +3922,10 @@ export function AdminPanel({
             onSubmit={handleSaveEditVilla}
             className="bg-white border border-[#E6E0D6] rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
           >
-            <h3 className="text-base font-bold text-[#1C1917]">ویرایش مشخصات و تصاویر اقامتگاه</h3>
+            <div>
+              <h3 className="text-base font-extrabold text-[#244F35]">ویرایش مشخصات و تصاویر اقامتگاه</h3>
+              <p className="text-xs leading-5 text-[#687D6B]">سه تصویر زیر مستقیماً در بخش معرفی اقامتگاه صفحه اصلی نمایش داده می‌شوند؛ با «تغییر عکس» تصویر دلخواه را جایگزین کنید.</p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <input
                 type="text"
@@ -3941,14 +3959,18 @@ export function AdminPanel({
                 className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                 required
               />
-              <input
-                type="url"
-                dir="ltr"
-                value={editingVilla.location_url}
-                onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })}
-                placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
-                className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
-              />
+              <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
+                <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه روی نقشه</label>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={editingVilla.location_url}
+                  onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })}
+                  placeholder="پیوند Google Maps، نشان یا بلد را وارد کنید"
+                  className="w-full px-3 py-2 bg-white border border-[#D5E4D7] rounded-lg"
+                />
+                {sanitizeClientAssetUrl(editingVilla.location_url) && <a href={sanitizeClientAssetUrl(editingVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده موقعیت واردشده روی نقشه</a>}
+              </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                 <div>
                   <label className="block text-xs mb-1">ظرفیت</label>
@@ -4001,8 +4023,8 @@ export function AdminPanel({
               />
 
               <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
-                <p className="text-xs font-bold text-[#1C1917]">
-                  تغییر تصاویر گالری اقامتگاه
+                <p className="text-sm font-extrabold text-[#244F35]">
+                  تغییر سه تصویر گالری اقامتگاه
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {(['تصویر اصلی / نما', 'سالن پذیرایی', 'اتاق خواب'] as const).map((label, idx) => (
