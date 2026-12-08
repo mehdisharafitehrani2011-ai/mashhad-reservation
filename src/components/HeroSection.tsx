@@ -78,7 +78,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
                 className="w-full h-full object-cover lg:h-full"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#0A5259] via-[#0E6B74] to-[#1C1917] text-white">
+              <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#1D6039] via-[#287A4B] to-[#1C1917] text-white">
                 <Compass className="w-10 h-10 text-[#E5C158] mb-3" />
                 <p className="font-mashhad-serif text-2xl font-bold">
                   {c.hero_image_caption_title}
