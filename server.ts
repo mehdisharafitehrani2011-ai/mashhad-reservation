@@ -1079,7 +1079,7 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), (req, re
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
   const permissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
     : [];
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
@@ -1148,7 +1148,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (re
       ? req.body.full_name.trim().slice(0, 80)
       : String(target.full_name);
   const nextPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project)$/.test(p)))].slice(0, 100)
     : JSON.parse(String(target.permissions_json || '[]'));
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
