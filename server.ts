@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import JSZip from 'jszip';
 import { createServer as createViteServer } from 'vite';
 import {
+  DEFAULT_SETTINGS,
   UPLOADS_DIR,
   db,
   getSettings,
@@ -2809,7 +2810,19 @@ app.post(
       }
 
       if (backup.settings && typeof backup.settings === 'object') {
-        updateSettings(backup.settings);
+        const backupSettings = backup.settings as Record<string, unknown>;
+        const upsertSetting = db.prepare(`
+          INSERT INTO settings (key, value_json, updated_at)
+          VALUES (?, ?, datetime('now'))
+          ON CONFLICT(key) DO UPDATE SET
+            value_json = excluded.value_json,
+            updated_at = datetime('now')
+        `);
+        for (const key of Object.keys(DEFAULT_SETTINGS)) {
+          if (Object.prototype.hasOwnProperty.call(backupSettings, key)) {
+            upsertSetting.run(key, JSON.stringify(backupSettings[key]));
+          }
+        }
       }
 
       const integrity = db.prepare(`PRAGMA integrity_check`).get() as Record<string, string> | undefined;
