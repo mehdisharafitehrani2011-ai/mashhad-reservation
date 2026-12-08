@@ -31,6 +31,21 @@ export function resolveAdminPermissions(raw: unknown, role: AdminRole): string[]
   }
 }
 
+export function canDelegateAdminPermissions(
+  actor: Pick<AdminSessionInfo, 'isOwner' | 'permissions'>,
+  requestedPermissions: string[],
+): boolean {
+  if (actor.isOwner || actor.permissions?.includes('*')) return true;
+  return requestedPermissions.every((permission) => actor.permissions?.includes(permission));
+}
+
+export function canAssignAdminRole(
+  actor: Pick<AdminSessionInfo, 'isOwner' | 'permissions'>,
+  role: AdminRole,
+): boolean {
+  return Boolean(actor.isOwner || actor.permissions?.includes('*') || role !== 'super_admin');
+}
+
 function getSessionSecret(): string {
   return process.env.SESSION_SECRET?.trim() || EPHEMERAL_SESSION_SECRET;
 }
