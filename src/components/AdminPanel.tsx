@@ -2942,14 +2942,6 @@ export function AdminPanel({
                     placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
                     className="sm:col-span-2 px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
-                  <input
-                type="url"
-                dir="ltr"
-                value={editingVilla.location_url}
-                onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })}
-                placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
-                className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
-              />
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
@@ -3714,6 +3706,14 @@ export function AdminPanel({
                 placeholder="نشانی دقیق"
                 className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                 required
+              />
+              <input
+                type="url"
+                dir="ltr"
+                value={editingVilla.location_url}
+                onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })}
+                placeholder="لینک موقعیت روی نقشه (Google Maps / نشان / بلد)"
+                className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
               />
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                 <div>
