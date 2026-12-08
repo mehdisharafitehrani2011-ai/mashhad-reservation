@@ -23,7 +23,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
   }, [c.hero_image_url]);
 
   return (
-    <section id="top" className="relative isolate overflow-hidden border-b border-[#D8E8DA] bg-gradient-to-br from-[#F3F8F2] via-[#FBFCF9] to-[#E8F2E8]">
+    <section id="top" className="relative isolate overflow-hidden bg-gradient-to-br from-[#F3F8F2] via-[#FBFCF9] to-[#E8F2E8]">
       {settings.announcement_banner && (
         <div className="bg-gradient-to-l from-[#1D6039] via-[#287A4B] to-[#3B8A59] text-white text-xs sm:text-sm py-3 px-4 text-center font-semibold shadow-sm">
           {settings.announcement_banner}
@@ -104,7 +104,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
           </div>
         </div>
 
-        <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4 border-t border-[#D7E6D9] pt-8">
+        <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4 pt-8">
           <div className="group rounded-2xl border border-[#DCE9DE] bg-white/90 p-5 shadow-[0_10px_28px_rgba(32,77,43,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-[#B7D4BC] hover:shadow-[0_18px_38px_rgba(32,77,43,0.12)]">
             <p className="text-xs text-[#57534E]">{c.kpi_1_label}</p>
             <p className="mt-1.5 text-lg font-bold text-[#1C1917] tabular-nums">
