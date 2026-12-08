@@ -505,6 +505,10 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     res.status(400).json({ error: 'لطفاً استان محل خدمت را انتخاب نمایید.' });
     return;
   }
+  if ((settings.booking_fields.department_required && !department) || department.length > 120) {
+    res.status(400).json({ error: 'لطفاً واحد / اداره کل را وارد نمایید.' });
+    return;
+  }
 
   const checkinIso = jalaliToIso(parsedCheckin.jy, parsedCheckin.jm, parsedCheckin.jd);
   const checkoutIso = addDaysIso(checkinIso, effectiveNights);
@@ -1755,6 +1759,10 @@ app.put(
         typeof incomingFields.province_required === 'boolean'
           ? incomingFields.province_required
           : currentFields.province_required,
+      department_required:
+        typeof incomingFields.department_required === 'boolean'
+          ? incomingFields.department_required
+          : currentFields.department_required,
     };
   }
   if (body.site_content && typeof body.site_content === 'object') {
