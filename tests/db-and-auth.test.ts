@@ -97,6 +97,9 @@ describe('Database Initialization, Legacy Migration, & Auth/RBAC', () => {
       .prepare(`SELECT status FROM bookings WHERE tracking_code = 'MSH-1405-111111'`)
       .get() as { status: string };
     assert.equal(updated.status, 'rejected');
+    dbMod.db.prepare(`UPDATE bookings SET status = 'lottery_pending' WHERE tracking_code = 'MSH-1405-111111'`).run();
+    const lotteryStatus = dbMod.db.prepare(`SELECT status FROM bookings WHERE tracking_code = 'MSH-1405-111111'`).get() as { status: string };
+    assert.equal(lotteryStatus.status, 'lottery_pending');
 
     // Clean up test booking row
     dbMod.db.prepare(`DELETE FROM bookings WHERE tracking_code = 'MSH-1405-111111'`).run();
