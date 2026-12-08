@@ -1290,7 +1290,7 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
   res.json(stats);
 });
 
-app.get('/api/admin/bookings', requireAdmin, (req, res) => {
+app.get('/api/admin/bookings', requireAdmin, requirePermission('bookings.view'), (req, res) => {
   const year = req.query.year ? Number(req.query.year) : null;
   const status = req.query.status ? String(req.query.status) : 'all';
   const villaId = req.query.villaId ? Number(req.query.villaId) : null;
@@ -1346,6 +1346,7 @@ app.get('/api/admin/bookings', requireAdmin, (req, res) => {
 app.patch(
   '/api/admin/bookings/:id/status',
   requireAdmin,
+  requirePermission('bookings.update'),
   requireRoles('super_admin', 'manager', 'operator'),
   (req, res) => {
     const id = Number(req.params.id);
@@ -1678,7 +1679,7 @@ app.put(
   },
 );
 
-app.get('/api/admin/settings', requireAdmin, (_req, res) => {
+app.get('/api/admin/settings', requireAdmin, requirePermission('settings.view'), (_req, res) => {
   res.json({ settings: getSettings() });
 });
 
@@ -1686,6 +1687,7 @@ app.put(
   '/api/admin/settings',
   requireAdmin,
   requireRoles('super_admin', 'manager'),
+  requirePermission('settings.update'),
   (req, res) => {
   const ip = getClientIp(req);
   const body = req.body ?? {};
@@ -1876,7 +1878,7 @@ app.post('/api/admin/upload-image', requireAdmin, requireRoles('super_admin', 'm
 });
 
 // Quota exceptions management with mandatory reason & audit history
-app.get('/api/admin/exceptions', requireAdmin, (req, res) => {
+app.get('/api/admin/exceptions', requireAdmin, requirePermission('exceptions.view'), (req, res) => {
   const year = req.query.year ? Number(req.query.year) : null;
   const rows = year
     ? db
@@ -1895,6 +1897,7 @@ app.get('/api/admin/exceptions', requireAdmin, (req, res) => {
 app.post(
   '/api/admin/exceptions',
   requireAdmin,
+  requirePermission('exceptions.update'),
   requireRoles('super_admin', 'manager'),
   (req, res) => {
     const ip = getClientIp(req);
@@ -2008,7 +2011,7 @@ app.patch(
 );
 
 // Blackout dates management
-app.get('/api/admin/blackouts', requireAdmin, (_req, res) => {
+app.get('/api/admin/blackouts', requireAdmin, requirePermission('blackouts.view'), (_req, res) => {
   const rows = db
     .prepare(
       `SELECT b.*, v.name AS villa_name
@@ -2020,7 +2023,7 @@ app.get('/api/admin/blackouts', requireAdmin, (_req, res) => {
   res.json({ blackouts: rows });
 });
 
-app.post('/api/admin/blackouts', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.post('/api/admin/blackouts', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('blackouts.update'), (req, res) => {
   const ip = getClientIp(req);
   const actor = req.adminUser!;
   const villaId = req.body?.villa_id ? Number(req.body.villa_id) : null;
@@ -2080,7 +2083,7 @@ app.delete('/api/admin/blackouts/:id', requireAdmin, requireRoles('super_admin',
 });
 
 // Employee whitelist & blocklist management
-app.get('/api/admin/employees', requireAdmin, (req, res) => {
+app.get('/api/admin/employees', requireAdmin, requirePermission('employees.view'), (req, res) => {
   const search = normalizeDigits(String(req.query.search ?? '')).trim().toLowerCase();
   const rows = search
     ? db
@@ -2100,7 +2103,7 @@ app.get('/api/admin/employees', requireAdmin, (req, res) => {
   });
 });
 
-app.post('/api/admin/employees', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.post('/api/admin/employees', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
   const ip = getClientIp(req);
   const nationalId = normalizeNationalId(String(req.body?.national_id ?? ''));
   const personnelCode = normalizePersonnelCode(String(req.body?.personnel_code ?? ''));
@@ -2369,12 +2372,12 @@ app.delete('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin',
 });
 
 // Villas management (multi-villa scalability)
-app.get('/api/admin/villas', requireAdmin, (_req, res) => {
+app.get('/api/admin/villas', requireAdmin, requirePermission('villas.view'), (_req, res) => {
   const rows = db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all();
   res.json({ villas: rows.map(mapVillaRow) });
 });
 
-app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('villas.update'), (req, res) => {
   const ip = getClientIp(req);
   const name = String(req.body?.name ?? '').trim().slice(0, 120);
   const subtitle = String(req.body?.subtitle ?? '').trim().slice(0, 200);
@@ -2456,7 +2459,7 @@ app.post('/api/admin/villas', requireAdmin, requireRoles('super_admin', 'manager
   res.status(201).json({ id: Number(insertRes.lastInsertRowid) });
 });
 
-app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('villas.update'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   if (!Number.isInteger(id) || id <= 0) {
@@ -2561,6 +2564,7 @@ app.get('/api/admin/audit-logs', requireAdmin, (_req, res) => {
 app.get(
   '/api/admin/export/full-json',
   requireAdmin,
+  requirePermission('exports.data'),
   requireRoles('super_admin', 'manager', 'auditor'),
   (req, res) => {
     const ip = getClientIp(req);
