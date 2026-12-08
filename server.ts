@@ -1410,11 +1410,21 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
     res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
     return;
   }
-  const dates = db.prepare(
+  const dateRows = db.prepare(
     `SELECT checkin_iso, checkin_jalali, COUNT(*) AS applicant_count
      FROM bookings WHERE jalali_year = ? AND status = 'lottery_pending'
      GROUP BY checkin_iso, checkin_jalali ORDER BY checkin_iso ASC`,
-  ).all(year);
+  ).all(year) as Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }>;
+  const dates = dateRows.map((date) => ({
+    ...date,
+    applicants: db.prepare(
+      `SELECT b.id, b.tracking_code, b.full_name, b.personnel_code, b.province,
+              b.department, b.guests_count, b.companion_names, b.notes, v.name AS villa_name
+       FROM bookings b JOIN villas v ON v.id = b.villa_id
+       WHERE b.checkin_iso = ? AND b.status = 'lottery_pending'
+       ORDER BY b.created_at ASC, b.id ASC`,
+    ).all(date.checkin_iso),
+  }));
   res.json({ dates });
 });
 
@@ -1474,6 +1484,78 @@ app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermissio
     try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
     console.error('Booking lottery draw error:', err);
     res.status(500).json({ error: 'انجام قرعه‌کشی با خطا مواجه شد؛ هیچ نتیجه‌ای ثبت نشد.' });
+  }
+});
+
+app.post('/api/admin/lotteries/:checkinIso/select', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const checkinIso = String(req.params.checkinIso ?? '');
+  const winnerId = Number(req.body?.winner_id);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(checkinIso) || !Number.isInteger(winnerId) || winnerId <= 0) {
+    res.status(400).json({ error: 'تاریخ یا متقاضی منتخب نامعتبر است.' });
+    return;
+  }
+  const actor = req.adminUser!;
+  const ip = getClientIp(req);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const applicants = db.prepare(
+      `SELECT * FROM bookings WHERE checkin_iso = ? AND status = 'lottery_pending' ORDER BY id ASC`,
+    ).all(checkinIso) as Array<Record<string, any>>;
+    if (applicants.length === 0) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'برای این تاریخ متقاضیِ در انتظار تعیین تکلیف وجود ندارد.' });
+      return;
+    }
+    const alreadyWon = db.prepare(
+      `SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed', 'checked_in', 'completed') LIMIT 1`,
+    ).get(checkinIso);
+    if (alreadyWon) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'نتیجه این تاریخ قبلاً نهایی شده است.' });
+      return;
+    }
+    const winner = applicants.find((row) => Number(row.id) === winnerId);
+    if (!winner) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'متقاضی انتخاب‌شده دیگر در فهرست انتظار این تاریخ نیست؛ فهرست را تازه‌سازی کنید.' });
+      return;
+    }
+    const conflict = hasDateConflict({
+      villaId: Number(winner.villa_id),
+      checkinIso: String(winner.checkin_iso),
+      checkoutIso: String(winner.checkout_iso),
+      allowSameDayTurnover: getSettings().allow_same_day_turnover,
+      excludeBookingId: Number(winner.id),
+    });
+    if (conflict.conflictType) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `رزرو متقاضی منتخب با وضعیت فعلی تقویم تداخل دارد: ${conflict.reason}` });
+      return;
+    }
+    db.prepare(`UPDATE bookings SET status = 'confirmed', cancel_reason = NULL, updated_at = datetime('now') WHERE id = ?`).run(winnerId);
+    const loserIds = applicants.filter((row) => Number(row.id) !== winnerId).map((row) => Number(row.id));
+    if (loserIds.length) {
+      const placeholders = loserIds.map(() => '?').join(',');
+      db.prepare(`UPDATE bookings SET status = 'rejected', cancel_reason = 'این درخواست توسط مدیریت برای تاریخ انتخاب نشد', updated_at = datetime('now') WHERE id IN (${placeholders})`).run(...loserIds);
+    }
+    writeAuditLog({
+      event_type: 'BOOKING_DATE_LOTTERY_MANUAL_SELECTED',
+      actor_type: 'admin',
+      actor_ref: `${actor.username} (${actor.role})`,
+      national_id_masked: maskNationalId(String(winner.national_id)),
+      ip_address: ip,
+      details: `مدیر به‌صورت دستی از بین ${applicants.length} متقاضی تاریخ ${checkinIso}، درخواست ${winner.tracking_code} را انتخاب کرد.`,
+    });
+    db.exec('COMMIT');
+    res.json({
+      ok: true,
+      applicant_count: applicants.length,
+      winner: { id: Number(winner.id), tracking_code: String(winner.tracking_code), full_name: String(winner.full_name), villa_id: Number(winner.villa_id) },
+    });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Manual booking lottery selection error:', err);
+    res.status(500).json({ error: 'ثبت انتخاب دستی با خطا مواجه شد؛ هیچ نتیجه‌ای ثبت نشد.' });
   }
 });
 
