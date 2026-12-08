@@ -297,6 +297,25 @@ export function AdminPanel({
   const canManageUsersAndRestore = hasPermission('users.manage');
   const canViewExports = hasPermission('exports.data') || hasPermission('exports.project') || hasPermission('exports.xlsx');
 
+  useEffect(() => {
+    if (!adminUser) return;
+    const available: Array<[AdminTab, string]> = [
+      ['overview', 'overview.view'],
+      ['bookings', 'bookings.view'],
+      ['employees', 'employees.view'],
+      ['exceptions', 'exceptions.view'],
+      ['cms', 'content.view'],
+      ['settings', 'settings.view'],
+      ['blackouts', 'blackouts.view'],
+      ['villas', 'villas.view'],
+      ['users', 'users.manage'],
+      ['exports', 'exports.data'],
+      ['security', 'security.view'],
+    ];
+    const first = available.find(([, permission]) => hasPermission(permission));
+    if (first) setActiveTab(first[0]);
+  }, [adminUser?.userId]);
+
   const loadTabData = useCallback(async () => {
     if (!token) return;
     setActionError(null);
@@ -313,7 +332,9 @@ export function AdminPanel({
             province: bookingProvinceFilter !== 'all' ? bookingProvinceFilter : undefined,
             search: bookingSearch,
           }),
-          api.listVillas(),
+          hasPermission('villas.view') || hasPermission('villas.update')
+            ? api.listVillas()
+            : Promise.resolve({ villas: [] as Villa[] }),
         ]);
         setBookings(bRes.bookings);
         setVillas(vRes.villas);
@@ -356,6 +377,7 @@ export function AdminPanel({
     bookingVillaFilter,
     bookingSearch,
     empSearch,
+    adminUser,
     api,
     onAuthToken,
   ]);
@@ -905,53 +927,17 @@ export function AdminPanel({
   }
 
   const navItems: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: 'داشبورد و آمار', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'bookings', label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> },
-    { id: 'employees', label: 'همکاران و اکسل گروهی', icon: <Users className="w-4 h-4" /> },
-    { id: 'exceptions', label: 'استثناهای سهمیه', icon: <ShieldAlert className="w-4 h-4" /> },
-    ...(canManageContentAndSettings
-      ? [
-          {
-            id: 'cms' as AdminTab,
-            label: 'محتوا، متون و تصاویر',
-            icon: <FileText className="w-4 h-4" />,
-          },
-          {
-            id: 'settings' as AdminTab,
-            label: 'تنظیمات کل سیستم',
-            icon: <SettingsIcon className="w-4 h-4" />,
-          },
-          {
-            id: 'blackouts' as AdminTab,
-            label: 'مسدودسازی تاریخ‌ها',
-            icon: <CalendarOff className="w-4 h-4" />,
-          },
-          {
-            id: 'villas' as AdminTab,
-            label: 'مدیریت ویلاها و عکس‌ها',
-            icon: <Building2 className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    ...(canManageUsersAndRestore
-      ? [
-          {
-            id: 'users' as AdminTab,
-            label: 'کاربران و نقش‌ها',
-            icon: <UserCog className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    ...(canViewExports
-      ? [
-          {
-            id: 'exports' as AdminTab,
-            label: 'پشتیبان و دانلود کل پروژه',
-            icon: <Archive className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    { id: 'security', label: 'گزارش امنیت', icon: <ShieldCheck className="w-4 h-4" /> },
+    ...(hasPermission('overview.view') ? [{ id: 'overview' as AdminTab, label: 'داشبورد و آمار', icon: <BarChart3 className="w-4 h-4" /> }] : []),
+    ...(hasPermission('bookings.view') || hasPermission('bookings.update') ? [{ id: 'bookings' as AdminTab, label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> }] : []),
+    ...(hasPermission('employees.view') || hasPermission('employees.update') ? [{ id: 'employees' as AdminTab, label: 'همکاران و اکسل گروهی', icon: <Users className="w-4 h-4" /> }] : []),
+    ...(hasPermission('exceptions.view') || hasPermission('exceptions.update') ? [{ id: 'exceptions' as AdminTab, label: 'استثناهای سهمیه', icon: <ShieldAlert className="w-4 h-4" /> }] : []),
+    ...(hasPermission('content.view') || hasPermission('content.update') ? [{ id: 'cms' as AdminTab, label: 'محتوا، متون و تصاویر', icon: <FileText className="w-4 h-4" /> }] : []),
+    ...(hasPermission('settings.view') || hasPermission('settings.update') ? [{ id: 'settings' as AdminTab, label: 'تنظیمات کل سیستم', icon: <SettingsIcon className="w-4 h-4" /> }] : []),
+    ...(hasPermission('blackouts.view') || hasPermission('blackouts.update') ? [{ id: 'blackouts' as AdminTab, label: 'مسدودسازی تاریخ‌ها', icon: <CalendarOff className="w-4 h-4" /> }] : []),
+    ...(hasPermission('villas.view') || hasPermission('villas.update') ? [{ id: 'villas' as AdminTab, label: 'مدیریت ویلاها و عکس‌ها', icon: <Building2 className="w-4 h-4" /> }] : []),
+    ...(canManageUsersAndRestore ? [{ id: 'users' as AdminTab, label: 'کاربران و نقش‌ها', icon: <UserCog className="w-4 h-4" /> }] : []),
+    ...(canViewExports || hasPermission('exports.restore') ? [{ id: 'exports' as AdminTab, label: 'پشتیبان و دانلود کل پروژه', icon: <Archive className="w-4 h-4" /> }] : []),
+    ...(hasPermission('security.view') ? [{ id: 'security' as AdminTab, label: 'گزارش امنیت', icon: <ShieldCheck className="w-4 h-4" /> }] : []),
   ];
 
   const validPreviewCount = excelRows.filter((r) => r.clientValid).length;
@@ -3540,7 +3526,7 @@ export function AdminPanel({
                 </div>
               </div>
 
-              {canManageUsersAndRestore && (
+              {hasPermission('exports.restore') && (
                 <div className="bg-white border border-[#E6E0D6] rounded-xl p-6 space-y-4">
                   <div>
                     <h3 className="text-base font-bold text-[#1C1917]">
