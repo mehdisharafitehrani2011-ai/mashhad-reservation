@@ -2420,6 +2420,28 @@ export function AdminPanel({
                     placeholder="متن خبر یا اطلاعیه را اینجا بنویسید..."
                     className="w-full rounded-lg border border-[#D5E5D7] bg-white px-3 py-2.5 text-sm leading-7 text-[#173D28] outline-none transition focus:border-[#70A77B] focus:ring-2 focus:ring-[#70A77B]/15"
                   />
+                  <div className="rounded-lg border border-[#DCE9DE] bg-white px-4 py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <label htmlFor="news-ticker-speed" className="text-sm font-bold text-[#173D28]">سرعت حرکت اطلاعیه</label>
+                      <span className="rounded-md bg-[#EAF4EC] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#236B40]">
+                        {toPersianDigits(settingsForm.site_content.news_ticker_speed ?? 5)} از ۱۰
+                      </span>
+                    </div>
+                    <input
+                      id="news-ticker-speed"
+                      type="range"
+                      min={1}
+                      max={10}
+                      step={1}
+                      value={settingsForm.site_content.news_ticker_speed ?? 5}
+                      onChange={(e) => updateSiteContent('news_ticker_speed', Number(e.target.value))}
+                      className="w-full cursor-pointer accent-[#287A4B]"
+                    />
+                    <div className="flex justify-between text-[11px] text-[#647568]">
+                      <span>آهسته‌تر</span>
+                      <span>سریع‌تر</span>
+                    </div>
+                  </div>
                   <div className="rounded-lg bg-[#1D6039] px-4 py-2.5 text-sm font-semibold text-white" dir="rtl">
                     {settingsForm.site_content.news_ticker_text.trim() || 'با خالی‌گذاشتن متن، نوار خبر در صفحه اصلی نمایش داده نمی‌شود.'}
                   </div>
