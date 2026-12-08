@@ -12,7 +12,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { publicApi } from '../lib/api.ts';
-import { YEAR_QUOTA_POLICY_DESCRIPTION } from '../shared/bookingRules.ts';
 import {
   JALALI_MONTH_NAMES,
   PERSIAN_WEEKDAYS_SHORT,
@@ -52,6 +51,13 @@ interface BookingSectionProps {
 
 function fillDurationTemplate(template: string, nights: string, days: string): string {
   return template.replaceAll('{nights}', nights).replaceAll('{days}', days);
+}
+
+function fillSiteTemplate(template: string, values: Record<string, string>): string {
+  return Object.entries(values).reduce(
+    (result, [key, value]) => result.replaceAll(`{${key}}`, value),
+    template,
+  );
 }
 
 export function BookingSection({
@@ -176,13 +182,13 @@ export function BookingSection({
       if (lead < settings.min_advance_days) {
         return {
           ok: false,
-          reason: `تاریخ ورود باید حداقل ${toPersianDigits(settings.min_advance_days)} روز بعد از امروز باشد.`,
+          reason: fillSiteTemplate(settings.site_content.booking_error_min_advance_template, { days: toPersianDigits(settings.min_advance_days) }),
         };
       }
       if (lead > settings.booking_horizon_days) {
         return {
           ok: false,
-          reason: `تقویم حداکثر تا ${toPersianDigits(settings.booking_horizon_days)} روز آینده باز است.`,
+          reason: fillSiteTemplate(settings.site_content.booking_error_horizon_template, { days: toPersianDigits(settings.booking_horizon_days) }),
         };
       }
 
@@ -193,8 +199,8 @@ export function BookingSection({
           return {
             ok: false,
             reason: b.reason
-              ? `بازه انتخابی با تاریخ مسدودشده (${b.reason}) تداخل دارد.`
-              : 'بازه انتخابی شامل روز مسدودشده توسط مدیریت است.',
+              ? fillSiteTemplate(settings.site_content.booking_error_blackout_reason_template, { reason: b.reason })
+              : settings.site_content.booking_error_blackout_generic,
           };
         }
       }
@@ -206,7 +212,7 @@ export function BookingSection({
         if (overlaps) {
           return {
             ok: false,
-            reason: `اقامت ${toPersianDigits(spanNights)} شب از این تاریخ با رزرو دیگری تداخل دارد.`,
+            reason: fillSiteTemplate(settings.site_content.booking_error_overlap_template, { nights: toPersianDigits(spanNights) }),
           };
         }
       }
@@ -266,7 +272,7 @@ export function BookingSection({
       setEligibilityState({
         checked: true,
         eligible: false,
-        message: 'لطفاً یک کد ملی ۱۰ رقمی معتبر وارد کنید.',
+        message: settings.site_content.booking_error_quota_nid,
       });
       return;
     }
@@ -281,7 +287,7 @@ export function BookingSection({
         setEligibilityState({
           checked: true,
           eligible: true,
-          message: `سهمیه سال ${toPersianDigits(selectedCheckinYear)} آزاد است و امکان رزرو دارید.`,
+          message: fillSiteTemplate(settings.site_content.booking_success_quota_template, { year: toPersianDigits(selectedCheckinYear) }),
         });
         if (res.prefill) {
           if (!fullName) setFullName(res.prefill.full_name);
@@ -292,14 +298,14 @@ export function BookingSection({
         setEligibilityState({
           checked: true,
           eligible: false,
-          message: res.reason || 'امکان رزرو برای این کد ملی وجود ندارد.',
+          message: res.reason || settings.site_content.booking_error_generic,
         });
       }
     } catch (err: any) {
       setEligibilityState({
         checked: true,
         eligible: false,
-        message: err?.message || 'خطا در بررسی سهمیه',
+        message: err?.message || settings.site_content.booking_error_generic,
       });
     } finally {
       setCheckingEligibility(false);
@@ -312,33 +318,33 @@ export function BookingSection({
 
     if (!activeVilla) return;
     if (!selectedCheckinJalali || !selectedCheckinIso) {
-      setFormError('ابتدا تاریخ ورود را از تقویم انتخاب کنید.');
+      setFormError(settings.site_content.booking_error_select_date);
       return;
     }
     if (
       (settings.booking_fields.full_name_required && fullName.trim().length < 3) ||
       (fullName.trim().length > 0 && fullName.trim().length < 3)
     ) {
-      setFormError('نام و نام خانوادگی باید حداقل ۳ نویسه باشد.');
+      setFormError(settings.site_content.booking_error_full_name);
       return;
     }
     if (!nidFormatValid) {
-      setFormError('کد ملی وارد شده معتبر نیست.');
+      setFormError(settings.site_content.booking_error_national_id);
       return;
     }
     if (
       (settings.booking_fields.personnel_code_required && normalizePersonnelCode(personnelCode).length < 2) ||
       (personnelCode.trim().length > 0 && normalizePersonnelCode(personnelCode).length < 2)
     ) {
-      setFormError('کد پرسنلی معتبر وارد نمایید.');
+      setFormError(settings.site_content.booking_error_personnel_code);
       return;
     }
     if (!isValidIranianMobile(mobile)) {
-      setFormError('شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.');
+      setFormError(settings.site_content.booking_error_mobile);
       return;
     }
     if (settings.booking_fields.department_required && !department.trim()) {
-      setFormError('لطفاً واحد / اداره کل را وارد کنید.');
+      setFormError(settings.site_content.booking_error_department);
       return;
     }
 
@@ -364,7 +370,7 @@ export function BookingSection({
       setIdempotencyKey(generateAttemptKey());
       await loadAvailability();
     } catch (err: any) {
-      setFormError(err?.message || 'ثبت رزرو انجام نشد.');
+      setFormError(err?.message || settings.site_content.booking_error_generic);
     } finally {
       setSubmitting(false);
     }
@@ -397,7 +403,7 @@ export function BookingSection({
     const check = canBookSpanFrom(cell.iso, nights);
     if (!check.ok) {
       setSelectedCheckinIso(null);
-      setCalendarFeedback(check.reason || 'امکان رزرو در این تاریخ وجود ندارد.');
+      setCalendarFeedback(check.reason || settings.site_content.booking_error_generic);
       return;
     }
     setSelectedCheckinIso(cell.iso);
@@ -650,7 +656,7 @@ export function BookingSection({
                   <button
                     type="button"
                     onClick={prevMonth}
-                    aria-label="ماه قبل"
+                    aria-label={settings.site_content.booking_calendar_previous_month_aria}
                     className="p-1.5 rounded-lg border border-[#E6E0D6] text-[#1C1917] hover:bg-[#FAF8F5] cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -658,7 +664,7 @@ export function BookingSection({
                   <button
                     type="button"
                     onClick={nextMonth}
-                    aria-label="ماه بعد"
+                    aria-label={settings.site_content.booking_calendar_next_month_aria}
                     className="p-1.5 rounded-lg border border-[#E6E0D6] text-[#1C1917] hover:bg-[#FAF8F5] cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -740,7 +746,7 @@ export function BookingSection({
                         {subLabel}
                       </span>
                       {isToday && !isCheckin && (
-                        <span className="sr-only">امروز</span>
+                        <span className="sr-only">{settings.site_content.booking_calendar_today_label}</span>
                       )}
                     </button>
                   );
@@ -806,7 +812,7 @@ export function BookingSection({
                 <p className="text-xs text-[#57534E] mt-1">
                   {settings.site_content.booking_form_subtitle}
                 </p>
-                <p className="text-[11px] text-[#0E6B74] mt-1.5">{YEAR_QUOTA_POLICY_DESCRIPTION}</p>
+                <p className="text-[11px] text-[#0E6B74] mt-1.5">{settings.site_content.booking_quota_policy_description}</p>
               </div>
 
               {/* National ID + Quick Quota Check */}
@@ -862,7 +868,7 @@ export function BookingSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    {settings.site_content.booking_personnel_code_label} {(settings.booking_fields.personnel_code_required || settings.enforce_whitelist) ? '*' : '(اختیاری)'}
+                    {settings.site_content.booking_personnel_code_label} {(settings.booking_fields.personnel_code_required || settings.enforce_whitelist) ? '*' : '({settings.site_content.booking_optional_label})'}
                   </label>
                   <input
                     type="text"
@@ -893,7 +899,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_full_name_label} {settings.booking_fields.full_name_required ? '*' : '(اختیاری)'}
+                  {settings.site_content.booking_full_name_label} {settings.booking_fields.full_name_required ? '*' : '({settings.site_content.booking_optional_label})'}
                 </label>
                 <input
                   type="text"
@@ -908,7 +914,7 @@ export function BookingSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    {settings.site_content.booking_province_label} {settings.booking_fields.province_required ? '*' : '(اختیاری)'}
+                    {settings.site_content.booking_province_label} {settings.booking_fields.province_required ? '*' : '({settings.site_content.booking_optional_label})'}
                   </label>
                   <select
                     value={province}
@@ -916,7 +922,7 @@ export function BookingSection({
                     onChange={(e) => setProvince(e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                   >
-                    {!settings.booking_fields.province_required && <option value="">بدون انتخاب استان</option>}
+                    {!settings.booking_fields.province_required && <option value="">{settings.site_content.booking_no_province_option_label}</option>}
                     {provinces.map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -926,7 +932,7 @@ export function BookingSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    {settings.site_content.booking_guest_count_label} (حداکثر {toPersianDigits(activeVilla?.capacity ?? 6)}) *
+                    {settings.site_content.booking_guest_count_label} ({fillSiteTemplate(settings.site_content.booking_max_guests_template, { capacity: toPersianDigits(activeVilla?.capacity ?? 6) })} {settings.site_content.booking_guest_unit}) *
                   </label>
                   <select
                     value={guestsCount}
@@ -936,7 +942,7 @@ export function BookingSection({
                     {Array.from({ length: activeVilla?.capacity ?? 6 }, (_, i) => i + 1).map(
                       (n) => (
                         <option key={n} value={n}>
-                          {toPersianDigits(n)} نفر
+                          {toPersianDigits(n)} {settings.site_content.booking_guest_unit}
                         </option>
                       ),
                     )}
@@ -946,7 +952,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_department_label} {settings.booking_fields.department_required ? '*' : '(اختیاری)'}
+                  {settings.site_content.booking_department_label} {settings.booking_fields.department_required ? '*' : '({settings.site_content.booking_optional_label})'}
                 </label>
                 <input
                   type="text"
@@ -960,7 +966,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_companions_label} (اختیاری)
+                  {settings.site_content.booking_companions_label} ({settings.site_content.booking_optional_label})
                 </label>
                 <input
                   type="text"
@@ -973,7 +979,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_notes_label} (اختیاری)
+                  {settings.site_content.booking_notes_label} ({settings.site_content.booking_optional_label})
                 </label>
                 <textarea
                   rows={2}
@@ -997,10 +1003,10 @@ export function BookingSection({
                 className="w-full py-3 px-4 text-sm font-semibold text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {submitting
-                  ? 'در حال ثبت نهایی رزرو...'
+                  ? settings.site_content.booking_submit_loading_label
                   : selectedCheckinIso
                     ? settings.site_content.booking_submit_label
-                    : 'ابتدا تاریخ ورود را از تقویم انتخاب کنید'}
+                    : settings.site_content.booking_submit_select_date_hint}
               </button>
             </form>
           </div>
