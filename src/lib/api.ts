@@ -223,6 +223,8 @@ export function createAdminApi(token: string | null) {
         { headers: authHeader },
       );
     },
+    listDateLotteries: (year: number) =>
+      requestJson<{ dates: Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }> }>(`/api/admin/lotteries?year=${year}`, { headers: authHeader }),
     drawDateLottery: (checkinIso: string) =>
       requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(`/api/admin/lotteries/${encodeURIComponent(checkinIso)}/draw`, { method: 'POST', headers: authHeader }),
     updateBookingStatus: (id: number, status: BookingStatus, cancel_reason?: string) =>
