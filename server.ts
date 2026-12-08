@@ -465,8 +465,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (fullName.length < 3 || fullName.length > 80) {
-    res.status(400).json({ error: 'لطفاً نام و نام خانوادگی کامل را وارد کنید.' });
+  if (
+    (settings.booking_fields.full_name_required && fullName.length < 3) ||
+    (fullName.length > 0 && fullName.length < 3) ||
+    fullName.length > 80
+  ) {
+    res.status(400).json({ error: 'نام و نام خانوادگی باید حداقل ۳ و حداکثر ۸۰ نویسه باشد.' });
     return;
   }
 
@@ -483,8 +487,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (personnelCode.length < 2 || personnelCode.length > 30) {
-    res.status(400).json({ error: 'لطفاً کد پرسنلی معتبر وارد نمایید.' });
+  if (
+    (settings.booking_fields.personnel_code_required && personnelCode.length < 2) ||
+    (personnelCode.length > 0 && personnelCode.length < 2) ||
+    personnelCode.length > 30
+  ) {
+    res.status(400).json({ error: 'کد پرسنلی باید حداقل ۲ و حداکثر ۳۰ نویسه باشد.' });
     return;
   }
 
@@ -493,7 +501,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (!province || province.length > 60) {
+  if ((settings.booking_fields.province_required && !province) || province.length > 60) {
     res.status(400).json({ error: 'لطفاً استان محل خدمت را انتخاب نمایید.' });
     return;
   }
@@ -655,7 +663,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     }
 
     // Anti-bypass check 2: Personnel code quota
-    if (settings.quota_scope === 'national_id_and_personnel') {
+    if (settings.quota_scope === 'national_id_and_personnel' && personnelCode) {
       const pcodeCount = (
         db
           .prepare(
