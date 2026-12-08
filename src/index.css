@@ -315,3 +315,21 @@ input[type="checkbox"], input[type="radio"] { cursor: pointer; }
   .site-topbar { position: static; }
   .news-ticker-track[data-ready="false"] { transform: none; }
 }
+
+/* Do not reveal the ticker at its final measured position: start the entry animation only after measuring. */
+.news-ticker-track { animation: none; }
+.news-ticker-track[data-ready="false"] {
+  visibility: visible;
+  animation: none;
+  transform: translate3d(-100%, 0, 0);
+}
+.news-ticker-track[data-ready="true"] {
+  animation: news-ticker-ltr var(--ticker-duration, 24s) linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .news-ticker-track,
+  .news-ticker-track[data-ready="true"] {
+    animation: none;
+    transform: none;
+  }
+}
