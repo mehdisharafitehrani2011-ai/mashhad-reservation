@@ -444,7 +444,7 @@ export function BookingSection({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#287A4B] rounded-lg hover:bg-[#1D6039] cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{settings.site_content.receipt_print_label}</span>
@@ -455,7 +455,7 @@ export function BookingSection({
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
             <div>
               <p className="text-xs text-[#57534E]">{settings.site_content.receipt_tracking_code_label}</p>
-              <p className="font-code text-lg font-bold text-[#0E6B74] mt-1">
+              <p className="font-code text-lg font-bold text-[#287A4B] mt-1">
                 {confirmedReceipt.tracking_code}
               </p>
             </div>
@@ -518,7 +518,7 @@ export function BookingSection({
             <button
               type="button"
               onClick={() => setConfirmedReceipt(null)}
-              className="px-4 py-2 text-sm font-medium text-[#0E6B74] hover:bg-[#F2EFE9] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-medium text-[#287A4B] hover:bg-[#F2EFE9] rounded-lg cursor-pointer"
             >
               {settings.site_content.receipt_close_label}
             </button>
@@ -536,7 +536,7 @@ export function BookingSection({
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
-            <p className="text-sm font-medium text-[#0E6B74]">
+            <p className="text-sm font-medium text-[#287A4B]">
               {settings.site_content.booking_section_kicker}
             </p>
             <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-[#1C1917]">
@@ -654,7 +654,7 @@ export function BookingSection({
               {/* Month Header */}
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E6E0D6]">
                 <div className="flex items-center gap-2">
-                  <CalendarIcon className="w-4 h-4 text-[#0E6B74]" />
+                  <CalendarIcon className="w-4 h-4 text-[#287A4B]" />
                   <h3 className="text-base sm:text-lg font-bold text-[#1C1917] tabular-nums">
                     {JALALI_MONTH_NAMES[calMonth - 1]} {toPersianDigits(calYear)}
                   </h3>
@@ -710,7 +710,7 @@ export function BookingSection({
                   const isToday = cell.iso === today.iso;
 
                   let cellStyle =
-                    'bg-[#FAF8F5] border-[#E6E0D6] text-[#1C1917] hover:border-[#0E6B74] hover:bg-[#0E6B74]/5 cursor-pointer';
+                    'bg-[#FAF8F5] border-[#E6E0D6] text-[#1C1917] hover:border-[#287A4B] hover:bg-[#287A4B]/5 cursor-pointer';
                   let subLabel = settings.site_content.calendar_day_available_label;
 
                   if (cell.status === 'past' || cell.status === 'beyond') {
@@ -729,11 +729,11 @@ export function BookingSection({
 
                   if (isCheckin) {
                     cellStyle =
-                      'bg-[#0E6B74] border-[#0E6B74] text-white cursor-pointer';
+                      'bg-[#287A4B] border-[#287A4B] text-white cursor-pointer';
                     subLabel = settings.site_content.calendar_day_checkin_label;
                   } else if (isInStayRange) {
                     cellStyle =
-                      'bg-[#0E6B74]/15 border-[#0E6B74]/40 text-[#0A5259] cursor-pointer';
+                      'bg-[#287A4B]/15 border-[#287A4B]/40 text-[#1D6039] cursor-pointer';
                     subLabel = settings.site_content.calendar_day_stay_label;
                   } else if (isCheckout) {
                     cellStyle =
@@ -771,7 +771,7 @@ export function BookingSection({
                   <span>{settings.site_content.calendar_legend_available}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-3.5 h-3.5 rounded bg-[#0E6B74] inline-block" />
+                  <span className="w-3.5 h-3.5 rounded bg-[#287A4B] inline-block" />
                   <span>{settings.site_content.calendar_legend_stay}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -796,9 +796,9 @@ export function BookingSection({
               )}
 
               {selectedCheckinIso && selectedCheckoutIso && (
-                <div className="mt-4 bg-[#FAF8F5] border border-[#0E6B74]/30 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="mt-4 bg-[#FAF8F5] border border-[#287A4B]/30 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-[#0E6B74] font-semibold">{settings.site_content.calendar_selected_range_title}</p>
+                    <p className="text-xs text-[#287A4B] font-semibold">{settings.site_content.calendar_selected_range_title}</p>
                     <p className="text-sm font-bold text-[#1C1917] mt-1 tabular-nums">
                       {settings.site_content.calendar_selected_checkin_prefix} {formatJalaliReadable(selectedCheckinIso)} · {settings.site_content.calendar_selected_checkout_prefix}{' '}
                       {formatJalaliReadable(selectedCheckoutIso)}
@@ -823,7 +823,7 @@ export function BookingSection({
                 <p className="text-xs text-[#57534E] mt-1">
                   {settings.site_content.booking_form_subtitle}
                 </p>
-                <p className="text-[11px] text-[#0E6B74] mt-1.5">{settings.site_content.booking_quota_policy_description}</p>
+                <p className="text-[11px] text-[#287A4B] mt-1.5">{settings.site_content.booking_quota_policy_description}</p>
               </div>
 
               {/* National ID + Quick Quota Check */}
@@ -843,14 +843,14 @@ export function BookingSection({
                       setEligibilityState(null);
                     }}
                     placeholder={settings.site_content.booking_national_id_placeholder}
-                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required
                   />
                   <button
                     type="button"
                     onClick={handleVerifyQuota}
                     disabled={checkingEligibility}
-                    className="px-3 py-2 text-xs font-semibold text-[#0E6B74] bg-[#FAF8F5] border border-[#0E6B74]/40 rounded-lg hover:bg-[#0E6B74]/10 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-2 text-xs font-semibold text-[#287A4B] bg-[#FAF8F5] border border-[#287A4B]/40 rounded-lg hover:bg-[#287A4B]/10 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {checkingEligibility ? settings.site_content.booking_verifying_quota_label : settings.site_content.booking_verify_quota_label}
                   </button>
@@ -887,7 +887,7 @@ export function BookingSection({
                     value={personnelCode}
                     onChange={(e) => setPersonnelCode(e.target.value)}
                     placeholder={settings.site_content.booking_personnel_code_placeholder}
-                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
                   />
                 </div>
@@ -902,7 +902,7 @@ export function BookingSection({
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
                     placeholder={settings.site_content.booking_mobile_placeholder}
-                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required
                   />
                 </div>
@@ -917,7 +917,7 @@ export function BookingSection({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={settings.site_content.booking_full_name_placeholder}
-                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required={settings.booking_fields.full_name_required}
                 />
               </div>
@@ -931,7 +931,7 @@ export function BookingSection({
                     value={province}
                     required={settings.booking_fields.province_required}
                     onChange={(e) => setProvince(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                   >
                     {!settings.booking_fields.province_required && <option value="">{settings.site_content.booking_no_province_option_label}</option>}
                     {provinces.map((p) => (
@@ -948,7 +948,7 @@ export function BookingSection({
                   <select
                     value={guestsCount}
                     onChange={(e) => setGuestsCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                    className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                   >
                     {Array.from({ length: activeVilla?.capacity ?? 6 }, (_, i) => i + 1).map(
                       (n) => (
@@ -971,7 +971,7 @@ export function BookingSection({
                   onChange={(e) => setDepartment(e.target.value)}
                   placeholder={settings.site_content.booking_department_placeholder}
                   required={settings.booking_fields.department_required}
-                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                 />
               </div>
 
@@ -984,7 +984,7 @@ export function BookingSection({
                   value={companionNames}
                   onChange={(e) => setCompanionNames(e.target.value)}
                   placeholder={settings.site_content.booking_companions_placeholder}
-                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                 />
               </div>
 
@@ -997,7 +997,7 @@ export function BookingSection({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder={settings.site_content.booking_notes_placeholder}
-                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                 />
               </div>
 
@@ -1011,7 +1011,7 @@ export function BookingSection({
               <button
                 type="submit"
                 disabled={submitting || !selectedCheckinIso}
-                className="w-full py-3 px-4 text-sm font-semibold text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="w-full py-3 px-4 text-sm font-semibold text-white bg-[#287A4B] rounded-lg hover:bg-[#1D6039] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {submitting
                   ? settings.site_content.booking_submit_loading_label
