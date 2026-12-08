@@ -404,6 +404,15 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
       token: adminToken,
     });
     const bookingId = listRes.data.bookings[0].id;
+    const manualSelection = await apiJson(`/api/admin/lotteries/${checkinIso}/select`, {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ winner_id: bookingId }),
+    });
+    assert.equal(manualSelection.status, 200);
+    assert.equal(manualSelection.data.winner.id, bookingId);
+    assert.equal(manualSelection.data.winner.tracking_code, rebookRes.data.booking.tracking_code);
+
     const rejectRes = await apiJson(`/api/admin/bookings/${bookingId}/status`, {
       method: 'PATCH',
       token: adminToken,
