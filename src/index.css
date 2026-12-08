@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    --font-sans: Tahoma, Arial, system-ui, sans-serif;
+    --font-sans: 'Vazirmatn', Tahoma, Arial, system-ui, sans-serif;
     --font-serif-display: Georgia, Tahoma, serif;
     --font-mono-code: Consolas, 'Courier New', monospace;
   }
