@@ -173,6 +173,66 @@ export interface SiteContent {
 
   footer_legal_text: string;
   footer_support_prefix: string;
+
+  navbar_admin_mode_label: string;
+  navbar_back_to_booking_label: string;
+  navbar_header_image_placeholder: string;
+  navbar_logo_alt: string;
+  navbar_header_image_alt: string;
+  villa_photo_exterior_alt_template: string;
+  villa_photo_living_alt_template: string;
+  villa_photo_bedroom_alt_template: string;
+  villa_capacity_value_template: string;
+  villa_bedrooms_value_template: string;
+  villa_area_unit: string;
+  booking_optional_label: string;
+  booking_no_province_option_label: string;
+  booking_max_guests_template: string;
+  booking_guest_unit: string;
+  booking_nights_unit: string;
+  booking_calendar_today_label: string;
+  booking_calendar_previous_month_aria: string;
+  booking_calendar_next_month_aria: string;
+  booking_submit_loading_label: string;
+  booking_submit_select_date_hint: string;
+  booking_error_select_date: string;
+  booking_error_full_name: string;
+  booking_error_national_id: string;
+  booking_error_personnel_code: string;
+  booking_error_mobile: string;
+  booking_error_department: string;
+  booking_error_generic: string;
+  booking_error_quota_nid: string;
+  booking_success_quota_template: string;
+  booking_error_min_advance_template: string;
+  booking_error_horizon_template: string;
+  booking_error_blackout_reason_template: string;
+  booking_error_blackout_generic: string;
+  booking_error_overlap_template: string;
+  tracking_national_id_label: string;
+  tracking_national_id_placeholder: string;
+  tracking_code_label: string;
+  tracking_code_placeholder: string;
+  tracking_mobile_label: string;
+  tracking_mobile_placeholder: string;
+  tracking_search_loading_label: string;
+  tracking_mobile_verification_hint: string;
+  tracking_cancel_deadline_template: string;
+  tracking_quota_status_label: string;
+  tracking_quota_used_label: string;
+  tracking_quota_remaining_label: string;
+  tracking_checkin_label: string;
+  tracking_checkout_label: string;
+  tracking_duration_guests_label: string;
+  tracking_address_label: string;
+  tracking_cancel_reason_template: string;
+  tracking_cancel_confirm_label: string;
+  tracking_cancel_loading_label: string;
+  tracking_cancel_button_label: string;
+  tracking_cancel_error: string;
+  tracking_cancel_success_template: string;
+  tracking_error_invalid_national_id: string;
+  tracking_error_not_found: string;
 }
 
 export interface Villa {
