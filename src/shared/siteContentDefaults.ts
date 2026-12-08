@@ -28,7 +28,18 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 
   villa_section_kicker: '۰۱. معرفی اقامتگاه',
   villa_address_label: 'نشانی و دسترسی',
+  villa_distance_label: 'فاصله / زمان دسترسی',
+  villa_capacity_label: 'ظرفیت مجاز',
+  villa_bedrooms_label: 'تعداد خواب',
+  villa_area_label: 'زیربنا',
+  villa_map_link_label: 'مشاهده موقعیت روی نقشه',
   villa_amenities_title: 'امکانات و تجهیزات رفاهی اقامتگاه',
+  booking_duration_template: '{nights} شب و {days} روز',
+  hero_year_prefix: 'سال',
+  kpi_1_value_template: '{nights} شب و {days} روز',
+  kpi_2_value_template: '{quota} بار در سال',
+  kpi_3_value_template: 'ورود {checkin} / خروج {checkout}',
+  kpi_4_value_template: 'تا {days} روز آینده',
 
   booking_section_kicker: '۰۲. تقویم سالانه و ثبت رزرو',
   booking_section_title: 'انتخاب بازه اقامت در طول سال',
