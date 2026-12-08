@@ -11,9 +11,9 @@ export function RulesSection({ settings }: RulesSectionProps) {
   return (
     <section
       id="stay-rules"
-      className="border-t border-[#E6E0D6] bg-white py-12 lg:py-16"
+      className="khorasan-lattice bg-gradient-to-br from-white via-[#F9FCF8] to-[#F0F6F0] py-14 lg:py-20"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mb-8">
           <p className="text-sm font-medium text-[#0E6B74]">
             {site_content.rules_section_kicker}
@@ -27,7 +27,7 @@ export function RulesSection({ settings }: RulesSectionProps) {
           {rules.map((r, idx) => (
             <div
               key={`${r.num}-${idx}`}
-              className="border border-[#E6E0D6] rounded-xl p-5 sm:p-6 bg-[#FAF8F5]/60"
+              className="group border border-[#DCE9DE] rounded-2xl p-6 sm:p-7 bg-white/90 shadow-[0_10px_30px_rgba(28,74,42,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-[#B8D5BD] hover:shadow-[0_18px_40px_rgba(28,74,42,0.11)]"
             >
               <p className="text-sm font-bold text-[#0E6B74] mb-1.5 tabular-nums">
                 {r.num}. {r.title}

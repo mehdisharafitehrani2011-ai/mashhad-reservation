@@ -97,9 +97,34 @@ describe('Database Initialization, Legacy Migration, & Auth/RBAC', () => {
       .prepare(`SELECT status FROM bookings WHERE tracking_code = 'MSH-1405-111111'`)
       .get() as { status: string };
     assert.equal(updated.status, 'rejected');
+    dbMod.db.prepare(`UPDATE bookings SET status = 'lottery_pending' WHERE tracking_code = 'MSH-1405-111111'`).run();
+    const lotteryStatus = dbMod.db.prepare(`SELECT status FROM bookings WHERE tracking_code = 'MSH-1405-111111'`).get() as { status: string };
+    assert.equal(lotteryStatus.status, 'lottery_pending');
 
     // Clean up test booking row
     dbMod.db.prepare(`DELETE FROM bookings WHERE tracking_code = 'MSH-1405-111111'`).run();
+  });
+
+  it('preserves legacy role defaults while enforcing explicit no-access and safe permission delegation', () => {
+    assert.ok(authMod.resolveAdminPermissions('[]', 'operator').includes('bookings.view'));
+    assert.deepEqual(authMod.resolveAdminPermissions('["__none__"]', 'operator'), []);
+    assert.deepEqual(
+      authMod.resolveAdminPermissions('["bookings.view"]', 'operator'),
+      ['bookings.view'],
+    );
+
+    const delegatedManager = {
+      isOwner: false,
+      permissions: ['users.manage', 'bookings.view'],
+    };
+    assert.equal(authMod.canDelegateAdminPermissions(delegatedManager, ['bookings.view']), true);
+    assert.equal(authMod.canDelegateAdminPermissions(delegatedManager, ['exports.project']), false);
+    assert.equal(authMod.canAssignAdminRole(delegatedManager, 'manager'), true);
+    assert.equal(authMod.canAssignAdminRole(delegatedManager, 'super_admin'), false);
+
+    const owner = { isOwner: true, permissions: ['*'] };
+    assert.equal(authMod.canDelegateAdminPermissions(owner, ['exports.project']), true);
+    assert.equal(authMod.canAssignAdminRole(owner, 'super_admin'), true);
   });
 
   it('locks initial super_admin bootstrap claim and verifies scrypt + HMAC tokens + user revocation', () => {

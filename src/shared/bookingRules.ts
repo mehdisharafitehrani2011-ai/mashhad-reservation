@@ -9,16 +9,17 @@ import type { AdminRole, BookingStatus } from './types.ts';
  *    (e.g., 1405-12-29 to 1406-01-02), it counts strictly toward 1405.
  *
  * 2. Quota consumption rule:
- *    - Consumes annual quota: `pending`, `confirmed`, `checked_in`, `completed`.
+ *    - Consumes annual quota: `pending`, `lottery_pending`, `confirmed`, `checked_in`, `completed`.
  *    - Does NOT consume quota (frees quota immediately): `cancelled`, `rejected`.
  *
  * 3. Calendar occupancy rule:
- *    - Blocks villa dates for other colleagues: `pending`, `confirmed`, `checked_in`.
+ *    - Blocks villa dates for other colleagues: `pending`, `confirmed`, `checked_in`. `lottery_pending` applications do not occupy a villa until the date is finalized.
  *    - Does NOT block future dates: `cancelled`, `rejected`, `completed`.
  */
 
 export const QUOTA_CONSUMING_STATUSES: readonly BookingStatus[] = [
   'pending',
+  'lottery_pending',
   'confirmed',
   'checked_in',
   'completed',
@@ -32,6 +33,7 @@ export const CALENDAR_BLOCKING_STATUSES: readonly BookingStatus[] = [
 
 export const ALL_BOOKING_STATUSES: readonly BookingStatus[] = [
   'pending',
+  'lottery_pending',
   'confirmed',
   'checked_in',
   'completed',
@@ -56,6 +58,12 @@ export const BOOKING_STATUS_META: Record<
 > = {
   pending: {
     label: 'در انتظار تایید',
+    colorClass: 'text-[#B45309]',
+    badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+    consumesQuota: true,
+  },
+  lottery_pending: {
+    label: 'در انتظار قرعه‌کشی',
     colorClass: 'text-[#B45309]',
     badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
     consumesQuota: true,
@@ -118,11 +126,17 @@ export const ADMIN_ROLE_META: Record<
  * Validates relative or http(s) asset URLs safely for client rendering.
  * Blocks javascript:, vbscript:, and data: URIs.
  */
+// Keep asset URL normalization compatible with both Vite and Node test runtimes.
 export function sanitizeClientAssetUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    const baseUrl = typeof import.meta.env === 'undefined' ? '/' : import.meta.env.BASE_URL;
+    const base = baseUrl.replace(/\/$/, '');
+    if (!base || base === '/' || trimmed === base || trimmed.startsWith(`${base}/`)) return trimmed;
+    return `${base}${trimmed}`;
+  }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {

@@ -32,8 +32,14 @@ export interface AvailabilityResponse {
   blackouts: BlackoutRange[];
 }
 
+function appPath(path: string): string {
+  const baseUrl = typeof import.meta.env === 'undefined' ? '/' : import.meta.env.BASE_URL;
+  const base = baseUrl.replace(/\/$/, '');
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(appPath(url), {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -48,7 +54,7 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 async function downloadBinary(url: string, headers: Record<string, string>, fallbackName: string) {
-  const res = await fetch(url, { headers });
+  const res = await fetch(appPath(url), { headers });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data?.error || 'خطا در دریافت فایل');
@@ -176,6 +182,7 @@ export function createAdminApi(token: string | null) {
       full_name: string;
       role: AdminRole;
       password: string;
+      permissions?: string[];
     }) =>
       requestJson<{ id: number }>('/api/admin/users', {
         method: 'POST',
@@ -189,6 +196,7 @@ export function createAdminApi(token: string | null) {
         role?: AdminRole;
         is_active?: boolean;
         password?: string;
+        permissions?: string[];
       },
     ) =>
       requestJson<{ ok: boolean }>(`/api/admin/users/${id}`, {
@@ -216,6 +224,33 @@ export function createAdminApi(token: string | null) {
         { headers: authHeader },
       );
     },
+    listDateLotteries: (year: number) =>
+      requestJson<{
+        dates: Array<{
+          checkin_iso: string;
+          checkin_jalali: string;
+          applicant_count: number;
+          applicants: Array<{
+            id: number;
+            tracking_code: string;
+            full_name: string;
+            personnel_code: string;
+            province: string;
+            department: string;
+            guests_count: number;
+            companion_names: string;
+            notes: string;
+            villa_name: string;
+          }>;
+        }>;
+      }>(`/api/admin/lotteries?year=${year}`, { headers: authHeader }),
+    drawDateLottery: (checkinIso: string) =>
+      requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(`/api/admin/lotteries/${encodeURIComponent(checkinIso)}/draw`, { method: 'POST', headers: authHeader }),
+    selectDateLotteryWinner: (checkinIso: string, winnerId: number) =>
+      requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(
+        `/api/admin/lotteries/${encodeURIComponent(checkinIso)}/select`,
+        { method: 'POST', headers: authHeader, body: JSON.stringify({ winner_id: winnerId }) },
+      ),
     updateBookingStatus: (id: number, status: BookingStatus, cancel_reason?: string) =>
       requestJson<{ ok: boolean }>(`/api/admin/bookings/${id}/status`, {
         method: 'PATCH',
@@ -323,6 +358,9 @@ export function createAdminApi(token: string | null) {
       subtitle: string;
       address: string;
       distance_to_haram: string;
+      location_url?: string;
+      latitude?: number | null;
+      longitude?: number | null;
       capacity: number;
       bedrooms: number;
       area_sqm: number;
@@ -342,6 +380,9 @@ export function createAdminApi(token: string | null) {
         subtitle: string;
         address: string;
         distance_to_haram: string;
+        location_url?: string;
+        latitude?: number | null;
+        longitude?: number | null;
         capacity: number;
         bedrooms: number;
         area_sqm: number;
@@ -356,7 +397,7 @@ export function createAdminApi(token: string | null) {
         headers: authHeader,
         body: JSON.stringify(payload),
       }),
-    uploadImage: async (file: File): Promise<{ url: string }> => {
+    uploadImage: async (file: File, scope: 'content' | 'villa' = 'content'): Promise<{ url: string }> => {
       const dataBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
@@ -366,7 +407,7 @@ export function createAdminApi(token: string | null) {
       return requestJson<{ url: string }>('/api/admin/upload-image', {
         method: 'POST',
         headers: authHeader,
-        body: JSON.stringify({ dataBase64 }),
+        body: JSON.stringify({ dataBase64, scope }),
       });
     },
     listExceptions: (year?: number) =>

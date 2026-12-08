@@ -15,6 +15,13 @@ interface TrackingSectionProps {
   settings: SystemSettings;
 }
 
+function fillTrackingTemplate(template: string, values: Record<string, string>): string {
+  return Object.entries(values).reduce(
+    (result, [key, value]) => result.replaceAll(`{${key}}`, value),
+    template,
+  );
+}
+
 export function TrackingSection({ settings }: TrackingSectionProps) {
   const [nationalId, setNationalId] = useState('');
   const [trackingCode, setTrackingCode] = useState('');
@@ -41,7 +48,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
 
     const nid = normalizeNationalId(nationalId);
     if (!isValidIranianNationalId(nid)) {
-      setError('لطفاً کد ملی ۱۰ رقمی معتبر وارد کنید.');
+      setError(settings.site_content.tracking_error_invalid_national_id);
       return;
     }
 
@@ -57,7 +64,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
     } catch (err: any) {
       setResults([]);
       setQuotaSummary(null);
-      setError(err?.message || 'رزروی یافت نشد.');
+      setError(err?.message || settings.site_content.tracking_error_not_found);
     } finally {
       setLoading(false);
     }
@@ -68,7 +75,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
     if (!mobileNormalized || !isValidIranianMobile(mobileNormalized)) {
       setInlineCancelMobileFor(booking.tracking_code);
       setError(
-        'برای تایید هویت و لغو آنلاین، شماره همراه ۱۱ رقمی ثبت‌شده هنگام رزرو را وارد کنید.',
+        settings.site_content.tracking_mobile_verification_hint,
       );
       return;
     }
@@ -80,10 +87,10 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
         national_id: normalizeNationalId(nationalId),
         tracking_code: booking.tracking_code,
         mobile: mobileNormalized,
-        reason: 'انصراف توسط همکار از طریق سامانه پیگیری',
+        reason: settings.site_content.tracking_self_cancel_reason,
       });
       setCancelMessage(
-        `رزرو ${booking.tracking_code} با موفقیت لغو شد و سهمیه سالانه شما آزاد گردید.`,
+        fillTrackingTemplate(settings.site_content.tracking_cancel_success_template, { code: booking.tracking_code }),
       );
       setInlineCancelMobileFor(null);
       setInlineCancelMobileValue('');
@@ -93,7 +100,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
             ? {
                 ...item,
                 status: 'cancelled',
-                cancel_reason: 'انصراف توسط همکار از طریق سامانه پیگیری',
+                cancel_reason: settings.site_content.tracking_self_cancel_reason,
               }
             : item,
         ),
@@ -108,17 +115,17 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
           : q,
       );
     } catch (err: any) {
-      setError(err?.message || 'امکان لغو این رزرو وجود ندارد.');
+      setError(err?.message || settings.site_content.tracking_cancel_error);
     } finally {
       setCancellingCode(null);
     }
   }
 
   return (
-    <section id="tracking-section" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+    <section id="tracking-section" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5">
-          <p className="text-sm font-medium text-[#0E6B74]">
+          <p className="text-sm font-medium text-[#287A4B]">
             {settings.site_content.tracking_section_kicker}
           </p>
           <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-[#1C1917]">
@@ -129,53 +136,52 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
           </p>
           {settings.allow_self_cancel && (
             <p className="mt-3 text-xs text-[#57534E]">
-              امکان لغو آنلاین و آزادسازی سهمیه سالانه تا{' '}
-              {toPersianDigits(settings.self_cancel_deadline_days)} روز پیش از تاریخ ورود فعال است.
+              {fillTrackingTemplate(settings.site_content.tracking_cancel_deadline_template, { days: toPersianDigits(settings.self_cancel_deadline_days) })}
             </p>
           )}
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6">
+        <div className="lg:col-span-7 bg-white/95 border border-[#DCE9DE] rounded-2xl p-6 sm:p-7 shadow-[0_18px_48px_rgba(28,74,42,0.09)]">
           <form onSubmit={handleSearch} className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                کد ملی *
+                {settings.site_content.tracking_national_id_label} *
               </label>
               <input
                 type="text"
                 dir="ltr"
                 value={nationalId}
                 onChange={(e) => setNationalId(e.target.value)}
-                placeholder="0012345678"
-                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                placeholder={settings.site_content.tracking_national_id_placeholder}
+                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                 required
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                کد رهگیری
+                {settings.site_content.tracking_code_label}
               </label>
               <input
                 type="text"
                 dir="ltr"
                 value={trackingCode}
                 onChange={(e) => setTrackingCode(e.target.value)}
-                placeholder="MSH-1405-..."
-                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                placeholder={settings.site_content.tracking_code_placeholder}
+                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                شماره همراه ثبت‌شده *
+                {settings.site_content.tracking_mobile_label} *
               </label>
               <input
                 type="tel"
                 dir="ltr"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
-                placeholder="0912..."
+                placeholder={settings.site_content.tracking_mobile_placeholder}
                 required
-                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
+                className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
               />
             </div>
 
@@ -183,11 +189,11 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-bold text-white bg-gradient-to-l from-[#1D6039] to-[#328451] rounded-xl shadow-md hover:-translate-y-0.5 hover:shadow-lg transition-all cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>
-                  {loading ? 'در حال جستجو...' : settings.site_content.tracking_submit_label}
+                  {loading ? settings.site_content.tracking_search_loading_label : settings.site_content.tracking_submit_label}
                 </span>
               </button>
             </div>
@@ -210,22 +216,20 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
           {quotaSummary && (
             <div className="mt-4 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[#57534E]">
-                وضعیت سهمیه سال{' '}
+                {settings.site_content.tracking_quota_status_label}{' '}
                 <strong className="text-[#1C1917] tabular-nums">
                   {toPersianDigits(quotaSummary.jalali_year)}
                 </strong>
                 :
               </span>
               <span className="font-semibold text-[#1C1917] tabular-nums">
-                مصرف‌شده: {toPersianDigits(quotaSummary.used)} از{' '}
-                {toPersianDigits(quotaSummary.allowed)} نوبت · باقیمانده:{' '}
-                <span
-                  className={
-                    quotaSummary.remaining > 0 ? 'text-[#15803D]' : 'text-[#B91C1C]'
-                  }
-                >
-                  {toPersianDigits(quotaSummary.remaining)} نوبت
-                </span>
+                {fillTrackingTemplate(settings.site_content.tracking_quota_summary_template, {
+                  used_label: settings.site_content.tracking_quota_used_label,
+                  used: toPersianDigits(quotaSummary.used),
+                  allowed: toPersianDigits(quotaSummary.allowed),
+                  remaining_label: settings.site_content.tracking_quota_remaining_label,
+                  remaining: toPersianDigits(quotaSummary.remaining),
+                })}
               </span>
             </div>
           )}
@@ -242,7 +246,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-3 text-sm">
-                        <span className="font-code font-bold text-[#0E6B74]">
+                        <span className="font-code font-bold text-[#287A4B]">
                           {b.tracking_code}
                         </span>
                         <span aria-hidden="true" className="text-[#A8A29E]">
@@ -259,35 +263,44 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#57534E]">
                       <div>
-                        <span>ورود: </span>
+                        <span>{settings.site_content.tracking_checkin_label} </span>
                         <strong className="text-[#1C1917] tabular-nums">
                           {formatJalaliReadable(b.checkin_jalali, true)} ({b.checkin_time})
                         </strong>
                       </div>
                       <div>
-                        <span>خروج: </span>
+                        <span>{settings.site_content.tracking_checkout_label} </span>
                         <strong className="text-[#1C1917] tabular-nums">
                           {formatJalaliReadable(b.checkout_jalali, true)} ({b.checkout_time})
                         </strong>
                       </div>
                       <div>
-                        <span>مدت و نفرات: </span>
+                        <span>{settings.site_content.tracking_duration_guests_label} </span>
                         <strong className="text-[#1C1917] tabular-nums">
-                          {toPersianDigits(b.nights)} شب · {toPersianDigits(b.guests_count)} نفر
+                          {toPersianDigits(b.nights)} {settings.site_content.booking_nights_unit} · {toPersianDigits(b.guests_count)} {settings.site_content.booking_guest_unit}
                         </strong>
                       </div>
                     </div>
 
-                    <p className="text-xs text-[#57534E]">نشانی: {b.villa_address}</p>
+                    <p className="text-xs text-[#57534E]">{settings.site_content.tracking_address_label} {b.villa_address}</p>
+
+                    {b.status === 'lottery_pending' && (
+                      <p className="text-xs leading-6 text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded px-3 py-2">
+                        درخواست شما ثبت شده و در انتظار بسته‌شدن ثبت‌نام این تاریخ و اعلام نتیجه قرعه‌کشی است.
+                      </p>
+                    )}
 
                     {(b.status === 'cancelled' || b.status === 'rejected') && b.cancel_reason && (
                       <p className="text-xs text-[#9F1239] bg-white border border-[#FECDD3] rounded px-3 py-2">
-                        دلیل {b.status === 'rejected' ? 'رد درخواست' : 'لغو'}: {b.cancel_reason}
+                        {fillTrackingTemplate(settings.site_content.tracking_cancel_reason_template, {
+                          status: b.status === 'rejected' ? settings.site_content.tracking_rejected_label : settings.site_content.tracking_cancelled_label,
+                          reason: b.cancel_reason,
+                        })}
                       </p>
                     )}
 
                     {settings.allow_self_cancel &&
-                      (b.status === 'confirmed' || b.status === 'pending') && (
+                      (b.status === 'confirmed' || b.status === 'pending' || b.status === 'lottery_pending') && (
                         <div className="pt-2 space-y-2">
                           {showingInlineMobile && (
                             <div className="flex flex-wrap items-center justify-end gap-2 bg-white border border-[#FECACA] rounded-lg p-2.5">
@@ -296,7 +309,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                                 dir="ltr"
                                 value={inlineCancelMobileValue}
                                 onChange={(e) => setInlineCancelMobileValue(e.target.value)}
-                                placeholder="09123456789"
+                                placeholder={settings.site_content.tracking_mobile_placeholder}
                                 className="px-2.5 py-1.5 text-xs font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded"
                               />
                               <button
@@ -305,7 +318,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                                 onClick={() => handleSelfCancel(b, inlineCancelMobileValue)}
                                 className="px-3 py-1.5 text-xs font-semibold text-white bg-[#B91C1C] rounded hover:bg-[#991B1B] cursor-pointer"
                               >
-                                تایید و لغو نهایی
+                                {settings.site_content.tracking_cancel_confirm_label}
                               </button>
                             </div>
                           )}
@@ -326,8 +339,8 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                               <XCircle className="w-3.5 h-3.5" />
                               <span>
                                 {cancellingCode === b.tracking_code
-                                  ? 'در حال لغو...'
-                                  : 'لغو رزرو و آزادسازی سهمیه'}
+                                  ? settings.site_content.tracking_cancel_loading_label
+                                  : settings.site_content.tracking_cancel_button_label}
                               </span>
                             </button>
                           </div>

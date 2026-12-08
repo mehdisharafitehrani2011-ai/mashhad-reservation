@@ -69,6 +69,92 @@ interface AdminPanelProps {
   onGlobalDataRefresh: () => Promise<void>;
 }
 
+const ADMIN_PERMISSION_OPTIONS = [
+  ['overview.view', 'مشاهده داشبورد'], ['bookings.view', 'مشاهده رزروها'],
+  ['bookings.create', 'ثبت رزرو'], ['bookings.update', 'ویرایش رزرو'],
+  ['employees.view', 'مشاهده همکاران'], ['employees.update', 'مدیریت همکاران'],
+  ['exceptions.view', 'مشاهده سهمیه‌های ویژه'], ['exceptions.update', 'مدیریت سهمیه‌های ویژه'],
+  ['content.view', 'مشاهده محتوای سایت'], ['content.update', 'ویرایش محتوای سایت'],
+  ['settings.view', 'مشاهده تنظیمات'], ['settings.update', 'ویرایش تنظیمات'],
+  ['villas.view', 'مشاهده اقامتگاه‌ها'], ['villas.update', 'مدیریت اقامتگاه‌ها'],
+  ['blackouts.view', 'مشاهده تاریخ‌های مسدود'], ['blackouts.update', 'مدیریت تاریخ‌های مسدود'],
+  ['exports.xlsx', 'دریافت خروجی اکسل'], ['exports.data', 'دریافت پشتیبان اطلاعات'],
+  ['exports.project', 'دانلود سورس کامل پروژه'], ['exports.restore', 'بازیابی نسخه پشتیبان'],
+  ['users.manage', 'مدیریت کاربران و نقش‌ها'], ['security.view', 'گزارش امنیت'],
+] as const;
+
+type SiteContentTextKey = Exclude<keyof SystemSettings['site_content'], 'rules_items'>;
+
+const EXTRA_SITE_CONTENT_FIELDS: Array<[SiteContentTextKey, string]> = [
+  ['navbar_admin_mode_label', 'عنوان سربرگ پنل مدیریت'],
+  ['navbar_menu_aria_label', 'متن دسترس‌پذیری منوی موبایل'],
+  ['navbar_back_to_booking_label', 'متن بازگشت از مدیریت به رزرو'],
+  ['navbar_header_image_placeholder', 'متن جایگزین تصویر سربرگ'],
+  ['navbar_logo_alt', 'توضیح جایگزین آرم سازمان'],
+  ['navbar_header_image_alt', 'توضیح جایگزین تصویر سربرگ'],
+  ['villa_photo_exterior_alt_template', 'توضیح تصویر نمای بیرونی (متغیر: {villa})'],
+  ['villa_photo_living_alt_template', 'توضیح تصویر سالن پذیرایی (متغیر: {villa})'],
+  ['villa_photo_bedroom_alt_template', 'توضیح تصویر اتاق خواب (متغیر: {villa})'],
+  ['villa_capacity_value_template', 'قالب نمایش ظرفیت (متغیر: {capacity})'],
+  ['villa_bedrooms_value_template', 'قالب نمایش تعداد خواب (متغیر: {bedrooms})'],
+  ['villa_area_unit', 'واحد نمایش زیربنا'],
+  ['booking_optional_label', 'برچسب فیلد اختیاری'],
+  ['booking_quota_policy_description', 'توضیح سیاست سهمیه در فرم رزرو'],
+  ['booking_national_id_invalid_hint', 'پیام خطای ساختار کد ملی'],
+  ['booking_time_prefix', 'پیشوند نمایش ساعت در رسید'],
+  ['booking_no_province_option_label', 'گزینه بدون انتخاب استان'],
+  ['booking_max_guests_template', 'قالب حداکثر نفرات (متغیر: {capacity})'],
+  ['booking_guest_unit', 'واحد تعداد نفرات'],
+  ['booking_nights_unit', 'واحد تعداد شب'],
+  ['booking_calendar_today_label', 'متن دسترس‌پذیری روز جاری'],
+  ['booking_calendar_previous_month_aria', 'متن دسترس‌پذیری ماه قبل'],
+  ['booking_calendar_next_month_aria', 'متن دسترس‌پذیری ماه بعد'],
+  ['booking_submit_loading_label', 'متن هنگام ثبت رزرو'],
+  ['booking_submit_select_date_hint', 'راهنمای انتخاب تاریخ پیش از ثبت'],
+  ['booking_error_select_date', 'خطای انتخاب‌نکردن تاریخ ورود'],
+  ['booking_error_full_name', 'خطای نام و نام خانوادگی'],
+  ['booking_error_national_id', 'خطای کد ملی'],
+  ['booking_error_personnel_code', 'خطای کد پرسنلی'],
+  ['booking_error_mobile', 'خطای شماره همراه'],
+  ['booking_error_department', 'خطای واحد یا اداره کل'],
+  ['booking_error_generic', 'پیام عمومی خطای رزرو'],
+  ['booking_error_quota_nid', 'خطای کد ملی هنگام استعلام سهمیه'],
+  ['booking_success_quota_template', 'پیام موفق استعلام سهمیه (متغیر: {year})'],
+  ['booking_error_min_advance_template', 'خطای حداقل فاصله تا ورود (متغیر: {days})'],
+  ['booking_error_horizon_template', 'خطای افق تقویم (متغیر: {days})'],
+  ['booking_error_blackout_reason_template', 'خطای تداخل با مسدودی (متغیر: {reason})'],
+  ['booking_error_blackout_generic', 'خطای روز مسدود مدیریتی'],
+  ['booking_error_overlap_template', 'خطای تداخل رزرو (متغیر: {nights})'],
+  ['tracking_national_id_label', 'عنوان کد ملی در پیگیری'],
+  ['tracking_national_id_placeholder', 'جای‌نگهدار کد ملی در پیگیری'],
+  ['tracking_code_label', 'عنوان کد رهگیری'],
+  ['tracking_code_placeholder', 'جای‌نگهدار کد رهگیری'],
+  ['tracking_mobile_label', 'عنوان شماره همراه در پیگیری'],
+  ['tracking_mobile_placeholder', 'جای‌نگهدار شماره همراه در پیگیری'],
+  ['tracking_search_loading_label', 'متن هنگام جستجوی رزرو'],
+  ['tracking_mobile_verification_hint', 'راهنمای احراز هویت برای لغو'],
+  ['tracking_cancel_deadline_template', 'مهلت لغو آنلاین (متغیر: {days})'],
+  ['tracking_quota_status_label', 'عنوان وضعیت سهمیه'],
+  ['tracking_quota_used_label', 'عنوان سهمیه مصرف‌شده'],
+  ['tracking_quota_remaining_label', 'عنوان سهمیه باقیمانده'],
+  ['tracking_quota_summary_template', 'قالب خلاصه سهمیه (متغیرهای مقدار مصرف‌شده، مجاز و باقیمانده)'],
+  ['tracking_checkin_label', 'عنوان تاریخ ورود در پیگیری'],
+  ['tracking_checkout_label', 'عنوان تاریخ خروج در پیگیری'],
+  ['tracking_duration_guests_label', 'عنوان مدت و نفرات در پیگیری'],
+  ['tracking_address_label', 'عنوان نشانی اقامتگاه در پیگیری'],
+  ['tracking_cancel_reason_template', 'قالب نمایش دلیل لغو یا رد (متغیرها: {status} و {reason})'],
+  ['tracking_self_cancel_reason', 'دلیل پیش‌فرض لغو توسط همکار'],
+  ['tracking_rejected_label', 'عنوان وضعیت رد درخواست'],
+  ['tracking_cancelled_label', 'عنوان وضعیت لغوشده'],
+  ['tracking_cancel_confirm_label', 'متن تایید لغو نهایی'],
+  ['tracking_cancel_loading_label', 'متن هنگام لغو رزرو'],
+  ['tracking_cancel_button_label', 'متن دکمه لغو رزرو'],
+  ['tracking_cancel_error', 'پیام عمومی خطای لغو'],
+  ['tracking_cancel_success_template', 'پیام موفق لغو (متغیر: {code})'],
+  ['tracking_error_invalid_national_id', 'خطای کد ملی در پیگیری'],
+  ['tracking_error_not_found', 'پیام پیدا نشدن رزرو'],
+];
+
 type AdminTab =
   | 'overview'
   | 'bookings'
@@ -110,6 +196,10 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
+  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
+  const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
+  const [lotteryDrawingDate, setLotteryDrawingDate] = useState<string | null>(null);
+  const [lotteryResultMsg, setLotteryResultMsg] = useState<string | null>(null);
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState<string>('all');
   const [bookingProvinceFilter, setBookingProvinceFilter] = useState<string>('all');
@@ -159,6 +249,9 @@ export function AdminPanel({
     subtitle: '',
     address: '',
     distance_to_haram: '',
+    location_url: '',
+    latitude: '' as number | '',
+    longitude: '' as number | '',
     capacity: 6,
     bedrooms: 2,
     area_sqm: 160,
@@ -172,6 +265,9 @@ export function AdminPanel({
     subtitle: string;
     address: string;
     distance_to_haram: string;
+    location_url: string;
+    latitude: number | '';
+    longitude: number | '';
     capacity: number;
     bedrooms: number;
     area_sqm: number;
@@ -222,11 +318,13 @@ export function AdminPanel({
     full_name: string;
     role: AdminRole;
     password: string;
+    permissions: string[];
   }>({
     username: '',
     full_name: '',
     role: 'operator',
     password: '',
+    permissions: ['overview.view', 'bookings.view', 'bookings.create'],
   });
   const [resetPwdUserId, setResetPwdUserId] = useState<number | null>(null);
   const [resetPwdValue, setResetPwdValue] = useState('');
@@ -273,9 +371,30 @@ export function AdminPanel({
   }, [token, api, onAuthToken]);
 
   const role: AdminRole = adminUser?.role ?? 'super_admin';
-  const canManageBookings = role === 'super_admin' || role === 'manager' || role === 'operator';
-  const canManageContentAndSettings = role === 'super_admin' || role === 'manager';
-  const canManageUsersAndRestore = role === 'super_admin';
+  const hasPermission = (permission: string) => Boolean(adminUser?.isOwner || adminUser?.permissions?.includes('*') || adminUser?.permissions?.includes(permission));
+  const canManageBookings = hasPermission('bookings.view');
+  const canManageContentAndSettings = hasPermission('content.view') || hasPermission('content.update') || hasPermission('settings.view') || hasPermission('settings.update');
+  const canManageUsersAndRestore = hasPermission('users.manage');
+  const canViewExports = hasPermission('exports.data') || hasPermission('exports.project') || hasPermission('exports.xlsx');
+
+  useEffect(() => {
+    if (!adminUser) return;
+    const available: Array<[AdminTab, string[]]> = [
+      ['overview', ['overview.view']],
+      ['bookings', ['bookings.view', 'bookings.update']],
+      ['employees', ['employees.view', 'employees.update']],
+      ['exceptions', ['exceptions.view', 'exceptions.update']],
+      ['cms', ['content.view', 'content.update']],
+      ['settings', ['settings.view', 'settings.update']],
+      ['blackouts', ['blackouts.view', 'blackouts.update']],
+      ['villas', ['villas.view', 'villas.update']],
+      ['users', ['users.manage']],
+      ['exports', ['exports.data', 'exports.project', 'exports.xlsx', 'exports.restore']],
+      ['security', ['security.view']],
+    ];
+    const first = available.find(([, permissions]) => permissions.some(hasPermission));
+    if (first) setActiveTab(first[0]);
+  }, [adminUser?.userId]);
 
   const loadTabData = useCallback(async () => {
     if (!token) return;
@@ -285,7 +404,7 @@ export function AdminPanel({
         const data = await api.overview(selectedYear);
         setStats(data);
       } else if (activeTab === 'bookings') {
-        const [bRes, vRes] = await Promise.all([
+        const [bRes, vRes, lRes] = await Promise.all([
           api.listBookings({
             year: selectedYear,
             status: bookingStatusFilter,
@@ -293,15 +412,32 @@ export function AdminPanel({
             province: bookingProvinceFilter !== 'all' ? bookingProvinceFilter : undefined,
             search: bookingSearch,
           }),
-          api.listVillas(),
+          hasPermission('villas.view') || hasPermission('villas.update')
+            ? api.listVillas()
+            : Promise.resolve({ villas: [] as Villa[] }),
+          api.listDateLotteries(selectedYear),
         ]);
         setBookings(bRes.bookings);
         setVillas(vRes.villas);
+        setLotteryDates(lRes.dates);
+        setLotteryWinnerSelections((previous) => Object.fromEntries(
+          lRes.dates.map((item) => [
+            item.checkin_iso,
+            previous[item.checkin_iso] && item.applicants.some((a) => String(a.id) === previous[item.checkin_iso])
+              ? previous[item.checkin_iso]
+              : String(item.applicants[0]?.id ?? ''),
+          ]),
+        ));
       } else if (activeTab === 'settings' || activeTab === 'cms') {
         const res = await api.getSettings();
         setSettingsForm(res.settings);
       } else if (activeTab === 'blackouts') {
-        const [bRes, vRes] = await Promise.all([api.listBlackouts(), api.listVillas()]);
+        const [bRes, vRes] = await Promise.all([
+          api.listBlackouts(),
+          hasPermission('villas.view') || hasPermission('villas.update')
+            ? api.listVillas()
+            : Promise.resolve({ villas: [] as Villa[] }),
+        ]);
         setBlackouts(bRes.blackouts);
         setVillas(vRes.villas);
       } else if (activeTab === 'employees') {
@@ -336,6 +472,7 @@ export function AdminPanel({
     bookingVillaFilter,
     bookingSearch,
     empSearch,
+    adminUser,
     api,
     onAuthToken,
   ]);
@@ -371,6 +508,48 @@ export function AdminPanel({
       setAuthError(err?.message || 'خطا در احراز هویت');
     } finally {
       setAuthSubmitting(false);
+    }
+  }
+
+  async function handleDateLotteryDraw(checkinIso: string) {
+    setActionError(null);
+    setLotteryResultMsg(null);
+    setLotteryDrawingDate(checkinIso);
+    try {
+      const result = await api.drawDateLottery(checkinIso);
+      setLotteryResultMsg(
+        result.applicant_count === 1
+          ? `ثبت‌نام تاریخ با یک متقاضی بسته شد و درخواست ${result.winner.full_name} به‌صورت خودکار تأیید شد.`
+          : `قرعه‌کشی با موفقیت انجام شد؛ ${result.winner.full_name} برنده شد و رزرو او تأیید شد. سایر درخواست‌ها رد شدند.`,
+      );
+      await loadTabData();
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در انجام قرعه‌کشی');
+    } finally {
+      setLotteryDrawingDate(null);
+    }
+  }
+
+  async function handleManualDateLotterySelection(checkinIso: string) {
+    const winnerId = Number(lotteryWinnerSelections[checkinIso]);
+    if (!Number.isInteger(winnerId) || winnerId <= 0) {
+      setActionError('ابتدا متقاضی موردنظر را برای انتخاب دستی مشخص کنید.');
+      return;
+    }
+    const selected = lotteryDates.find((item) => item.checkin_iso === checkinIso)
+      ?.applicants.find((applicant) => applicant.id === winnerId);
+    if (!selected || !window.confirm(`انتخاب دستی «${selected.full_name}» به‌عنوان برنده این تاریخ و رد سایر متقاضیان را تأیید می‌کنید؟`)) return;
+    setActionError(null);
+    setLotteryResultMsg(null);
+    setLotteryDrawingDate(checkinIso);
+    try {
+      const result = await api.selectDateLotteryWinner(checkinIso, winnerId);
+      setLotteryResultMsg(`انتخاب دستی مدیر ثبت شد؛ ${result.winner.full_name} تأیید شد و سایر درخواست‌های این تاریخ رد شدند.`);
+      await loadTabData();
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در ثبت انتخاب دستی');
+    } finally {
+      setLotteryDrawingDate(null);
     }
   }
 
@@ -412,12 +591,13 @@ export function AdminPanel({
     targetKey: string,
     file: File | undefined,
     onSuccess: (url: string) => void,
+    scope: 'content' | 'villa' = 'content',
   ) {
     if (!file) return;
     setUploadingTarget(targetKey);
     setActionError(null);
     try {
-      const res = await api.uploadImage(file);
+      const res = await api.uploadImage(file, scope);
       onSuccess(res.url);
     } catch (err: any) {
       setActionError(err?.message || 'خطا در بارگذاری تصویر');
@@ -546,13 +726,16 @@ export function AdminPanel({
     e.preventDefault();
     setActionError(null);
     try {
-      const galleryClean = newVilla.gallery.map((g) => g.trim()).filter(Boolean);
+      const galleryClean = newVilla.gallery.map((g) => g.trim());
       const primaryImg = newVilla.image_url.trim() || galleryClean[0] || '';
       await api.createVilla({
         name: newVilla.name,
         subtitle: newVilla.subtitle,
         address: newVilla.address,
         distance_to_haram: newVilla.distance_to_haram,
+        location_url: newVilla.location_url,
+        latitude: newVilla.latitude === '' ? null : Number(newVilla.latitude),
+        longitude: newVilla.longitude === '' ? null : Number(newVilla.longitude),
         capacity: Number(newVilla.capacity),
         bedrooms: Number(newVilla.bedrooms),
         area_sqm: Number(newVilla.area_sqm),
@@ -561,13 +744,16 @@ export function AdminPanel({
           .map((s) => s.trim())
           .filter(Boolean),
         image_url: primaryImg,
-        gallery: galleryClean.length > 0 ? galleryClean : primaryImg ? [primaryImg] : [],
+        gallery: galleryClean,
       });
       setNewVilla({
         name: '',
         subtitle: '',
         address: '',
         distance_to_haram: '',
+        location_url: '',
+        latitude: '',
+        longitude: '',
         capacity: 6,
         bedrooms: 2,
         area_sqm: 160,
@@ -587,13 +773,16 @@ export function AdminPanel({
     if (!editingVilla) return;
     setActionError(null);
     try {
-      const galleryClean = editingVilla.gallery.map((g) => g.trim()).filter(Boolean);
+      const galleryClean = editingVilla.gallery.map((g) => g.trim());
       const primaryImg = editingVilla.image_url.trim() || galleryClean[0] || '';
       await api.updateVilla(editingVilla.id, {
         name: editingVilla.name,
         subtitle: editingVilla.subtitle,
         address: editingVilla.address,
         distance_to_haram: editingVilla.distance_to_haram,
+        location_url: editingVilla.location_url,
+        latitude: editingVilla.latitude === '' ? null : Number(editingVilla.latitude),
+        longitude: editingVilla.longitude === '' ? null : Number(editingVilla.longitude),
         capacity: editingVilla.capacity,
         bedrooms: editingVilla.bedrooms,
         area_sqm: editingVilla.area_sqm,
@@ -602,7 +791,7 @@ export function AdminPanel({
           .map((s) => s.trim())
           .filter(Boolean),
         image_url: primaryImg,
-        gallery: galleryClean.length > 0 ? galleryClean : primaryImg ? [primaryImg] : [],
+        gallery: galleryClean,
       });
       setEditingVilla(null);
       await loadTabData();
@@ -763,8 +952,9 @@ export function AdminPanel({
         full_name: newUserForm.full_name.trim(),
         role: newUserForm.role,
         password: newUserForm.password,
+        permissions: newUserForm.permissions,
       });
-      setNewUserForm({ username: '', full_name: '', role: 'operator', password: '' });
+      setNewUserForm({ username: '', full_name: '', role: 'operator', password: '', permissions: ['overview.view', 'bookings.view', 'bookings.create'] });
       await loadTabData();
     } catch (err: any) {
       setActionError(err?.message || 'خطا در ایجاد کاربر جدید');
@@ -881,77 +1071,52 @@ export function AdminPanel({
   }
 
   const navItems: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: 'داشبورد و آمار', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'bookings', label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> },
-    { id: 'employees', label: 'همکاران و اکسل گروهی', icon: <Users className="w-4 h-4" /> },
-    { id: 'exceptions', label: 'استثناهای سهمیه', icon: <ShieldAlert className="w-4 h-4" /> },
-    ...(canManageContentAndSettings
-      ? [
-          {
-            id: 'cms' as AdminTab,
-            label: 'محتوا، متون و تصاویر',
-            icon: <FileText className="w-4 h-4" />,
-          },
-          {
-            id: 'settings' as AdminTab,
-            label: 'تنظیمات کل سیستم',
-            icon: <SettingsIcon className="w-4 h-4" />,
-          },
-          {
-            id: 'blackouts' as AdminTab,
-            label: 'مسدودسازی تاریخ‌ها',
-            icon: <CalendarOff className="w-4 h-4" />,
-          },
-          {
-            id: 'villas' as AdminTab,
-            label: 'مدیریت ویلاها و عکس‌ها',
-            icon: <Building2 className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    ...(canManageUsersAndRestore
-      ? [
-          {
-            id: 'users' as AdminTab,
-            label: 'کاربران و نقش‌ها',
-            icon: <UserCog className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    ...(role !== 'operator'
-      ? [
-          {
-            id: 'exports' as AdminTab,
-            label: 'پشتیبان و دانلود کل پروژه',
-            icon: <Archive className="w-4 h-4" />,
-          },
-        ]
-      : []),
-    { id: 'security', label: 'گزارش امنیت', icon: <ShieldCheck className="w-4 h-4" /> },
+    ...(hasPermission('overview.view') ? [{ id: 'overview' as AdminTab, label: 'داشبورد و آمار', icon: <BarChart3 className="w-4 h-4" /> }] : []),
+    ...(hasPermission('bookings.view') || hasPermission('bookings.update') ? [{ id: 'bookings' as AdminTab, label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> }] : []),
+    ...(hasPermission('employees.view') || hasPermission('employees.update') ? [{ id: 'employees' as AdminTab, label: 'همکاران و اکسل گروهی', icon: <Users className="w-4 h-4" /> }] : []),
+    ...(hasPermission('exceptions.view') || hasPermission('exceptions.update') ? [{ id: 'exceptions' as AdminTab, label: 'استثناهای سهمیه', icon: <ShieldAlert className="w-4 h-4" /> }] : []),
+    ...(hasPermission('content.view') || hasPermission('content.update') ? [{ id: 'cms' as AdminTab, label: 'محتوا، متون و تصاویر', icon: <FileText className="w-4 h-4" /> }] : []),
+    ...(hasPermission('settings.view') || hasPermission('settings.update') ? [{ id: 'settings' as AdminTab, label: 'تنظیمات کل سیستم', icon: <SettingsIcon className="w-4 h-4" /> }] : []),
+    ...(hasPermission('blackouts.view') || hasPermission('blackouts.update') ? [{ id: 'blackouts' as AdminTab, label: 'مسدودسازی تاریخ‌ها', icon: <CalendarOff className="w-4 h-4" /> }] : []),
+    ...(hasPermission('villas.view') || hasPermission('villas.update') ? [{ id: 'villas' as AdminTab, label: 'مدیریت ویلاها و عکس‌ها', icon: <Building2 className="w-4 h-4" /> }] : []),
+    ...(canManageUsersAndRestore ? [{ id: 'users' as AdminTab, label: 'کاربران و نقش‌ها', icon: <UserCog className="w-4 h-4" /> }] : []),
+    ...(canViewExports || hasPermission('exports.restore') ? [{ id: 'exports' as AdminTab, label: 'پشتیبان و دانلود کل پروژه', icon: <Archive className="w-4 h-4" /> }] : []),
+    ...(hasPermission('security.view') ? [{ id: 'security' as AdminTab, label: 'گزارش امنیت', icon: <ShieldCheck className="w-4 h-4" /> }] : []),
   ];
 
   const validPreviewCount = excelRows.filter((r) => r.clientValid).length;
   const invalidPreviewCount = excelRows.length - validPreviewCount;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+    <div className="admin-workspace mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Sidebar */}
         <aside className="lg:col-span-3 bg-white border border-[#E6E0D6] rounded-xl p-3 space-y-1">
           <div className="px-3 py-2.5 border-b border-[#E6E0D6] mb-2 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#1C1917]">بخش‌های مدیریت</span>
-              <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="text-xs font-semibold bg-[#FAF8F5] border border-[#E6E0D6] rounded px-2 py-1"
-              >
-                {[currentJalaliYear - 1, currentJalaliYear, currentJalaliYear + 1].map((y) => (
-                  <option key={y} value={y}>
-                    سال {toPersianDigits(y)}
-                  </option>
-                ))}
-              </select>
+              <label htmlFor="admin-report-year" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#42684A]">
+                سال گزارش
+                <input
+                id="admin-report-year"
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
+                key={selectedYear}
+                defaultValue={toPersianDigits(selectedYear)}
+                aria-label="سال گزارش"
+                onBlur={(e) => {
+                  const year = Number(normalizeDigits(e.currentTarget.value));
+                  if (Number.isInteger(year) && year >= 1380 && year <= 9998) {
+                    setSelectedYear(year);
+                  } else {
+                    e.currentTarget.value = toPersianDigits(selectedYear);
+                  }
+                }}
+                className="w-24 rounded-lg border border-[#BFD9C4] bg-[#F4F9F4] px-2 py-1 text-center text-xs font-extrabold tabular-nums text-[#244F35] focus:border-[#287A4B] focus:outline-none"
+                />
+              </label>
             </div>
             {adminUser && (
               <div className="text-[11px] bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-2.5 py-1.5 flex items-center justify-between">
@@ -970,7 +1135,7 @@ export function AdminPanel({
               onClick={() => setActiveTab(item.id)}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
                 activeTab === item.id
-                  ? 'bg-[#0E6B74] text-white'
+                  ? 'admin-nav-active bg-[#0E6B74] text-white'
                   : 'text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#1C1917]'
               }`}
             >
@@ -997,6 +1162,12 @@ export function AdminPanel({
             <div className="flex items-center gap-2 text-sm text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-4">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{actionError}</span>
+            </div>
+          )}
+          {lotteryResultMsg && (
+            <div className="flex items-center gap-2 text-sm text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl p-4">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{lotteryResultMsg}</span>
             </div>
           )}
 
@@ -1112,6 +1283,72 @@ export function AdminPanel({
                 </button>
               </div>
 
+              {lotteryDates.length > 0 && (
+                <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#92400E]">مدیریت متقاضیان و تعیین برنده هر تاریخ</h3>
+                    <p className="text-xs text-[#92400E] mt-1">همه متقاضیان یک تاریخ، بدون توجه به اقامتگاه انتخابی، در یک گروه قرار می‌گیرند. مدیر می‌تواند قرعه‌کشی تصادفی انجام دهد یا پس از بررسی شرایط، شخص موردنظر را دستی انتخاب کند.</p>
+                  </div>
+                  <div className="space-y-3">
+                    {lotteryDates.map((item) => (
+                      <div key={item.checkin_iso} className="rounded-lg bg-white border border-[#FDE68A] p-3 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-sm text-[#1C1917]">
+                            <strong>{formatJalaliReadable(item.checkin_jalali, true)}</strong>
+                            <span className="text-xs text-[#78716C] mr-2">{toPersianDigits(item.applicant_count)} متقاضی</span>
+                          </div>
+                          {hasPermission('bookings.update') && (
+                            <button
+                              type="button"
+                              disabled={lotteryDrawingDate !== null}
+                              onClick={() => handleDateLotteryDraw(item.checkin_iso)}
+                              className="px-3 py-2 text-xs font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
+                            >
+                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بستن ثبت‌نام و تأیید خودکار' : 'بستن ثبت‌نام و قرعه‌کشی تصادفی'}
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          {item.applicants.map((applicant) => (
+                            <div key={applicant.id} className="rounded-md border border-[#E7E5E4] bg-[#FAFAF9] p-2 text-xs text-[#44403C] space-y-1">
+                              <div className="font-bold text-[#1C1917]">{applicant.full_name} <span className="font-normal text-[#78716C]">({applicant.province})</span></div>
+                              <div>کد پرسنلی: {applicant.personnel_code || 'ثبت نشده'} | اقامتگاه: {applicant.villa_name}</div>
+                              <div>واحد: {applicant.department || 'ثبت نشده'} | تعداد همراهان: {toPersianDigits(applicant.guests_count)}</div>
+                              {applicant.companion_names && <div>اسامی همراهان: {applicant.companion_names}</div>}
+                              {applicant.notes && <div className="text-[#92400E]">توضیحات متقاضی: {applicant.notes}</div>}
+                              <div className="text-[#78716C]">کد رهگیری: {applicant.tracking_code}</div>
+                            </div>
+                          ))}
+                        </div>
+                        {hasPermission('bookings.update') && item.applicant_count > 1 && (
+                          <div className="flex flex-wrap items-center gap-2 border-t border-[#F2EFE9] pt-3">
+                            <label className="text-xs font-semibold text-[#44403C]">انتخاب دستی برنده:</label>
+                            <select
+                              value={lotteryWinnerSelections[item.checkin_iso] ?? ''}
+                              onChange={(e) => setLotteryWinnerSelections((previous) => ({ ...previous, [item.checkin_iso]: e.target.value }))}
+                              disabled={lotteryDrawingDate !== null}
+                              className="min-w-[220px] flex-1 px-3 py-2 text-xs bg-white border border-[#D6D3D1] rounded-lg"
+                            >
+                              {item.applicants.map((applicant) => (
+                                <option key={applicant.id} value={applicant.id}>{applicant.full_name} — {applicant.province} — {applicant.villa_name}</option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={lotteryDrawingDate !== null || !lotteryWinnerSelections[item.checkin_iso]}
+                              onClick={() => handleManualDateLotterySelection(item.checkin_iso)}
+                              className="px-3 py-2 text-xs font-bold text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                            >
+                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'تأیید انتخاب دستی مدیر'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <input
                   type="text"
@@ -1127,6 +1364,7 @@ export function AdminPanel({
                 >
                   <option value="all">همه وضعیت‌ها</option>
                   <option value="pending">در انتظار تایید</option>
+                  <option value="lottery_pending">در انتظار قرعه‌کشی</option>
                   <option value="confirmed">تایید شده</option>
                   <option value="checked_in">ورود انجام‌شده (مقیم)</option>
                   <option value="completed">اقامت تکمیل‌شده</option>
@@ -1525,6 +1763,18 @@ export function AdminPanel({
                     className="px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
                 </div>
+                <details className="rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">تعیین دسترسی‌های دقیق این کاربر</summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                    {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
+                      <label key={permission} className="flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={newUserForm.permissions.includes(permission)} onChange={(e) => setNewUserForm((prev) => ({ ...prev, permissions: e.target.checked ? [...prev.permissions, permission] : prev.permissions.filter((p) => p !== permission) }))} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#78716C] mt-2">دسترسی‌ها در سمت سرور نیز کنترل می‌شوند؛ مجوز دانلود سورس کامل جداگانه است.</p>
+                </details>
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -1863,8 +2113,10 @@ export function AdminPanel({
                     onChange={(e) =>
                       setSettingsForm({ ...settingsForm, support_phone: e.target.value })
                     }
+                    placeholder="۰۵۱-۳۲۲۰۰۰۰۰"
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
+                  <p className="mt-1 text-[11px] leading-5 text-[#6B806E]">ابتدا کد شهر، سپس خط تیره و بعد شماره تلفن را وارد کنید؛ نمونه: ۰۵۱-۳۲۲۰۰۰۰۰</p>
                 </div>
 
                 <div className="sm:col-span-2">
@@ -1939,12 +2191,12 @@ export function AdminPanel({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    افق تقویم باز (روز آینده)
+                    بازه مجاز رزرو از امروز (روز آینده)
                   </label>
                   <input
                     type="number"
                     min={7}
-                    max={730}
+                    max={3140000}
                     value={settingsForm.booking_horizon_days}
                     onChange={(e) =>
                       setSettingsForm({
@@ -1954,6 +2206,7 @@ export function AdminPanel({
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
+                  <p className="mt-1 text-[11px] leading-5 text-[#6B806E]">برای فعال شدن رزرو در سال‌های دورتر، تعداد روزهای این بازه را افزایش دهید. سال تقویم تا ۹۹۹۸ قابل انتخاب است؛ روزهای خارج از این بازه فقط برای مشاهده هستند و امکان ثبت رزرو ندارند.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
@@ -2050,7 +2303,6 @@ export function AdminPanel({
                   [
                     ['enforce_strict_mobile_uniqueness', 'کنترل یکتایی شماره همراه برای جلوگیری از رزرو تکراری'],
                     ['enforce_whitelist', 'فقط همکاران ثبت‌شده در فهرست پرسنلی مجاز به رزرو باشند'],
-                    ['auto_approve', 'تایید خودکار رزرو بلافاصله پس از ثبت'],
                     ['allow_custom_nights', 'اجازه انتخاب مدت اقامت متغیر توسط همکار'],
                     ['allow_same_day_turnover', 'تحویل به مهمان جدید در روز خروج مهمان قبلی'],
                     ['allow_self_cancel', 'اجازه لغو آنلاین رزرو توسط همکار'],
@@ -2282,6 +2534,47 @@ export function AdminPanel({
                   </div>
                 </div>
 
+                <div className="rounded-xl border border-[#CFE2D1] bg-gradient-to-l from-[#F0F7F1] via-white to-[#F8F5E9] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="block text-sm font-extrabold text-[#173D28]">خبر روان زیر سربرگ</label>
+                    <span className="rounded-full bg-[#E3F1E5] px-2.5 py-1 text-[10px] font-bold text-[#287A4B]">پیش‌نمایش زنده</span>
+                  </div>
+                  <p className="text-xs leading-6 text-[#617267]">هر اطلاعیه را در یک خط جداگانه بنویسید. اطلاعیه‌ها پشت سر هم و بدون مکث خالی بین آن‌ها نمایش داده می‌شوند. برای خاموش‌کردن نوار، همه متن‌ها را پاک کنید.</p>
+                  <textarea
+                    rows={4}
+                    maxLength={1200}
+                    value={settingsForm.site_content.news_ticker_text}
+                    onChange={(e) => updateSiteContent('news_ticker_text', e.target.value)}
+                    placeholder={"اطلاعیه اول\nاطلاعیه دوم\nاطلاعیه سوم"}
+                    className="w-full rounded-lg border border-[#D5E5D7] bg-white px-3 py-2.5 text-sm leading-7 text-[#173D28] outline-none transition focus:border-[#70A77B] focus:ring-2 focus:ring-[#70A77B]/15"
+                  />
+                  <div className="rounded-lg border border-[#DCE9DE] bg-white px-4 py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <label htmlFor="news-ticker-speed" className="text-sm font-bold text-[#173D28]">سرعت حرکت اطلاعیه</label>
+                      <span className="rounded-md bg-[#EAF4EC] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#236B40]">
+                        {toPersianDigits(settingsForm.site_content.news_ticker_speed ?? 5)} از ۱۰
+                      </span>
+                    </div>
+                    <input
+                      id="news-ticker-speed"
+                      type="range"
+                      min={1}
+                      max={10}
+                      step={1}
+                      value={settingsForm.site_content.news_ticker_speed ?? 5}
+                      onChange={(e) => updateSiteContent('news_ticker_speed', Number(e.target.value))}
+                      className="w-full cursor-pointer accent-[#287A4B]"
+                    />
+                    <div className="flex justify-between text-[11px] text-[#647568]">
+                      <span>آهسته‌تر</span>
+                      <span>سریع‌تر</span>
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[#1D6039] px-4 py-2.5 text-sm font-semibold text-white" dir="rtl">
+                    {settingsForm.site_content.news_ticker_text.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean).join('  ◆  ') || 'با خالی‌گذاشتن متن، نوار خبر در صفحه اصلی نمایش داده نمی‌شود.'}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">عنوان برند در نوار بالا</label>
@@ -2476,6 +2769,80 @@ export function AdminPanel({
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
                   </div>
+
+                  <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 border-t border-[#E6E0D6] pt-4">
+                    <div><label className="block text-xs font-semibold mb-1">عنوان فاصله و دسترسی</label><input value={settingsForm.site_content.villa_distance_label} onChange={(e) => updateSiteContent('villa_distance_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان ظرفیت</label><input value={settingsForm.site_content.villa_capacity_label} onChange={(e) => updateSiteContent('villa_capacity_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان تعداد خواب</label><input value={settingsForm.site_content.villa_bedrooms_label} onChange={(e) => updateSiteContent('villa_bedrooms_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان زیربنا</label><input value={settingsForm.site_content.villa_area_label} onChange={(e) => updateSiteContent('villa_area_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">متن پیوند نقشه</label><input value={settingsForm.site_content.villa_map_link_label} onChange={(e) => updateSiteContent('villa_map_link_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان بخش نقشه</label><input value={settingsForm.site_content.villa_map_section_title} onChange={(e) => updateSiteContent('villa_map_section_title', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">پیشوند سال صفحه اول</label><input value={settingsForm.site_content.hero_year_prefix} onChange={(e) => updateSiteContent('hero_year_prefix', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                  </div>
+                  <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[#E6E0D6] pt-4">
+                    <div><label className="block text-xs font-semibold mb-1">قالب مدت اقامت (متغیرها: {'{nights}'} و {'{days}'})</label><input value={settingsForm.site_content.booking_duration_template} onChange={(e) => updateSiteContent('booking_duration_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص مدت اقامت ( {'{nights}'} و {'{days}'} )</label><input value={settingsForm.site_content.kpi_1_value_template} onChange={(e) => updateSiteContent('kpi_1_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص سهمیه ( {'{quota}'} )</label><input value={settingsForm.site_content.kpi_2_value_template} onChange={(e) => updateSiteContent('kpi_2_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص ساعت ورود و خروج ( {'{checkin}'} و {'{checkout}'} )</label><input value={settingsForm.site_content.kpi_3_value_template} onChange={(e) => updateSiteContent('kpi_3_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص افق تقویم ( {'{days}'} )</label><input value={settingsForm.site_content.kpi_4_value_template} onChange={(e) => updateSiteContent('kpi_4_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                  </div>
+                  <div className="sm:col-span-3 border-t border-[#E6E0D6] pt-4">
+                    <h3 className="text-sm font-bold mb-3">متن‌های تقویم و فرم رزرو</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div><label className="block text-xs font-semibold mb-1">عنوان مدت اقامت</label><input value={settingsForm.site_content.calendar_duration_label} onChange={(e) => updateSiteContent('calendar_duration_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان سال</label><input value={settingsForm.site_content.calendar_year_label} onChange={(e) => updateSiteContent('calendar_year_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">پیام به‌روزرسانی تقویم</label><input value={settingsForm.site_content.calendar_loading_label} onChange={(e) => updateSiteContent('calendar_loading_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">وضعیت روز آزاد</label><input value={settingsForm.site_content.calendar_day_available_label} onChange={(e) => updateSiteContent('calendar_day_available_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">وضعیت روز مسدود</label><input value={settingsForm.site_content.calendar_day_blackout_label} onChange={(e) => updateSiteContent('calendar_day_blackout_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">وضعیت روز رزروشده</label><input value={settingsForm.site_content.calendar_day_occupied_label} onChange={(e) => updateSiteContent('calendar_day_occupied_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">برچسب روز ورود</label><input value={settingsForm.site_content.calendar_day_checkin_label} onChange={(e) => updateSiteContent('calendar_day_checkin_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">برچسب روز اقامت</label><input value={settingsForm.site_content.calendar_day_stay_label} onChange={(e) => updateSiteContent('calendar_day_stay_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">برچسب روز خروج</label><input value={settingsForm.site_content.calendar_day_checkout_label} onChange={(e) => updateSiteContent('calendar_day_checkout_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">راهنمای روز آزاد</label><input value={settingsForm.site_content.calendar_legend_available} onChange={(e) => updateSiteContent('calendar_legend_available', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">راهنمای ورود و اقامت</label><input value={settingsForm.site_content.calendar_legend_stay} onChange={(e) => updateSiteContent('calendar_legend_stay', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">راهنمای روز خروج</label><input value={settingsForm.site_content.calendar_legend_checkout} onChange={(e) => updateSiteContent('calendar_legend_checkout', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">راهنمای رزرو شده</label><input value={settingsForm.site_content.calendar_legend_occupied} onChange={(e) => updateSiteContent('calendar_legend_occupied', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">راهنمای مسدود مدیریتی</label><input value={settingsForm.site_content.calendar_legend_blackout} onChange={(e) => updateSiteContent('calendar_legend_blackout', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان بازه انتخاب‌شده</label><input value={settingsForm.site_content.calendar_selected_range_title} onChange={(e) => updateSiteContent('calendar_selected_range_title', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">پیشوند تاریخ ورود</label><input value={settingsForm.site_content.calendar_selected_checkin_prefix} onChange={(e) => updateSiteContent('calendar_selected_checkin_prefix', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">پیشوند تاریخ خروج</label><input value={settingsForm.site_content.calendar_selected_checkout_prefix} onChange={(e) => updateSiteContent('calendar_selected_checkout_prefix', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان کد ملی</label><input value={settingsForm.site_content.booking_national_id_label} onChange={(e) => updateSiteContent('booking_national_id_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان کد پرسنلی</label><input value={settingsForm.site_content.booking_personnel_code_label} onChange={(e) => updateSiteContent('booking_personnel_code_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان شماره همراه</label><input value={settingsForm.site_content.booking_mobile_label} onChange={(e) => updateSiteContent('booking_mobile_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان نام و نام خانوادگی</label><input value={settingsForm.site_content.booking_full_name_label} onChange={(e) => updateSiteContent('booking_full_name_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان استان</label><input value={settingsForm.site_content.booking_province_label} onChange={(e) => updateSiteContent('booking_province_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان تعداد نفرات</label><input value={settingsForm.site_content.booking_guest_count_label} onChange={(e) => updateSiteContent('booking_guest_count_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان واحد / اداره کل</label><input value={settingsForm.site_content.booking_department_label} onChange={(e) => updateSiteContent('booking_department_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان همراهان</label><input value={settingsForm.site_content.booking_companions_label} onChange={(e) => updateSiteContent('booking_companions_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان توضیحات</label><input value={settingsForm.site_content.booking_notes_label} onChange={(e) => updateSiteContent('booking_notes_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">دکمه استعلام سهمیه</label><input value={settingsForm.site_content.booking_verify_quota_label} onChange={(e) => updateSiteContent('booking_verify_quota_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">پیام هنگام استعلام</label><input value={settingsForm.site_content.booking_verifying_quota_label} onChange={(e) => updateSiteContent('booking_verifying_quota_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    </div>
+                  </div>
+                  <div className="sm:col-span-3 border-t border-[#E6E0D6] pt-4">
+                    <h3 className="text-sm font-bold mb-3">متن جای‌نگهدار فیلدها و رسید رزرو</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار کد ملی</label><input value={settingsForm.site_content.booking_national_id_placeholder} onChange={(e) => updateSiteContent('booking_national_id_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار کد پرسنلی</label><input value={settingsForm.site_content.booking_personnel_code_placeholder} onChange={(e) => updateSiteContent('booking_personnel_code_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار شماره همراه</label><input value={settingsForm.site_content.booking_mobile_placeholder} onChange={(e) => updateSiteContent('booking_mobile_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار نام همکار</label><input value={settingsForm.site_content.booking_full_name_placeholder} onChange={(e) => updateSiteContent('booking_full_name_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار واحد / اداره</label><input value={settingsForm.site_content.booking_department_placeholder} onChange={(e) => updateSiteContent('booking_department_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار همراهان</label><input value={settingsForm.site_content.booking_companions_placeholder} onChange={(e) => updateSiteContent('booking_companions_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">جای‌نگهدار توضیحات</label><input value={settingsForm.site_content.booking_notes_placeholder} onChange={(e) => updateSiteContent('booking_notes_placeholder', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">متن دکمه کپی</label><input value={settingsForm.site_content.receipt_copy_label} onChange={(e) => updateSiteContent('receipt_copy_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">پیام کپی موفق</label><input value={settingsForm.site_content.receipt_copied_label} onChange={(e) => updateSiteContent('receipt_copied_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">متن دکمه چاپ</label><input value={settingsForm.site_content.receipt_print_label} onChange={(e) => updateSiteContent('receipt_print_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان کد رهگیری</label><input value={settingsForm.site_content.receipt_tracking_code_label} onChange={(e) => updateSiteContent('receipt_tracking_code_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان اقامتگاه در رسید</label><input value={settingsForm.site_content.receipt_villa_label} onChange={(e) => updateSiteContent('receipt_villa_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان مدت اقامت در رسید</label><input value={settingsForm.site_content.receipt_duration_label} onChange={(e) => updateSiteContent('receipt_duration_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان ورود در رسید</label><input value={settingsForm.site_content.receipt_checkin_label} onChange={(e) => updateSiteContent('receipt_checkin_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان خروج در رسید</label><input value={settingsForm.site_content.receipt_checkout_label} onChange={(e) => updateSiteContent('receipt_checkout_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان نام و کد ملی در رسید</label><input value={settingsForm.site_content.receipt_person_label} onChange={(e) => updateSiteContent('receipt_person_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان کد پرسنلی و استان در رسید</label><input value={settingsForm.site_content.receipt_personnel_province_label} onChange={(e) => updateSiteContent('receipt_personnel_province_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">عنوان نشانی در رسید</label><input value={settingsForm.site_content.receipt_address_label} onChange={(e) => updateSiteContent('receipt_address_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                      <div><label className="block text-xs font-semibold mb-1">متن دکمه بستن رسید</label><input value={settingsForm.site_content.receipt_close_label} onChange={(e) => updateSiteContent('receipt_close_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    </div>
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">کیکر بخش تقویم</label>
                     <input
@@ -2615,6 +2982,28 @@ export function AdminPanel({
                 </div>
               </div>
 
+              <details className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-4">
+                <summary className="cursor-pointer text-sm font-bold text-[#1C1917]">
+                  متون تکمیلی صفحه اصلی، پیام‌ها و برچسب‌های فرم‌ها
+                </summary>
+                <p className="text-xs text-[#78716C] mt-2">
+                  متن‌های این بخش نیز در صفحه اصلی استفاده می‌شوند. عبارت‌های متغیر داخل آکولاد هنگام نمایش با مقدار واقعی جایگزین می‌شوند.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
+                  {EXTRA_SITE_CONTENT_FIELDS.map(([key, label]) => (
+                    <div key={key}>
+                      <label className="block text-xs font-semibold mb-1">{label}</label>
+                      <input
+                        type="text"
+                        value={settingsForm.site_content[key]}
+                        onChange={(e) => updateSiteContent(key, e.target.value)}
+                        className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </details>
+
               {/* 4. Dynamic Rules Editor */}
               <div className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E0D6] pb-3">
@@ -2749,7 +3138,7 @@ export function AdminPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">متن طراحی و توسعه (نمایش با رنگ سبز در پایین جمله حقوقی)</label>
+                    <label className="block text-xs font-semibold mb-1">متن طراح سامانه (نمایش داخل کادر سبز ملایم در پایین جمله حقوقی)</label>
                     <input type="text" value={settingsForm.site_content.footer_credit_text}
                       onChange={(e) => updateSiteContent('footer_credit_text', e.target.value)}
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
@@ -2929,7 +3318,26 @@ export function AdminPanel({
                     className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     required
                   />
-                  <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                    <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه</label>
+                        <p className="mt-1 text-[11px] leading-5 text-[#607B65]">برای دقت بالا، عرض و طول جغرافیایی را وارد کنید. در صورت نداشتن مختصات، لینک نقشه را ثبت کنید یا از موقعیت فعلی دستگاه استفاده کنید.</p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
+                          <input type="number" step="any" min="-90" max="90" dir="ltr" value={newVilla.latitude} onChange={(e) => setNewVilla({ ...newVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                        </label>
+                        <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
+                          <input type="number" step="any" min="-180" max="180" dir="ltr" value={newVilla.longitude} onChange={(e) => setNewVilla({ ...newVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                        </label>
+                      </div>
+                      <button type="button" onClick={() => { if (!window.confirm('این گزینه مختصات محل فعلی دستگاه را ثبت می‌کند؛ فقط وقتی از آن استفاده کنید که دستگاه در محل خود اقامتگاه قرار دارد. ادامه می‌دهید؟')) return; if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setNewVilla((v) => ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) })), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت مختصات دستگاه (فقط در محل اقامتگاه)</button>
+                      <label className="block text-xs font-bold text-[#315D3D]">لینک نقشه (اختیاری)</label>
+                      <input type="url" dir="ltr" value={newVilla.location_url} onChange={(e) => setNewVilla({ ...newVilla, location_url: e.target.value })} placeholder="پیوند Google Maps، نشان یا بلد" className="w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                      <p className="text-[11px] leading-5 text-[#607B65]">مختصات و نشانی روی سرور ذخیره می‌شوند؛ لینک نقشه برای بازکردن نقشه آنلاین است و در حالت بدون اینترنت به آن وابسته نیستیم.</p>
+                      {sanitizeClientAssetUrl(newVilla.location_url) && <a href={sanitizeClientAssetUrl(newVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده لینک نقشه</a>}
+                    </div>
+              <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
                       <input
@@ -2979,9 +3387,10 @@ export function AdminPanel({
                   />
 
                   <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
-                    <p className="text-xs font-bold text-[#1C1917]">
-                      تصاویر اقامتگاه (آپلود مستقیم یا نشانی فایل)
-                    </p>
+                    <div className="space-y-1">
+                      <p className="text-sm font-extrabold text-[#244F35]">سه تصویر اقامتگاه</p>
+                      <p className="text-[11px] leading-5 text-[#607B65]">برای هر تصویر می‌توانید فایل جدید آپلود کنید یا نشانی تصویر را جایگزین کنید. تصاویر پس از ذخیره در صفحه معرفی اقامتگاه نمایش داده می‌شوند.</p>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {(['نمای بیرونی و اصلی', 'سالن پذیرایی', 'اتاق خواب'] as const).map(
                         (label, idx) => (
@@ -2995,7 +3404,7 @@ export function AdminPanel({
                                 src={sanitizeClientAssetUrl(newVilla.gallery[idx])}
                                 alt={label}
                                 referrerPolicy="no-referrer"
-                                className="w-full h-24 object-cover rounded border border-[#E6E0D6]"
+                                className="admin-photo-preview w-full h-24 object-cover rounded border border-[#E6E0D6]"
                               />
                             )}
                             <input
@@ -3044,7 +3453,7 @@ export function AdminPanel({
                                         gallery: next,
                                       };
                                     });
-                                  });
+                                  }, 'villa');
                                 }}
                               />
                             </label>
@@ -3066,26 +3475,42 @@ export function AdminPanel({
               </form>
 
               <div className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-3">
-                <h3 className="text-base font-bold text-[#1C1917]">اقامتگاه‌های ثبت‌شده</h3>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#244F35]">اقامتگاه‌های ثبت‌شده</h3>
+                  <p className="mt-1 text-xs leading-5 text-[#687D6B]">برای تغییر عکس‌ها یا موقعیت نقشه هر اقامتگاه، دکمه «ویرایش مشخصات و تصاویر» همان اقامتگاه را انتخاب کنید.</p>
+                </div>
                 {villas.map((v) => (
                   <div
                     key={v.id}
-                    className="border border-[#E6E0D6] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE9DE] bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
                   >
-                    <div className="flex items-center gap-3">
-                      {sanitizeClientAssetUrl(v.gallery[0] || v.image_url) && (
-                        <img
-                          src={sanitizeClientAssetUrl(v.gallery[0] || v.image_url)}
-                          alt={v.name}
-                          referrerPolicy="no-referrer"
-                          className="w-14 h-14 rounded-lg object-cover border border-[#E6E0D6] shrink-0"
-                        />
-                      )}
-                      <div>
-                        <p className="font-bold text-[#1C1917]">{v.name}</p>
-                        <p className="text-xs text-[#57534E] mt-1">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {[v.gallery[0] || v.image_url, v.gallery[1], v.gallery[2]].map((imageUrl, imageIndex) => {
+                          const safeImageUrl = sanitizeClientAssetUrl(imageUrl);
+                          return safeImageUrl ? (
+                            <img
+                              key={`${v.id}-gallery-${imageIndex}`}
+                              src={safeImageUrl}
+                              alt={`${v.name} - تصویر ${imageIndex + 1}`}
+                              referrerPolicy="no-referrer"
+                              className="admin-photo-preview h-12 w-12 rounded-lg border border-[#DCE9DE] object-cover"
+                            />
+                          ) : (
+                            <div key={`${v.id}-gallery-empty-${imageIndex}`} className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-[#C9DCCB] bg-[#F4F9F4] text-[10px] text-[#78917B]">
+                              تصویر {toPersianDigits(imageIndex + 1)}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-[#244F35]">{v.name}</p>
+                        <p className="mt-1 text-xs text-[#57534E]">
                           {v.address} · ظرفیت {toPersianDigits(v.capacity)} نفر ·{' '}
                           {v.is_active ? 'فعال' : 'غیرفعال'}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#6B806E]">
+                          {v.latitude != null && v.longitude != null ? 'مختصات دقیق ثبت شده' : v.location_url ? 'پیوند نقشه ثبت شده' : 'موقعیت ثبت نشده'} · {toPersianDigits([v.gallery[0] || v.image_url, v.gallery[1], v.gallery[2]].filter(Boolean).length)} تصویر ثبت‌شده
                         </p>
                       </div>
                     </div>
@@ -3099,6 +3524,9 @@ export function AdminPanel({
                             subtitle: v.subtitle,
                             address: v.address,
                             distance_to_haram: v.distance_to_haram,
+                             location_url: v.location_url || '',
+                            latitude: v.latitude ?? '',
+                            longitude: v.longitude ?? '',
                             capacity: v.capacity,
                             bedrooms: v.bedrooms,
                             area_sqm: v.area_sqm,
@@ -3114,7 +3542,7 @@ export function AdminPanel({
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F2EFE9] cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                        <span>ویرایش و عکس‌ها</span>
+                        <span>ویرایش مشخصات و تصاویر</span>
                       </button>
                       <button
                         type="button"
@@ -3194,6 +3622,18 @@ export function AdminPanel({
                     required
                   />
                 </div>
+                <details className="rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">تعیین دسترسی‌های دقیق این کاربر</summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                    {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
+                      <label key={permission} className="flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={newUserForm.permissions.includes(permission)} onChange={(e) => setNewUserForm((prev) => ({ ...prev, permissions: e.target.checked ? [...prev.permissions, permission] : prev.permissions.filter((p) => p !== permission) }))} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#78716C] mt-2">مجوز دانلود سورس کامل پروژه به‌صورت مستقل قابل کنترل است.</p>
+                </details>
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -3217,6 +3657,7 @@ export function AdminPanel({
                         <div className="font-semibold text-[#1C1917]">
                           {u.full_name}{' '}
                           <span className="font-code text-xs text-[#0E6B74]">@{u.username}</span>
+                          {u.is_owner && <span className="mr-2 text-[10px] font-semibold text-amber-700">مالک دائمی</span>}
                         </div>
                         <p className="text-xs text-[#57534E] mt-0.5">
                           {ADMIN_ROLE_META[u.role].description}
@@ -3225,7 +3666,7 @@ export function AdminPanel({
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <select
                           value={u.role}
-                          disabled={adminUser?.userId === u.id}
+                          disabled={Boolean(u.is_owner) || adminUser?.userId === u.id}
                           onChange={async (e) => {
                             setActionError(null);
                             try {
@@ -3245,7 +3686,7 @@ export function AdminPanel({
                         </select>
                         <button
                           type="button"
-                          disabled={adminUser?.userId === u.id}
+                          disabled={Boolean(u.is_owner) || adminUser?.userId === u.id}
                           onClick={async () => {
                             setActionError(null);
                             try {
@@ -3265,6 +3706,7 @@ export function AdminPanel({
                         </button>
                         <button
                           type="button"
+                          disabled={Boolean(u.is_owner) && adminUser?.userId !== u.id}
                           onClick={() => {
                             setResetPwdUserId(resetPwdUserId === u.id ? null : u.id);
                             setResetPwdValue('');
@@ -3274,6 +3716,23 @@ export function AdminPanel({
                           تغییر گذرواژه
                         </button>
                       </div>
+                      {!u.is_owner && (
+                        <details className="w-full rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] p-3">
+                          <summary className="cursor-pointer text-xs font-semibold">دسترسی‌های جزئی کاربر</summary>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+                            {ADMIN_PERMISSION_OPTIONS.map(([permission, label]) => (
+                              <label key={permission} className="flex items-center gap-2 text-xs">
+                                <input type="checkbox" checked={(u.permissions || []).includes('*') || (u.permissions || []).includes(permission)} onChange={async (e) => {
+                                  const currentPermissions = (u.permissions || []).includes('*') ? ADMIN_PERMISSION_OPTIONS.map(([p]) => p) : (u.permissions || []);
+                                  const permissions = e.target.checked ? [...currentPermissions, permission] : currentPermissions.filter((p) => p !== permission);
+                                  try { await api.updateUser(u.id, { permissions }); await loadTabData(); } catch (err: any) { setActionError(err?.message || 'خطا در ذخیره دسترسی‌ها'); }
+                                }} />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+                        </details>
+                      )}
 
                       {resetPwdUserId === u.id && (
                         <div className="w-full flex flex-wrap items-center justify-end gap-2 pt-2">
@@ -3329,6 +3788,7 @@ export function AdminPanel({
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                  {hasPermission('exports.xlsx') && (
                   <div className="border border-[#E6E0D6] rounded-xl p-5 bg-[#FAF8F5]/60 flex flex-col justify-between gap-4">
                     <div>
                       <FileSpreadsheet className="w-6 h-6 text-[#0E6B74] mb-2" />
@@ -3348,7 +3808,9 @@ export function AdminPanel({
                       {exportingType === 'xlsx' ? 'در حال تولید اکسل...' : 'دانلود اکسل کامل (.xlsx)'}
                     </button>
                   </div>
+                  )}
 
+                  {hasPermission('exports.data') && (
                   <div className="border border-[#E6E0D6] rounded-xl p-5 bg-[#FAF8F5]/60 flex flex-col justify-between gap-4">
                     <div>
                       <Database className="w-6 h-6 text-[#0E6B74] mb-2" />
@@ -3368,7 +3830,9 @@ export function AdminPanel({
                       {exportingType === 'json' ? 'در حال آماده‌سازی...' : 'دانلود پشتیبان JSON'}
                     </button>
                   </div>
+                  )}
 
+                  {hasPermission('exports.project') && (
                   <div className="border border-[#E6E0D6] rounded-xl p-5 bg-[#FAF8F5]/60 flex flex-col justify-between gap-4">
                     <div>
                       <Archive className="w-6 h-6 text-[#0E6B74] mb-2" />
@@ -3388,10 +3852,11 @@ export function AdminPanel({
                       {exportingType === 'zip' ? 'در حال فشرده‌سازی...' : 'دانلود کل پروژه (.zip)'}
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
 
-              {canManageUsersAndRestore && (
+              {hasPermission('exports.restore') && (
                 <div className="bg-white border border-[#E6E0D6] rounded-xl p-6 space-y-4">
                   <div>
                     <h3 className="text-base font-bold text-[#1C1917]">
@@ -3660,7 +4125,10 @@ export function AdminPanel({
             onSubmit={handleSaveEditVilla}
             className="bg-white border border-[#E6E0D6] rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
           >
-            <h3 className="text-base font-bold text-[#1C1917]">ویرایش مشخصات و تصاویر اقامتگاه</h3>
+            <div>
+              <h3 className="text-base font-extrabold text-[#244F35]">ویرایش مشخصات و تصاویر اقامتگاه</h3>
+              <p className="text-xs leading-5 text-[#687D6B]">سه تصویر زیر مستقیماً در بخش معرفی اقامتگاه صفحه اصلی نمایش داده می‌شوند؛ با «تغییر عکس» تصویر دلخواه را جایگزین کنید.</p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <input
                 type="text"
@@ -3694,6 +4162,24 @@ export function AdminPanel({
                 className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                 required
               />
+              <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#315D3D]">موقعیت دقیق اقامتگاه</label>
+                  <p className="mt-1 text-[11px] leading-5 text-[#607B65]">مختصات دقیق را وارد کنید؛ یا لینک نقشه را نگه دارید. برای ثبت سریع، موقعیت فعلی دستگاه را دریافت کنید.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
+                    <input type="number" step="any" min="-90" max="90" dir="ltr" value={editingVilla.latitude} onChange={(e) => setEditingVilla({ ...editingVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                  </label>
+                  <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
+                    <input type="number" step="any" min="-180" max="180" dir="ltr" value={editingVilla.longitude} onChange={(e) => setEditingVilla({ ...editingVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                  </label>
+                </div>
+                <button type="button" onClick={() => { if (!window.confirm('این گزینه مختصات محل فعلی دستگاه را ثبت می‌کند؛ فقط وقتی از آن استفاده کنید که دستگاه در محل خود اقامتگاه قرار دارد. ادامه می‌دهید؟')) return; if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setEditingVilla((v) => v ? ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) }) : v), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت مختصات دستگاه (فقط در محل اقامتگاه)</button>
+                <label className="block text-xs font-bold text-[#315D3D]">لینک نقشه (اختیاری)</label>
+                <input type="url" dir="ltr" value={editingVilla.location_url} onChange={(e) => setEditingVilla({ ...editingVilla, location_url: e.target.value })} placeholder="پیوند Google Maps، نشان یا بلد" className="w-full px-3 py-2 text-sm bg-white border border-[#D5E4D7] rounded-lg" />
+                {sanitizeClientAssetUrl(editingVilla.location_url) && <a href={sanitizeClientAssetUrl(editingVilla.location_url)} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#287A4B] hover:underline">مشاهده لینک نقشه</a>}
+              </div>
               <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                 <div>
                   <label className="block text-xs mb-1">ظرفیت</label>
@@ -3746,8 +4232,8 @@ export function AdminPanel({
               />
 
               <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
-                <p className="text-xs font-bold text-[#1C1917]">
-                  تغییر تصاویر گالری اقامتگاه
+                <p className="text-sm font-extrabold text-[#244F35]">
+                  تغییر سه تصویر گالری اقامتگاه
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {(['تصویر اصلی / نما', 'سالن پذیرایی', 'اتاق خواب'] as const).map((label, idx) => (
@@ -3761,7 +4247,7 @@ export function AdminPanel({
                           src={sanitizeClientAssetUrl(editingVilla.gallery[idx])}
                           alt={label}
                           referrerPolicy="no-referrer"
-                          className="w-full h-24 object-cover rounded border border-[#E6E0D6]"
+                          className="admin-photo-preview w-full h-24 object-cover rounded border border-[#E6E0D6]"
                         />
                       )}
                       <input
@@ -3810,7 +4296,7 @@ export function AdminPanel({
                                   gallery: next,
                                 };
                               });
-                            });
+                            }, 'villa');
                           }}
                         />
                       </label>

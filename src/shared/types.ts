@@ -1,6 +1,7 @@
 export type BookingStatus =
   | 'confirmed'
   | 'pending'
+  | 'lottery_pending'
   | 'cancelled'
   | 'checked_in'
   | 'completed'
@@ -18,6 +19,8 @@ export interface AdminUserRecord {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  is_owner?: boolean;
+  permissions?: string[];
 }
 
 export interface AdminSessionInfo {
@@ -25,6 +28,8 @@ export interface AdminSessionInfo {
   username: string;
   fullName: string;
   role: AdminRole;
+  isOwner?: boolean;
+  permissions?: string[];
 }
 
 export type ExceptionType = 'extra_quota' | 'unblock' | 'whitelist_bypass';
@@ -64,6 +69,9 @@ export interface SiteContent {
   office_header_subtitle: string;
   header_logo_url: string;
   header_left_image_url: string;
+  news_ticker_text: string;
+  news_ticker_speed: number;
+  villa_map_section_title: string;
   footer_credit_text: string;
   brand_title: string;
   nav_villa_label: string;
@@ -86,7 +94,65 @@ export interface SiteContent {
 
   villa_section_kicker: string;
   villa_address_label: string;
+  villa_distance_label: string;
+  villa_capacity_label: string;
+  villa_bedrooms_label: string;
+  villa_area_label: string;
+  villa_map_link_label: string;
   villa_amenities_title: string;
+  booking_duration_template: string;
+  hero_year_prefix: string;
+  kpi_1_value_template: string;
+  kpi_2_value_template: string;
+  kpi_3_value_template: string;
+  kpi_4_value_template: string;
+  calendar_duration_label: string;
+  calendar_year_label: string;
+  calendar_loading_label: string;
+  calendar_day_available_label: string;
+  calendar_day_blackout_label: string;
+  calendar_day_occupied_label: string;
+  calendar_day_checkin_label: string;
+  calendar_day_stay_label: string;
+  calendar_day_checkout_label: string;
+  calendar_legend_available: string;
+  calendar_legend_stay: string;
+  calendar_legend_checkout: string;
+  calendar_legend_occupied: string;
+  calendar_legend_blackout: string;
+  calendar_selected_range_title: string;
+  calendar_selected_checkin_prefix: string;
+  calendar_selected_checkout_prefix: string;
+  booking_national_id_label: string;
+  booking_personnel_code_label: string;
+  booking_mobile_label: string;
+  booking_full_name_label: string;
+  booking_province_label: string;
+  booking_guest_count_label: string;
+  booking_department_label: string;
+  booking_companions_label: string;
+  booking_notes_label: string;
+  booking_verify_quota_label: string;
+  booking_verifying_quota_label: string;
+  booking_national_id_placeholder: string;
+  booking_personnel_code_placeholder: string;
+  booking_mobile_placeholder: string;
+  booking_full_name_placeholder: string;
+  booking_department_placeholder: string;
+  booking_companions_placeholder: string;
+  booking_notes_placeholder: string;
+  receipt_copy_label: string;
+  receipt_copied_label: string;
+  receipt_print_label: string;
+  receipt_tracking_code_label: string;
+  receipt_villa_label: string;
+  receipt_duration_label: string;
+  receipt_checkin_label: string;
+  receipt_checkout_label: string;
+  receipt_person_label: string;
+  receipt_personnel_province_label: string;
+  receipt_address_label: string;
+  receipt_close_label: string;
 
   booking_section_kicker: string;
   booking_section_title: string;
@@ -111,6 +177,74 @@ export interface SiteContent {
 
   footer_legal_text: string;
   footer_support_prefix: string;
+
+  navbar_admin_mode_label: string;
+  navbar_menu_aria_label: string;
+  navbar_back_to_booking_label: string;
+  navbar_header_image_placeholder: string;
+  navbar_logo_alt: string;
+  navbar_header_image_alt: string;
+  villa_photo_exterior_alt_template: string;
+  villa_photo_living_alt_template: string;
+  villa_photo_bedroom_alt_template: string;
+  villa_capacity_value_template: string;
+  villa_bedrooms_value_template: string;
+  villa_area_unit: string;
+  booking_optional_label: string;
+  booking_quota_policy_description: string;
+  booking_national_id_invalid_hint: string;
+  booking_time_prefix: string;
+  booking_no_province_option_label: string;
+  booking_max_guests_template: string;
+  booking_guest_unit: string;
+  booking_nights_unit: string;
+  booking_calendar_today_label: string;
+  booking_calendar_previous_month_aria: string;
+  booking_calendar_next_month_aria: string;
+  booking_submit_loading_label: string;
+  booking_submit_select_date_hint: string;
+  booking_error_select_date: string;
+  booking_error_full_name: string;
+  booking_error_national_id: string;
+  booking_error_personnel_code: string;
+  booking_error_mobile: string;
+  booking_error_department: string;
+  booking_error_generic: string;
+  booking_error_quota_nid: string;
+  booking_success_quota_template: string;
+  booking_error_min_advance_template: string;
+  booking_error_horizon_template: string;
+  booking_error_blackout_reason_template: string;
+  booking_error_blackout_generic: string;
+  booking_error_overlap_template: string;
+  tracking_national_id_label: string;
+  tracking_national_id_placeholder: string;
+  tracking_code_label: string;
+  tracking_code_placeholder: string;
+  tracking_mobile_label: string;
+  tracking_mobile_placeholder: string;
+  tracking_search_loading_label: string;
+  tracking_mobile_verification_hint: string;
+  tracking_cancel_deadline_template: string;
+  tracking_quota_status_label: string;
+  tracking_quota_used_label: string;
+  tracking_quota_remaining_label: string;
+  tracking_quota_summary_template: string;
+  tracking_checkin_label: string;
+  tracking_checkout_label: string;
+  tracking_duration_guests_label: string;
+  tracking_address_label: string;
+  tracking_cancel_reason_template: string;
+  tracking_self_cancel_reason: string;
+  tracking_rejected_label: string;
+  tracking_cancelled_label: string;
+  tracking_cancel_confirm_label: string;
+  tracking_cancel_loading_label: string;
+  tracking_cancel_button_label: string;
+  tracking_cancel_error: string;
+  tracking_cancel_success_template: string;
+  tracking_error_invalid_national_id: string;
+  tracking_error_not_found: string;
 }
 
 export interface Villa {
@@ -120,6 +254,9 @@ export interface Villa {
   subtitle: string;
   address: string;
   distance_to_haram: string;
+  location_url?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   capacity: number;
   bedrooms: number;
   area_sqm: number;

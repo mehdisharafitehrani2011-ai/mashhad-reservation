@@ -78,6 +78,9 @@ export function initDatabase(): void {
       subtitle TEXT NOT NULL DEFAULT '',
       address TEXT NOT NULL DEFAULT '',
       distance_to_haram TEXT NOT NULL DEFAULT '',
+      location_url TEXT NOT NULL DEFAULT '',
+      latitude REAL,
+      longitude REAL,
       capacity INTEGER NOT NULL DEFAULT 6,
       bedrooms INTEGER NOT NULL DEFAULT 2,
       area_sqm INTEGER NOT NULL DEFAULT 165,
@@ -107,7 +110,7 @@ export function initDatabase(): void {
       guests_count INTEGER NOT NULL DEFAULT 1,
       companion_names TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
+      status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'lottery_pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
       cancel_reason TEXT,
       idempotency_key TEXT,
       client_ip TEXT NOT NULL DEFAULT '',
@@ -116,14 +119,14 @@ export function initDatabase(): void {
     );
   `);
 
-  // Non-destructive migration if an existing database was created without 'rejected' or 'idempotency_key'
+  // Non-destructive migration for older booking status constraints and missing idempotency support.
   const bookingsTableMeta = db
     .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bookings'`)
     .get() as { sql: string } | undefined;
 
   if (
     bookingsTableMeta?.sql &&
-    (!bookingsTableMeta.sql.includes("'rejected'") || !bookingsTableMeta.sql.includes('idempotency_key'))
+    (!bookingsTableMeta.sql.includes("'rejected'") || !bookingsTableMeta.sql.includes("'lottery_pending'") || !bookingsTableMeta.sql.includes('idempotency_key'))
   ) {
     const hasIdemCol = bookingsTableMeta.sql.includes('idempotency_key');
     db.exec(`PRAGMA foreign_keys = OFF;`);
@@ -149,7 +152,7 @@ export function initDatabase(): void {
           guests_count INTEGER NOT NULL DEFAULT 1,
           companion_names TEXT NOT NULL DEFAULT '',
           notes TEXT NOT NULL DEFAULT '',
-          status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
+          status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'lottery_pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
           cancel_reason TEXT,
           idempotency_key TEXT,
           client_ip TEXT NOT NULL DEFAULT '',
@@ -277,10 +280,33 @@ export function initDatabase(): void {
       password_hash TEXT NOT NULL,
       salt TEXT NOT NULL,
       is_active INTEGER NOT NULL DEFAULT 1,
+      is_owner INTEGER NOT NULL DEFAULT 0,
+      permissions_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  // Backward-compatible additive migrations for existing installations.
+  const villaColumns = db.prepare(`PRAGMA table_info(villas)`).all() as Array<{ name: string }>;
+  if (!villaColumns.some((column) => column.name === 'location_url')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN location_url TEXT NOT NULL DEFAULT ''`);
+  }
+  if (!villaColumns.some((column) => column.name === 'latitude')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN latitude REAL`);
+  }
+  if (!villaColumns.some((column) => column.name === 'longitude')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN longitude REAL`);
+  }
+  const adminColumns = db.prepare(`PRAGMA table_info(admin_users)`).all() as Array<{ name: string }>;
+  if (!adminColumns.some((column) => column.name === 'permissions_json')) {
+    db.exec(`ALTER TABLE admin_users ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]'`);
+  }
+  if (!adminColumns.some((column) => column.name === 'is_owner')) {
+    db.exec(`ALTER TABLE admin_users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0`);
+  }
+  // Preserve the original bootstrap administrator as the permanent database owner.
+  db.prepare(`UPDATE admin_users SET is_owner = 1 WHERE username = 'admin' AND NOT EXISTS (SELECT 1 FROM admin_users WHERE is_owner = 1)`).run();
 
   // Automatically migrate legacy single-admin credential into admin_users ('admin' super_admin) if needed
   const existingUsersCount = (
@@ -295,8 +321,8 @@ export function initDatabase(): void {
     if (legacyAdmin) {
       db.prepare(`
         INSERT OR IGNORE INTO admin_users (
-          username, full_name, role, password_hash, salt, is_active, created_at, updated_at
-        ) VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1, ?, ?)
+          username, full_name, role, password_hash, salt, is_active, is_owner, created_at, updated_at
+        ) VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1, 1, ?, ?)
       `).run(legacyAdmin.password_hash, legacyAdmin.salt, legacyAdmin.created_at, legacyAdmin.updated_at);
     }
   }
@@ -436,6 +462,9 @@ export function mapVillaRow(row: Record<string, any>): Villa {
     subtitle: String(row.subtitle ?? ''),
     address: String(row.address ?? ''),
     distance_to_haram: String(row.distance_to_haram ?? ''),
+    location_url: String(row.location_url ?? ''),
+    latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
+    longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
     capacity: Number(row.capacity),
     bedrooms: Number(row.bedrooms),
     area_sqm: Number(row.area_sqm),

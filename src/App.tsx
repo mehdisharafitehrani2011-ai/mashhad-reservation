@@ -6,6 +6,7 @@ import { VillaShowcase } from './components/VillaShowcase.tsx';
 import { BookingSection } from './components/BookingSection.tsx';
 import { TrackingSection } from './components/TrackingSection.tsx';
 import { RulesSection } from './components/RulesSection.tsx';
+import { NewsTicker } from './components/NewsTicker.tsx';
 import { AdminPanel } from './components/AdminPanel.tsx';
 import { toPersianDigits } from './shared/jalali.ts';
 import type { SystemSettings, Villa } from './shared/types.ts';
@@ -74,14 +75,17 @@ export default function App() {
   const activeVilla = villas.find((v) => v.id === selectedVillaId) ?? villas[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1C1917]">
-      <Navbar
-        mode={mode}
-        onToggleMode={() => setMode((m) => (m === 'public' ? 'admin' : 'public'))}
-        content={settings.site_content}
-      />
+    <div className="min-h-screen flex flex-col bg-[#F4F8F3] text-[#1C1917]">
+      <div className="site-topbar sticky top-0 z-50">
+        <Navbar
+          mode={mode}
+          onToggleMode={() => setMode((m) => (m === 'public' ? 'admin' : 'public'))}
+          content={settings.site_content}
+        />
+        {mode === 'public' && <NewsTicker text={settings.site_content.news_ticker_text} speed={settings.site_content.news_ticker_speed ?? 5} />}
+      </div>
 
-      <main className="flex-1">
+      <main className="app-ambient relative flex-1">
         {mode === 'admin' ? (
           <AdminPanel
             token={adminToken}
@@ -92,50 +96,64 @@ export default function App() {
           />
         ) : (
           <>
-            <HeroSection
-              settings={settings}
-              activeVilla={activeVilla}
-              currentJalaliYear={today.jy}
-            />
-            <VillaShowcase
-              villas={villas}
-              selectedVillaId={selectedVillaId}
-              onSelectVilla={setSelectedVillaId}
-              content={settings.site_content}
-            />
-            <BookingSection
-              villas={villas}
-              selectedVillaId={selectedVillaId}
-              onSelectVilla={setSelectedVillaId}
-              settings={settings}
-              today={today}
-              provinces={provinces}
-            />
-            <TrackingSection settings={settings} />
-            <RulesSection settings={settings} />
+            <div className="page-section page-section-intro">
+              <HeroSection
+                settings={settings}
+                activeVilla={activeVilla}
+                currentJalaliYear={today.jy}
+              />
+            </div>
+            <div className="page-section page-section-villa">
+              <VillaShowcase
+                villas={villas}
+                selectedVillaId={selectedVillaId}
+                onSelectVilla={setSelectedVillaId}
+                content={settings.site_content}
+              />
+            </div>
+            <div className="page-section page-section-booking">
+              <BookingSection
+                villas={villas}
+                selectedVillaId={selectedVillaId}
+                onSelectVilla={setSelectedVillaId}
+                settings={settings}
+                today={today}
+                provinces={provinces}
+              />
+            </div>
+            <div className="page-section page-section-tracking">
+              <TrackingSection settings={settings} />
+            </div>
+            <div className="page-section page-section-rules">
+              <RulesSection settings={settings} />
+            </div>
           </>
         )}
       </main>
 
-      <footer className="border-t border-[#E6E0D6] bg-[#FAF8F5] py-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#57534E]">
-            <p>
+      <footer className="relative overflow-hidden border-t border-[#D7E7D9] bg-gradient-to-br from-[#F1F7F1] via-[#F8FBF7] to-[#E8F2E9] py-9">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -left-16 h-56 w-56 rounded-full bg-[#B8D9BE]/20 blur-3xl" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 space-y-5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#526B58]">
+            <p className="font-semibold">
               {settings.site_content.organization_header_title} · سال {toPersianDigits(today.jy)}
             </p>
-            <p className="tabular-nums">
-              {settings.site_content.footer_support_prefix} {settings.support_phone}
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#D5E5D7] bg-white/75 px-4 py-2 font-semibold shadow-sm">
+              <span>{settings.site_content.footer_support_prefix}</span>
+              <bdi dir="ltr" className="inline-block tabular-nums font-bold text-[#244F35]">{settings.support_phone}</bdi>
             </p>
           </div>
           {settings.site_content.footer_legal_text && (
-            <p className="text-xs leading-relaxed text-[#365B43] border-t border-[#DCE8DF] pt-4 text-center font-medium">
+            <p className="border-t border-[#D8E6DA] pt-4 text-center text-xs leading-7 text-[#526B58]">
               {settings.site_content.footer_legal_text}
             </p>
           )}
           {settings.site_content.footer_credit_text && (
-            <p className="text-sm font-bold text-[#287A4B] text-center tracking-wide">
-              {settings.site_content.footer_credit_text}
-            </p>
+            <div className="flex justify-center pt-1">
+              <span className="inline-flex items-center rounded-lg border border-[#D7E6D9] bg-[#EAF3EB]/90 px-4 py-2 text-xs font-medium text-[#557A5D] shadow-sm">
+                {settings.site_content.footer_credit_text}
+              </span>
+            </div>
           )}
         </div>
       </footer>
