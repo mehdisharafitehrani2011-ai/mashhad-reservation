@@ -13,7 +13,7 @@ import type { AdminRole, BookingStatus } from './types.ts';
  *    - Does NOT consume quota (frees quota immediately): `cancelled`, `rejected`.
  *
  * 3. Calendar occupancy rule:
- *    - Blocks villa dates for other colleagues: `pending`, `confirmed`, `checked_in`.
+ *    - Blocks villa dates for other colleagues: `pending`, `confirmed`, `checked_in`. `lottery_pending` applications do not occupy a villa until the date is finalized.
  *    - Does NOT block future dates: `cancelled`, `rejected`, `completed`.
  */
 
