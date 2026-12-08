@@ -86,7 +86,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   receipt_person_label: 'نام همکار و کد ملی',
   receipt_personnel_province_label: 'کد پرسنلی و استان',
   receipt_address_label: 'نشانی اقامتگاه',
-  receipt_close_label: 'بستن',
+  receipt_close_label: 'بازگشت به تقویم رزرو',
 
   booking_section_kicker: '۰۲. تقویم سالانه و ثبت رزرو',
   booking_section_title: 'انتخاب بازه اقامت در طول سال',
