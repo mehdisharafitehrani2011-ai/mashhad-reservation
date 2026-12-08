@@ -78,6 +78,7 @@ export function initDatabase(): void {
       subtitle TEXT NOT NULL DEFAULT '',
       address TEXT NOT NULL DEFAULT '',
       distance_to_haram TEXT NOT NULL DEFAULT '',
+      location_url TEXT NOT NULL DEFAULT '',
       capacity INTEGER NOT NULL DEFAULT 6,
       bedrooms INTEGER NOT NULL DEFAULT 2,
       area_sqm INTEGER NOT NULL DEFAULT 165,
@@ -282,6 +283,16 @@ export function initDatabase(): void {
     );
   `);
 
+  // Backward-compatible additive migrations for existing installations.
+  const villaColumns = db.prepare(`PRAGMA table_info(villas)`).all() as Array<{ name: string }>;
+  if (!villaColumns.some((column) => column.name === 'location_url')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN location_url TEXT NOT NULL DEFAULT ''`);
+  }
+  const adminColumns = db.prepare(`PRAGMA table_info(admin_users)`).all() as Array<{ name: string }>;
+  if (!adminColumns.some((column) => column.name === 'permissions_json')) {
+    db.exec(`ALTER TABLE admin_users ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]'`);
+  }
+
   // Automatically migrate legacy single-admin credential into admin_users ('admin' super_admin) if needed
   const existingUsersCount = (
     db.prepare(`SELECT COUNT(*) AS cnt FROM admin_users`).get() as { cnt: number }
@@ -436,6 +447,7 @@ export function mapVillaRow(row: Record<string, any>): Villa {
     subtitle: String(row.subtitle ?? ''),
     address: String(row.address ?? ''),
     distance_to_haram: String(row.distance_to_haram ?? ''),
+    location_url: String(row.location_url ?? ''),
     capacity: Number(row.capacity),
     bedrooms: Number(row.bedrooms),
     area_sqm: Number(row.area_sqm),
