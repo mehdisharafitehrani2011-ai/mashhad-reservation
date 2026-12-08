@@ -213,7 +213,7 @@ export function VillaShowcase({
         </div>
       </div>
 
-      <section className="mt-10 overflow-hidden rounded-[1.6rem] border border-[#D5E6D8] bg-white shadow-[0_18px_48px_rgba(28,74,42,0.09)]">
+      <section className="villa-map-panel mt-10 overflow-hidden rounded-[1.6rem] border border-[#D5E6D8] bg-white shadow-[0_18px_48px_rgba(28,74,42,0.09)]">
         <div className="flex flex-col gap-3 border-b border-[#E5EEE6] bg-gradient-to-l from-[#F0F7F1] via-white to-[#F8F5E9] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <div>
             <p className="text-[11px] font-bold tracking-wide text-[#3B8051]">دسترسی و مسیریابی</p>
