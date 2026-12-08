@@ -1085,7 +1085,9 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
   const requestedPermissions = Array.isArray(req.body?.permissions)
     ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : [];
-  const permissions = requestedPermissions.length ? requestedPermissions : ['__none__'];
+  const permissions = Array.isArray(req.body?.permissions)
+    ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
+    : [];
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
     res.status(400).json({
@@ -1157,7 +1159,9 @@ app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'
   const requestedPermissions = Array.isArray(req.body?.permissions)
     ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : (Array.isArray(storedPermissions) ? storedPermissions.filter((p): p is string => typeof p === 'string') : []);
-  const nextPermissions = requestedPermissions.length ? requestedPermissions : ['__none__'];
+  const nextPermissions = Array.isArray(req.body?.permissions)
+    ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
+    : (Array.isArray(storedPermissions) ? storedPermissions : []);
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
     res.status(400).json({ error: 'نقش کاربری معتبر نیست.' });
