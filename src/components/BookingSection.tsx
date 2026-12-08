@@ -579,21 +579,18 @@ export function BookingSection({
               </div>
             )}
 
-            <div className="flex items-center gap-1 p-1 bg-white border border-[#E6E0D6] rounded-lg">
-              {availableYears.map((yr) => (
-                <button
-                  key={yr}
-                  type="button"
-                  onClick={() => setCalYear(yr)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer tabular-nums ${
-                    calYear === yr
-                      ? 'bg-[#0E6B74] text-white'
-                      : 'text-[#57534E] hover:text-[#1C1917]'
-                  }`}
-                >
-                  سال {toPersianDigits(yr)}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#E6E0D6] rounded-lg">
+              <label htmlFor="booking-calendar-year" className="text-xs text-[#57534E]">سال:</label>
+              <select
+                id="booking-calendar-year"
+                value={calYear}
+                onChange={(e) => { setCalYear(Number(e.target.value)); setSelectedCheckinIso(null); }}
+                className="text-sm font-semibold text-[#1C1917] bg-transparent focus:outline-none"
+              >
+                {availableYears.map((yr) => (
+                  <option key={yr} value={yr}>{toPersianDigits(yr)}</option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
