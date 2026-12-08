@@ -532,7 +532,7 @@ export function BookingSection({
   return (
     <section
       id="booking-calendar"
-      className="relative border-y border-[#DCE9DE] bg-gradient-to-br from-[#F0F6F0] via-[#F8FAF7] to-[#EEF5EF] py-14 lg:py-20"
+      className="relative bg-gradient-to-br from-[#F0F6F0] via-[#F8FAF7] to-[#EEF5EF] py-14 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
