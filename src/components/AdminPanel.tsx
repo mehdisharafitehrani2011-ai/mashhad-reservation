@@ -1944,7 +1944,7 @@ export function AdminPanel({
                   <input
                     type="number"
                     min={7}
-                    max={730}
+                    max={36500}
                     value={settingsForm.booking_horizon_days}
                     onChange={(e) =>
                       setSettingsForm({
