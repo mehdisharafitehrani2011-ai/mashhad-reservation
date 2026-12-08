@@ -288,7 +288,10 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
 
                     {(b.status === 'cancelled' || b.status === 'rejected') && b.cancel_reason && (
                       <p className="text-xs text-[#9F1239] bg-white border border-[#FECDD3] rounded px-3 py-2">
-                        دلیل {b.status === 'rejected' ? settings.site_content.tracking_rejected_label : settings.site_content.tracking_cancelled_label}: {b.cancel_reason}
+                        {fillTrackingTemplate(settings.site_content.tracking_cancel_reason_template, {
+                          status: b.status === 'rejected' ? settings.site_content.tracking_rejected_label : settings.site_content.tracking_cancelled_label,
+                          reason: b.cancel_reason,
+                        })}
                       </p>
                     )}
 
