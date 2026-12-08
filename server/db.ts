@@ -313,8 +313,8 @@ export function initDatabase(): void {
     if (legacyAdmin) {
       db.prepare(`
         INSERT OR IGNORE INTO admin_users (
-          username, full_name, role, password_hash, salt, is_active, created_at, updated_at
-        ) VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1, ?, ?)
+          username, full_name, role, password_hash, salt, is_active, is_owner, created_at, updated_at
+        ) VALUES ('admin', 'مدیر کل سامانه', 'super_admin', ?, ?, 1, 1, ?, ?)
       `).run(legacyAdmin.password_hash, legacyAdmin.salt, legacyAdmin.created_at, legacyAdmin.updated_at);
     }
   }
