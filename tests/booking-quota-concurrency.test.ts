@@ -556,6 +556,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     const mapUrl = 'https://maps.google.com/?q=35.6892,51.3890';
     const latitude = 36.2972;
     const longitude = 59.6067;
+    const galleryWithGap = [villa.gallery[0] || villa.image_url, '', villa.gallery[2] || ''];
     const update = await apiJson(`/api/admin/villas/${villa.id}`, {
       method: 'PUT',
       token: adminToken,
@@ -572,7 +573,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
         area_sqm: villa.area_sqm,
         amenities: villa.amenities,
         image_url: villa.image_url,
-        gallery: villa.gallery,
+        gallery: galleryWithGap,
       }),
     });
     assert.equal(update.status, 200);
@@ -583,6 +584,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(savedVilla.location_url, mapUrl);
     assert.equal(savedVilla.latitude, latitude);
     assert.equal(savedVilla.longitude, longitude);
+    assert.deepEqual(savedVilla.gallery, galleryWithGap);
 
     const invalidCoordinates = await apiJson(`/api/admin/villas/${villa.id}`, {
       method: 'PUT',
