@@ -1490,7 +1490,7 @@ app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermissio
 app.post('/api/admin/lotteries/:checkinIso/select', requireAdmin, requirePermission('bookings.update'), (req, res) => {
   const checkinIso = String(req.params.checkinIso ?? '');
   const winnerId = Number(req.body?.winner_id);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(checkinIso) || !Number.isInteger(winnerId) || winnerId <= 0) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkinIso) || !Number.isInteger(winnerId) || winnerId <= 0) {
     res.status(400).json({ error: 'تاریخ یا متقاضی منتخب نامعتبر است.' });
     return;
   }
