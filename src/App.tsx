@@ -82,7 +82,7 @@ export default function App() {
           onToggleMode={() => setMode((m) => (m === 'public' ? 'admin' : 'public'))}
           content={settings.site_content}
         />
-        {mode === 'public' && <NewsTicker text={settings.site_content.news_ticker_text} />}
+        {mode === 'public' && <NewsTicker text={settings.site_content.news_ticker_text} speed={settings.site_content.news_ticker_speed ?? 5} />}
       </div>
 
       <main className="app-ambient relative flex-1">
@@ -96,14 +96,14 @@ export default function App() {
           />
         ) : (
           <>
-            <div className="nomad-zone nomad-zone-intro">
+            <div className="page-section page-section-intro">
               <HeroSection
                 settings={settings}
                 activeVilla={activeVilla}
                 currentJalaliYear={today.jy}
               />
             </div>
-            <div className="nomad-zone nomad-zone-villa">
+            <div className="page-section page-section-villa">
               <VillaShowcase
                 villas={villas}
                 selectedVillaId={selectedVillaId}
@@ -111,7 +111,7 @@ export default function App() {
                 content={settings.site_content}
               />
             </div>
-            <div className="nomad-zone nomad-zone-booking">
+            <div className="page-section page-section-booking">
               <BookingSection
                 villas={villas}
                 selectedVillaId={selectedVillaId}
@@ -121,10 +121,10 @@ export default function App() {
                 provinces={provinces}
               />
             </div>
-            <div className="nomad-zone nomad-zone-tracking">
+            <div className="page-section page-section-tracking">
               <TrackingSection settings={settings} />
             </div>
-            <div className="nomad-zone nomad-zone-rules">
+            <div className="page-section page-section-rules">
               <RulesSection settings={settings} />
             </div>
           </>
