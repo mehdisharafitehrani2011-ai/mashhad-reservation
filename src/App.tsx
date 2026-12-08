@@ -76,13 +76,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F8F3] text-[#1C1917]">
-      <Navbar
-        mode={mode}
-        onToggleMode={() => setMode((m) => (m === 'public' ? 'admin' : 'public'))}
-        content={settings.site_content}
-      />
-
-      {mode === 'public' && <NewsTicker text={settings.site_content.news_ticker_text} />}
+      <div className="site-topbar sticky top-0 z-50">
+        <Navbar
+          mode={mode}
+          onToggleMode={() => setMode((m) => (m === 'public' ? 'admin' : 'public'))}
+          content={settings.site_content}
+        />
+        {mode === 'public' && <NewsTicker text={settings.site_content.news_ticker_text} />}
+      </div>
 
       <main className="app-ambient relative flex-1">
         {mode === 'admin' ? (
