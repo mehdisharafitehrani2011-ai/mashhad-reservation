@@ -25,6 +25,8 @@ export interface AdminSessionInfo {
   username: string;
   fullName: string;
   role: AdminRole;
+  isOwner: boolean;
+  permissions: string[];
 }
 
 export type ExceptionType = 'extra_quota' | 'unblock' | 'whitelist_bypass';
@@ -86,7 +88,18 @@ export interface SiteContent {
 
   villa_section_kicker: string;
   villa_address_label: string;
+  villa_distance_label: string;
+  villa_capacity_label: string;
+  villa_bedrooms_label: string;
+  villa_area_label: string;
+  villa_map_link_label: string;
   villa_amenities_title: string;
+  booking_duration_template: string;
+  hero_year_prefix: string;
+  kpi_1_value_template: string;
+  kpi_2_value_template: string;
+  kpi_3_value_template: string;
+  kpi_4_value_template: string;
 
   booking_section_kicker: string;
   booking_section_title: string;
@@ -120,6 +133,7 @@ export interface Villa {
   subtitle: string;
   address: string;
   distance_to_haram: string;
+  location_url: string;
   capacity: number;
   bedrooms: number;
   area_sqm: number;
