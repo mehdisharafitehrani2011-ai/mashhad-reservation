@@ -1085,7 +1085,7 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
   const requestedPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown): p is string => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : [];
   const permissions = Array.isArray(req.body?.permissions)
     ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
@@ -1174,7 +1174,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'
   let storedPermissions: unknown = [];
   try { storedPermissions = JSON.parse(String(target.permissions_json || '[]')); } catch { storedPermissions = []; }
   const requestedPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
+    ? [...new Set(req.body.permissions.filter((p: unknown): p is string => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : (Array.isArray(storedPermissions) ? storedPermissions.filter((p): p is string => typeof p === 'string') : []);
   const nextPermissions = Array.isArray(req.body?.permissions)
     ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
