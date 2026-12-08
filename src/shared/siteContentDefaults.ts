@@ -5,6 +5,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   office_header_subtitle: 'دفتر فناوری اطلاعات، ارتباطات و تحول اداری',
   header_logo_url: '',
   header_left_image_url: '',
+  news_ticker_text: 'به سامانه جامع رزرو اقامتگاه‌های مشهد خوش آمدید؛ اطلاعیه‌ها و خبرهای جدید را از این نوار دنبال کنید.',
+  villa_map_section_title: 'موقعیت اقامتگاه روی نقشه',
   footer_credit_text: 'طراحی و توسعه: مهدی شرافی طهرانی',
   brand_title: 'سامانه جامع رزرو و مدیریت اقامتگاه‌ها',
   nav_villa_label: 'معرفی اقامتگاه',
