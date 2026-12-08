@@ -1067,6 +1067,8 @@ app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), (_req, re
     .map((u: Record<string, any>) => ({
       ...u,
       is_active: Boolean(u.is_active),
+      is_owner: Boolean(u.is_owner),
+      permissions: (() => { try { return JSON.parse(String(u.permissions_json || '[]')); } catch { return []; } })(),
     }));
   res.json({ users });
 });
@@ -1183,7 +1185,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), (re
 
   db.prepare(
     `UPDATE admin_users
-     SET full_name = ?, role = ?, is_active = ?, password_hash = ?, salt = ?, updated_at = datetime('now')
+     SET full_name = ?, role = ?, is_active = ?, password_hash = ?, salt = ?, permissions_json = ?, updated_at = datetime('now')
      WHERE id = ?`,
   ).run(nextFullName, nextRole, nextActive ? 1 : 0, nextHash, nextSalt, JSON.stringify(nextPermissions), id);
 
