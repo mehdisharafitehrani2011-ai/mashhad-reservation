@@ -3,9 +3,6 @@ import { BedDouble, Check, Home, MapPin, Maximize2, Users } from 'lucide-react';
 import { sanitizeClientAssetUrl } from '../shared/bookingRules.ts';
 import { toPersianDigits } from '../shared/jalali.ts';
 import type { SiteContent, Villa } from '../shared/types.ts';
-import defaultVillaExterior from '../assets/images/villa_firoozeh_exterior_1796632182868.jpg';
-import defaultVillaLiving from '../assets/images/villa_interior_living_1796632183843.jpg';
-import defaultVillaBedroom from '../assets/images/villa_suite_bedroom_1796632183990.jpg';
 
 interface VillaShowcaseProps {
   villas: Villa[];
@@ -76,15 +73,17 @@ export function VillaShowcase({
     : `https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`;
   const mapOpenUrl = safeLocationUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`;
 
-  const resolvePhoto = (raw: string | undefined, fallback: string) => {
-    const safe = sanitizeClientAssetUrl(raw || '');
-    return safe && !safe.startsWith('/src/assets/images/') ? safe : fallback;
-  };
-  const gallery = [
-    resolvePhoto(activeVilla.gallery[0] || activeVilla.image_url, defaultVillaExterior),
-    resolvePhoto(activeVilla.gallery[1], defaultVillaLiving),
-    resolvePhoto(activeVilla.gallery[2], defaultVillaBedroom),
-  ];
+  const gallery =
+    activeVilla.gallery.length >= 3
+      ? activeVilla.gallery
+      : [
+          activeVilla.image_url ||
+            '/src/assets/images/villa_firoozeh_exterior_1796632182868.jpg',
+          activeVilla.gallery[1] ||
+            '/src/assets/images/villa_interior_living_1796632183843.jpg',
+          activeVilla.gallery[2] ||
+            '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
+        ];
 
   return (
     <section id="villa-showcase" className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
