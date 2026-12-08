@@ -1599,6 +1599,11 @@ app.post('/api/admin/lotteries/:checkinIso/select', requireAdmin, requirePermiss
       res.status(404).json({ error: 'برای این تاریخ متقاضیِ در انتظار تعیین تکلیف وجود ندارد.' });
       return;
     }
+    if (applicants.length === 1) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'برای یک متقاضی، انتخاب دستی برنده انجام نمی‌شود؛ درخواست باید با دکمه تأیید یا رد توسط مدیر تعیین تکلیف شود.' });
+      return;
+    }
     const alreadyWon = db.prepare(
       `SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed', 'checked_in', 'completed') LIMIT 1`,
     ).get(checkinIso);
