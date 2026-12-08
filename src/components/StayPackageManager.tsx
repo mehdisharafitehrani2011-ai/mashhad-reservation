@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, CheckCircle2, Lock, Plus, Trash2, Unlock } from 'lucide-react';
 import { createAdminApi } from '../lib/api.ts';
+import { JalaliDatePicker } from './JalaliDatePicker.tsx';
 import { formatJalaliReadable, toPersianDigits } from '../shared/jalali.ts';
 import type { StayPackageRecord } from '../shared/types.ts';
 
@@ -122,12 +123,8 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
         <label className="text-xs font-semibold text-[#475569] sm:col-span-2">عنوان نوبت
           <input required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثلاً نوبت اول" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm text-[#1C1917]" />
         </label>
-        <label className="text-xs font-semibold text-[#475569]">تاریخ ورود (شمسی)
-          <input required value={checkin} onChange={(e) => setCheckin(e.target.value)} placeholder="۱۴۰۵-۰۱-۰۱" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm tabular-nums text-[#1C1917]" dir="ltr" />
-        </label>
-        <label className="text-xs font-semibold text-[#475569]">تاریخ خروج (شمسی)
-          <input required value={checkout} onChange={(e) => setCheckout(e.target.value)} placeholder="۱۴۰۵-۰۱-۰۴" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm tabular-nums text-[#1C1917]" dir="ltr" />
-        </label>
+        <JalaliDatePicker label="تاریخ ورود (شمسی)" value={checkin} onChange={setCheckin} />
+        <JalaliDatePicker label="تاریخ خروج (شمسی)" value={checkout} onChange={setCheckout} />
         <div className="sm:col-span-4 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] text-[#647067]">تاریخ خروج، روز پایان اقامت است و شب آخر در شب قبل محاسبه می‌شود.</p>
           <button disabled={busy} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#287A4B] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D6039] disabled:opacity-50">
@@ -145,9 +142,7 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
           <label className="text-xs font-semibold text-[#475569]">عنوان پایه
             <input required value={seriesTitle} onChange={(e) => setSeriesTitle(e.target.value)} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
           </label>
-          <label className="text-xs font-semibold text-[#475569]">شروع برنامه (شمسی)
-            <input required value={seriesStart} onChange={(e) => setSeriesStart(e.target.value)} placeholder="۱۴۰۵-۰۹-۲۰" dir="ltr" className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm tabular-nums" />
-          </label>
+          <JalaliDatePicker label="شروع برنامه (شمسی)" value={seriesStart} onChange={setSeriesStart} />
           <label className="text-xs font-semibold text-[#475569]">مدت هر نوبت (شب)
             <input required type="number" min={1} max={30} value={seriesNights} onChange={(e) => setSeriesNights(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
           </label>
