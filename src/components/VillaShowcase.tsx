@@ -63,6 +63,20 @@ export function VillaShowcase({
   content,
 }: VillaShowcaseProps) {
   const activeVilla = villas.find((v) => v.id === selectedVillaId) ?? villas[0];
+  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [showOnlineMap, setShowOnlineMap] = useState(false);
+
+  useEffect(() => {
+    const online = () => setIsOnline(true);
+    const offline = () => { setIsOnline(false); setShowOnlineMap(false); };
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
+
   if (!activeVilla) return null;
 
   const mapAddress = activeVilla.address.trim() || 'حرم مطهر امام رضا، مشهد';
@@ -70,15 +84,6 @@ export function VillaShowcase({
   const coordinateQuery = hasCoordinates ? `${activeVilla.latitude},${activeVilla.longitude}` : mapAddress;
   const safeLocationUrl = sanitizeClientAssetUrl(activeVilla.location_url || '');
   const isTrustedGoogleEmbed = /^https:\/\/(?:www\.)?google\.com\/maps\/embed(?:[/?#]|$)/i.test(safeLocationUrl);
-  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
-  const [showOnlineMap, setShowOnlineMap] = useState(false);
-  useEffect(() => {
-    const online = () => setIsOnline(true);
-    const offline = () => { setIsOnline(false); setShowOnlineMap(false); };
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
-  }, []);
   const mapEmbedUrl = isTrustedGoogleEmbed
     ? safeLocationUrl
     : `https://www.google.com/maps?q=${encodeURIComponent(coordinateQuery)}&output=embed`;
