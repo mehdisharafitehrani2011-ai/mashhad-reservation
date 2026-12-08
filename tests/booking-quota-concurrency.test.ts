@@ -770,7 +770,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(scopedUserCannotUploadVillaImages.status, 403);
   });
 
-  it('serializes parallel concurrent booking attempts atomically with zero double-booking', async () => {
+  it('accepts same-date lottery applicants and atomically finalizes one winner', async () => {
     const targetYear = todayJy + 1;
     const targetJalali = `${targetYear}-04-05`;
 
