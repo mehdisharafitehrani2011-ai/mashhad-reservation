@@ -2133,6 +2133,65 @@ export function AdminPanel({
                 </div>
               )}
 
+              {/* Official organization header */}
+              <div className="bg-white border border-[#DCE8DF] rounded-xl p-5 space-y-4">
+                <h3 className="text-base font-bold text-[#153D28] border-b border-[#DCE8DF] pb-3">
+                  سربرگ رسمی سازمان
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">عنوان سازمان</label>
+                    <input type="text" value={settingsForm.site_content.organization_header_title}
+                      onChange={(e) => updateSiteContent('organization_header_title', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">عنوان دفتر / واحد سازمانی</label>
+                    <input type="text" value={settingsForm.site_content.office_header_subtitle}
+                      onChange={(e) => updateSiteContent('office_header_subtitle', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold">آرم سازمان (سمت راست سربرگ)</label>
+                    <div className="h-28 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
+                      {sanitizeClientAssetUrl(settingsForm.site_content.header_logo_url) ? (
+                        <img src={sanitizeClientAssetUrl(settingsForm.site_content.header_logo_url)} alt="پیش‌نمایش آرم سازمان" className="h-full w-full object-contain p-2" />
+                      ) : <span className="text-xs text-[#7A9181]">محل نمایش آرم سازمان</span>}
+                    </div>
+                    <input type="text" dir="ltr" value={settingsForm.site_content.header_logo_url}
+                      onChange={(e) => updateSiteContent('header_logo_url', e.target.value)}
+                      placeholder="نشانی تصویر آرم"
+                      className="w-full px-3 py-2 text-xs font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                    <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#287A4B] rounded-lg cursor-pointer">
+                      <ImageIcon className="w-4 h-4" />
+                      {uploadingTarget === 'header-logo' ? 'در حال آپلود...' : 'بارگذاری آرم سازمان'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                        onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadImage('header-logo',file,(url)=>updateSiteContent('header_logo_url',url)); }} />
+                    </label>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold">تصویر سمت چپ سربرگ (پرچم و تصویر دلخواه)</label>
+                    <div className="h-28 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
+                      {sanitizeClientAssetUrl(settingsForm.site_content.header_left_image_url) ? (
+                        <img src={sanitizeClientAssetUrl(settingsForm.site_content.header_left_image_url)} alt="پیش‌نمایش تصویر سربرگ" className="h-full w-full object-cover" />
+                      ) : <span className="text-xs text-[#7A9181]">محل نمایش تصویر سمت چپ</span>}
+                    </div>
+                    <input type="text" dir="ltr" value={settingsForm.site_content.header_left_image_url}
+                      onChange={(e) => updateSiteContent('header_left_image_url', e.target.value)}
+                      placeholder="نشانی تصویر سمت چپ"
+                      className="w-full px-3 py-2 text-xs font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                    <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#287A4B] rounded-lg cursor-pointer">
+                      <ImageIcon className="w-4 h-4" />
+                      {uploadingTarget === 'header-left' ? 'در حال آپلود...' : 'بارگذاری تصویر سمت چپ'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                        onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadImage('header-left',file,(url)=>updateSiteContent('header_left_image_url',url)); }} />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               {/* 1. Hero Photo & Navbar */}
               <div className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-5">
                 <h3 className="text-base font-bold text-[#1C1917] border-b border-[#E6E0D6] pb-3">
@@ -2659,6 +2718,12 @@ export function AdminPanel({
                       onChange={(e) => updateSiteContent('footer_legal_text', e.target.value)}
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">متن طراحی و توسعه (نمایش با رنگ سبز در پایین جمله حقوقی)</label>
+                    <input type="text" value={settingsForm.site_content.footer_credit_text}
+                      onChange={(e) => updateSiteContent('footer_credit_text', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
                   </div>
                 </div>
                 <div className="flex justify-end pt-2">
