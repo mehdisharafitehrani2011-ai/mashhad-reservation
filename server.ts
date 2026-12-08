@@ -1202,7 +1202,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), req
 
 // ---------- ADMIN PROTECTED ENDPOINTS ----------
 
-app.get('/api/admin/overview', requireAdmin, (req, res) => {
+app.get('/api/admin/overview', requireAdmin, requirePermission('overview.view'), (req, res) => {
   const today = getTodayTehranJalali();
   const year = Number(req.query.year || today.jy);
   if (!Number.isInteger(year) || year < 1380 || year > 9998) {
@@ -1836,7 +1836,7 @@ app.put(
   res.json({ settings: updated });
 });
 
-app.post('/api/admin/upload-image', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.post('/api/admin/upload-image', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('content.update'), (req, res) => {
   const ip = getClientIp(req);
   const raw = String(req.body?.dataBase64 ?? '').trim();
   if (!raw) {
@@ -1974,6 +1974,7 @@ app.patch(
   '/api/admin/exceptions/:id/revoke',
   requireAdmin,
   requireRoles('super_admin', 'manager'),
+  requirePermission('exceptions.update'),
   (req, res) => {
     const id = Number(req.params.id);
     const ip = getClientIp(req);
@@ -2160,7 +2161,7 @@ app.post('/api/admin/employees', requireAdmin, requireRoles('super_admin', 'mana
   }
 });
 
-app.patch('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.patch('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   if (!Number.isInteger(id) || id <= 0) {
@@ -2202,7 +2203,7 @@ app.patch('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 
   res.json({ ok: true });
 });
 
-app.post('/api/admin/employees/bulk', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.post('/api/admin/employees/bulk', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
   const ip = getClientIp(req);
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   const mode = req.body?.mode === 'upsert' ? 'upsert' : 'insert_only';
@@ -2363,7 +2364,7 @@ app.post('/api/admin/employees/bulk', requireAdmin, requireRoles('super_admin', 
   }
 });
 
-app.delete('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.delete('/api/admin/employees/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('employees.update'), (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: 'شناسه نامعتبر است.' });
@@ -2556,7 +2557,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requireRoles('super_admin', 'mana
   res.json({ ok: true });
 });
 
-app.get('/api/admin/audit-logs', requireAdmin, (_req, res) => {
+app.get('/api/admin/audit-logs', requireAdmin, requirePermission('security.view'), (_req, res) => {
   const logs = db
     .prepare(`SELECT * FROM audit_logs ORDER BY id DESC LIMIT 300`)
     .all();
