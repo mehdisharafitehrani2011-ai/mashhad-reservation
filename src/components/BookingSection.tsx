@@ -706,7 +706,7 @@ export function BookingSection({
                     subLabel = 'مسدود';
                   } else if (cell.status === 'occupied') {
                     cellStyle =
-                      'bg-[#F5F5F4] border-[#D6D3D1] text-[#78716C] cursor-not-allowed';
+                      'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B] cursor-not-allowed';
                     subLabel = 'رزرو';
                   }
 
@@ -730,6 +730,7 @@ export function BookingSection({
                       type="button"
                       disabled={cell.status === 'past' || cell.status === 'beyond'}
                       onClick={() => handleDayClick(cell)}
+                      style={cell.status === 'occupied' ? { backgroundImage: 'repeating-linear-gradient(135deg, rgba(185,28,28,.18) 0px, rgba(185,28,28,.18) 5px, transparent 5px, transparent 10px)' } : undefined}
                       className={`h-12 sm:h-14 rounded-lg border flex flex-col items-center justify-center transition-colors relative ${cellStyle}`}
                     >
                       <span className="text-sm font-bold tabular-nums leading-none">
@@ -761,7 +762,7 @@ export function BookingSection({
                   <span>روز خروج</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-3.5 h-3.5 rounded bg-[#F5F5F4] border border-[#D6D3D1] inline-block" />
+                  <span className="w-3.5 h-3.5 rounded border border-[#DC2626] inline-block" style={{ backgroundImage: 'repeating-linear-gradient(135deg, rgba(185,28,28,.35) 0px, rgba(185,28,28,.35) 3px, transparent 3px, transparent 6px)' }} />
                   <span>رزرو شده</span>
                 </div>
                 <div className="flex items-center gap-1.5">
