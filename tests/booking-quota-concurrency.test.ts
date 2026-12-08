@@ -554,6 +554,8 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.ok(villa);
 
     const mapUrl = 'https://maps.google.com/?q=35.6892,51.3890';
+    const latitude = 36.2972;
+    const longitude = 59.6067;
     const update = await apiJson(`/api/admin/villas/${villa.id}`, {
       method: 'PUT',
       token: adminToken,
@@ -563,6 +565,8 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
         address: villa.address,
         distance_to_haram: villa.distance_to_haram,
         location_url: mapUrl,
+        latitude,
+        longitude,
         capacity: villa.capacity,
         bedrooms: villa.bedrooms,
         area_sqm: villa.area_sqm,
@@ -575,7 +579,17 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
 
     const listAfter = await apiJson('/api/admin/villas', { token: adminToken });
     assert.equal(listAfter.status, 200);
-    assert.equal(listAfter.data.villas.find((item: any) => item.id === villa.id).location_url, mapUrl);
+    const savedVilla = listAfter.data.villas.find((item: any) => item.id === villa.id);
+    assert.equal(savedVilla.location_url, mapUrl);
+    assert.equal(savedVilla.latitude, latitude);
+    assert.equal(savedVilla.longitude, longitude);
+
+    const invalidCoordinates = await apiJson(`/api/admin/villas/${villa.id}`, {
+      method: 'PUT',
+      token: adminToken,
+      body: JSON.stringify({ latitude: 120, longitude }),
+    });
+    assert.equal(invalidCoordinates.status, 400);
   });
 
   it('persists the editable public news ticker and map section title', async () => {
