@@ -2481,6 +2481,22 @@ export function AdminPanel({
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
                   </div>
+
+                  <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 border-t border-[#E6E0D6] pt-4">
+                    <div><label className="block text-xs font-semibold mb-1">عنوان فاصله و دسترسی</label><input value={settingsForm.site_content.villa_distance_label} onChange={(e) => updateSiteContent('villa_distance_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان ظرفیت</label><input value={settingsForm.site_content.villa_capacity_label} onChange={(e) => updateSiteContent('villa_capacity_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان تعداد خواب</label><input value={settingsForm.site_content.villa_bedrooms_label} onChange={(e) => updateSiteContent('villa_bedrooms_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">عنوان زیربنا</label><input value={settingsForm.site_content.villa_area_label} onChange={(e) => updateSiteContent('villa_area_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">متن پیوند نقشه</label><input value={settingsForm.site_content.villa_map_link_label} onChange={(e) => updateSiteContent('villa_map_link_label', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">پیشوند سال صفحه اول</label><input value={settingsForm.site_content.hero_year_prefix} onChange={(e) => updateSiteContent('hero_year_prefix', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                  </div>
+                  <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[#E6E0D6] pt-4">
+                    <div><label className="block text-xs font-semibold mb-1">قالب مدت اقامت (متغیرها: {nights} و {days})</label><input value={settingsForm.site_content.booking_duration_template} onChange={(e) => updateSiteContent('booking_duration_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص مدت اقامت ( {nights} و {days} )</label><input value={settingsForm.site_content.kpi_1_value_template} onChange={(e) => updateSiteContent('kpi_1_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص سهمیه ( {quota} )</label><input value={settingsForm.site_content.kpi_2_value_template} onChange={(e) => updateSiteContent('kpi_2_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص ساعت ورود و خروج ( {checkin} و {checkout} )</label><input value={settingsForm.site_content.kpi_3_value_template} onChange={(e) => updateSiteContent('kpi_3_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                    <div><label className="block text-xs font-semibold mb-1">قالب شاخص افق تقویم ( {days} )</label><input value={settingsForm.site_content.kpi_4_value_template} onChange={(e) => updateSiteContent('kpi_4_value_template', e.target.value)} className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" /></div>
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">کیکر بخش تقویم</label>
                     <input
