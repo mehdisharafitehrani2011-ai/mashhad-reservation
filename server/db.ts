@@ -40,7 +40,7 @@ db.exec(`
 `);
 
 export const DEFAULT_SETTINGS: SystemSettings = {
-  organization_name: 'سامانه سراسری رزرواسیون اقامتگاه‌های مشهد مقدس',
+  organization_name: 'سامانه جامع رزرو و مدیریت اقامتگاه‌ها',
   support_phone: '۰۵۱-۳۲۲۰۰۰۰۰',
   default_nights: 3,
   allow_custom_nights: false,
@@ -61,6 +61,11 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   maintenance_mode: false,
   announcement_banner: '',
   site_content: DEFAULT_SITE_CONTENT,
+  booking_fields: {
+    full_name_required: true,
+    personnel_code_required: true,
+    province_required: true,
+  },
 };
 
 export function initDatabase(): void {
