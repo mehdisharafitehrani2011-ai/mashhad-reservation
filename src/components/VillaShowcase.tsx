@@ -71,9 +71,10 @@ export function VillaShowcase({
   const safeLocationUrl = sanitizeClientAssetUrl(activeVilla.location_url || '');
   const isTrustedGoogleEmbed = /^https:\/\/(?:www\.)?google\.com\/maps\/embed(?:[/?#]|$)/i.test(safeLocationUrl);
   const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [showOnlineMap, setShowOnlineMap] = useState(false);
   useEffect(() => {
     const online = () => setIsOnline(true);
-    const offline = () => setIsOnline(false);
+    const offline = () => { setIsOnline(false); setShowOnlineMap(false); };
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
@@ -230,7 +231,7 @@ export function VillaShowcase({
           </a>
         </div>
         <div className="relative min-h-[260px] bg-[#EAF2EB] sm:min-h-[340px]">
-          {isOnline ? (
+          {showOnlineMap && isOnline ? (
             <iframe title={`نقشه موقعیت ${activeVilla.name}`} src={mapEmbedUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen className="h-[260px] w-full border-0 sm:h-[340px]" />
           ) : (
             <div className="flex min-h-[260px] flex-col items-center justify-center gap-4 bg-[linear-gradient(135deg,#edf5ed_0%,#dcebdd_50%,#f7f5e9_100%)] p-6 text-center sm:min-h-[340px]">
@@ -240,15 +241,18 @@ export function VillaShowcase({
                   <MapPin className="h-8 w-8 text-[#287A4B]" />
                   <span className="text-xs font-extrabold text-[#173D28]">موقعیت ذخیره‌شده اقامتگاه</span>
                 </div>
-                <span className="absolute left-4 top-4 text-[10px] font-bold text-[#65836A]">نمای آفلاین · بدون نیاز به اینترنت</span>
+                <span className="absolute left-4 top-4 text-[10px] font-bold text-[#65836A]">نمای آفلاین · مستقل از اینترنت</span>
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-bold text-[#173D28]">{activeVilla.name}</p>
                 <p className="text-xs text-[#526B58]">{mapAddress}</p>
-                {hasCoordinates ? <p dir="ltr" className="font-code text-xs font-bold text-[#236B40]">{activeVilla.latitude?.toFixed(6)}, {activeVilla.longitude?.toFixed(6)}</p> : <p className="text-xs font-semibold text-[#9A5A24]">برای نمایش موقعیت دقیق آفلاین، مختصات را در پنل مدیریت ثبت کنید.</p>}
+                {hasCoordinates ? <p dir="ltr" className="font-code text-xs font-bold text-[#236B40]">{activeVilla.latitude?.toFixed(6)}, {activeVilla.longitude?.toFixed(6)}</p> : <p className="text-xs font-semibold text-[#9A5A24]">برای ثبت موقعیت دقیق، مختصات را در پنل مدیریت وارد کنید.</p>}
+                {isOnline && <button type="button" onClick={() => setShowOnlineMap(true)} className="mt-2 rounded-xl bg-[#236B40] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#174D2D]">بارگذاری نقشه آنلاین</button>}
+                {!isOnline && <p className="mt-2 text-[11px] font-semibold text-[#9A5A24]">اتصال اینترنت در دسترس نیست؛ اطلاعات موقعیت از داده‌های ذخیره‌شده نمایش داده می‌شود.</p>}
               </div>
             </div>
           )}
+          {showOnlineMap && <button type="button" onClick={() => setShowOnlineMap(false)} className="absolute bottom-3 right-3 rounded-lg border border-[#CFE1D2] bg-white/95 px-3 py-2 text-xs font-bold text-[#236B40] shadow-md">بازگشت به نمایش آفلاین</button>}
         </div>
       </section>
     </section>
