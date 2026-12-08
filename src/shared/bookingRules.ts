@@ -33,6 +33,7 @@ export const CALENDAR_BLOCKING_STATUSES: readonly BookingStatus[] = [
 
 export const ALL_BOOKING_STATUSES: readonly BookingStatus[] = [
   'pending',
+  'lottery_pending',
   'confirmed',
   'checked_in',
   'completed',
