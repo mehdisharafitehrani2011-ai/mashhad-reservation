@@ -69,6 +69,7 @@ export interface SiteContent {
   header_logo_url: string;
   header_left_image_url: string;
   news_ticker_text: string;
+  news_ticker_speed: number;
   villa_map_section_title: string;
   footer_credit_text: string;
   brand_title: string;
