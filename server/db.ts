@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     full_name_required: true,
     personnel_code_required: true,
     province_required: true,
+    department_required: false,
   },
 };
 
