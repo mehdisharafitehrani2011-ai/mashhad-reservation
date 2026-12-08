@@ -78,11 +78,11 @@ export function VillaShowcase({
         ];
 
   return (
-    <section id="villa-showcase" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <section id="villa-showcase" className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-9">
         <div>
           <p className="text-sm font-medium text-[#0E6B74]">{content.villa_section_kicker}</p>
-          <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-[#1C1917]">
+          <h2 className="mt-2 text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#173D28] tracking-tight">
             {activeVilla.name}
           </h2>
           <p className="mt-1.5 text-sm text-[#57534E]">{activeVilla.subtitle}</p>
@@ -109,21 +109,21 @@ export function VillaShowcase({
       </div>
 
       {/* Asymmetric Bento Gallery */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 aspect-[4/3] rounded-xl overflow-hidden border border-[#E6E0D6] bg-white">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 aspect-[4/3] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)]">
           <ResilientPhoto
             src={gallery[0]}
             alt={fillContentTemplate(content.villa_photo_exterior_alt_template, { villa: activeVilla.name })}
           />
         </div>
         <div className="lg:col-span-5 grid grid-cols-2 lg:grid-cols-1 gap-4">
-          <div className="aspect-[4/3] lg:aspect-[16/10] rounded-xl overflow-hidden border border-[#E6E0D6] bg-white">
+          <div className="aspect-[4/3] lg:aspect-[16/10] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)]">
             <ResilientPhoto
               src={gallery[1]}
               alt={fillContentTemplate(content.villa_photo_living_alt_template, { villa: activeVilla.name })}
             />
           </div>
-          <div className="aspect-[4/3] lg:aspect-[16/10] rounded-xl overflow-hidden border border-[#E6E0D6] bg-white">
+          <div className="aspect-[4/3] lg:aspect-[16/10] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)]">
             <ResilientPhoto
               src={gallery[2]}
               alt={fillContentTemplate(content.villa_photo_bedroom_alt_template, { villa: activeVilla.name })}
@@ -133,7 +133,7 @@ export function VillaShowcase({
       </div>
 
       {/* Architectural Specs & Amenities */}
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start border-t border-[#E6E0D6] pt-8">
+      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start border-t border-[#DCE9DE] pt-9">
         <div className="lg:col-span-5 space-y-4">
           <div className="flex items-start gap-3">
             <MapPin className="w-5 h-5 text-[#0E6B74] shrink-0 mt-0.5" />
@@ -154,21 +154,21 @@ export function VillaShowcase({
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-2">
-            <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
+            <div className="bg-white border border-[#DCE9DE] rounded-xl p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
               <Users className="w-4 h-4 text-[#0E6B74] mb-1.5" />
               <p className="text-xs text-[#57534E]">{content.villa_capacity_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
                 {fillContentTemplate(content.villa_capacity_value_template, { capacity: toPersianDigits(activeVilla.capacity) })}
               </p>
             </div>
-            <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
+            <div className="bg-white border border-[#DCE9DE] rounded-xl p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
               <BedDouble className="w-4 h-4 text-[#0E6B74] mb-1.5" />
               <p className="text-xs text-[#57534E]">{content.villa_bedrooms_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
                 {fillContentTemplate(content.villa_bedrooms_value_template, { bedrooms: toPersianDigits(activeVilla.bedrooms) })}
               </p>
             </div>
-            <div className="bg-white border border-[#E6E0D6] rounded-lg p-3">
+            <div className="bg-white border border-[#DCE9DE] rounded-xl p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
               <Maximize2 className="w-4 h-4 text-[#0E6B74] mb-1.5" />
               <p className="text-xs text-[#57534E]">{content.villa_area_label}</p>
               <p className="text-sm font-bold text-[#1C1917] tabular-nums mt-0.5">
@@ -178,7 +178,7 @@ export function VillaShowcase({
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-[#E6E0D6] rounded-xl p-5 sm:p-6">
+        <div className="lg:col-span-7 bg-white border border-[#DCE9DE] rounded-2xl p-6 sm:p-7 shadow-[0_14px_38px_rgba(28,74,42,0.07)]">
           <h3 className="text-base font-bold text-[#1C1917] mb-4">
             {content.villa_amenities_title}
           </h3>
