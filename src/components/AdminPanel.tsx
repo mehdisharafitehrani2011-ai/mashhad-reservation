@@ -2025,11 +2025,12 @@ export function AdminPanel({
                   <h3 className="text-sm font-bold text-[#153D28]">تنظیم اجباری بودن فیلدهای فرم رزرو</h3>
                   <p className="text-xs text-[#647568] mt-1">کد ملی و شماره همراه همواره اجباری هستند؛ کد ملی برای سهمیه و شماره همراه برای احراز هویت هنگام پیگیری رزرو استفاده می‌شود.</p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
                   {([
                     ['full_name_required', 'نام و نام خانوادگی اجباری باشد'],
                     ['personnel_code_required', 'کد پرسنلی اجباری باشد'],
                     ['province_required', 'استان محل خدمت اجباری باشد'],
+                    ['department_required', 'واحد / اداره کل اجباری باشد'],
                   ] as const).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-2 p-3 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] cursor-pointer">
                       <input type="checkbox" checked={settingsForm.booking_fields[key]}
