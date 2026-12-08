@@ -1499,6 +1499,7 @@ app.patch(
 app.put(
   '/api/admin/bookings/:id',
   requireAdmin,
+  requirePermission('bookings.update'),
   requireRoles('super_admin', 'manager', 'operator'),
   (req, res) => {
     const id = Number(req.params.id);
@@ -2066,7 +2067,7 @@ app.post('/api/admin/blackouts', requireAdmin, requireRoles('super_admin', 'mana
   res.status(201).json({ id: Number(result.lastInsertRowid) });
 });
 
-app.delete('/api/admin/blackouts/:id', requireAdmin, requireRoles('super_admin', 'manager'), (req, res) => {
+app.delete('/api/admin/blackouts/:id', requireAdmin, requireRoles('super_admin', 'manager'), requirePermission('blackouts.update'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   const actor = req.adminUser!;
