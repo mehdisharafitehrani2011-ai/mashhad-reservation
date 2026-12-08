@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "hardening/**", "deploy/**"]
   push:
-    branches: [main, "hardening/**", "deploy/**", "feature/**"]
+    branches: [main, "hardening/**", "deploy/**", "feature/**", "performance/**"]
 
 jobs:
   verify:
