@@ -203,6 +203,7 @@ export function AdminPanel({
   const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
   const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
   const [lotterySelectionModes, setLotterySelectionModes] = useState<Record<string, 'random' | 'manual'>>({});
+  const [packageRefreshSignal, setPackageRefreshSignal] = useState(0);
   const [lotteryDrawingDate, setLotteryDrawingDate] = useState<string | null>(null);
   const [lotteryResultMsg, setLotteryResultMsg] = useState<string | null>(null);
   const [bookingSearch, setBookingSearch] = useState('');
@@ -532,6 +533,7 @@ export function AdminPanel({
           : `قرعه‌کشی با موفقیت انجام شد؛ ${result.winner.full_name} برنده شد و رزرو او تأیید شد. سایر درخواست‌ها رد شدند.`,
       );
       await loadTabData();
+      setPackageRefreshSignal((value) => value + 1);
     } catch (err: any) {
       setActionError(err?.message || 'خطا در تعیین تکلیف نوبت اقامت');
     } finally {
@@ -555,6 +557,7 @@ export function AdminPanel({
       const result = await api.selectDateLotteryWinner(checkinIso, winnerId);
       setLotteryResultMsg(`انتخاب دستی مدیر ثبت شد؛ ${result.winner.full_name} تأیید شد و سایر درخواست‌های این تاریخ رد شدند.`);
       await loadTabData();
+      setPackageRefreshSignal((value) => value + 1);
     } catch (err: any) {
       setActionError(err?.message || 'خطا در ثبت انتخاب دستی');
     } finally {
@@ -569,6 +572,7 @@ export function AdminPanel({
       setStatusReasonModal(null);
       setCancelReasonText('');
       await loadTabData();
+      setPackageRefreshSignal((value) => value + 1);
     } catch (err: any) {
       setActionError(err?.message || 'خطا در تغییر وضعیت');
     }
@@ -1298,7 +1302,7 @@ export function AdminPanel({
                     <h3 className="text-base font-extrabold text-[#174D2D]">مدیریت بسته‌های اقامتی و تعیین برنده</h3>
                     <p className="mt-1 text-xs leading-6 text-[#526B58]">تعریف تاریخ‌ها، مشاهده متقاضیان، انتخاب روش قرعه‌کشی یا انتخاب دستی و نهایی‌کردن نتیجه، همگی از همین بخش انجام می‌شود.</p>
                   </div>
-                  <StayPackageManager token={token} year={selectedYear} />
+                  <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
                   {lotteryDates.length > 0 ? (
                 <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
