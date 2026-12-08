@@ -2471,16 +2471,19 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
     ? req.body.image_url.trim()
     : '/src/assets/images/villa_firoozeh_exterior_1796632182868.jpg';
   const incomingGallery = Array.isArray(req.body?.gallery)
-    ? req.body.gallery.filter((u: unknown) => isSafeAssetUrl(u)).map((u: string) => u.trim())
+    ? req.body.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u).trim() : ''))
     : [];
-  const defaultGallery =
-    incomingGallery.length > 0
-      ? incomingGallery
-      : [
-          defaultImg,
-          '/src/assets/images/villa_interior_living_1796632183843.jpg',
-          '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
-        ];
+  const defaultGallery = incomingGallery.some(Boolean)
+    ? [
+        incomingGallery[0] || defaultImg,
+        incomingGallery[1] || '/src/assets/images/villa_interior_living_1796632183843.jpg',
+        incomingGallery[2] || '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
+      ]
+    : [
+        defaultImg,
+        '/src/assets/images/villa_interior_living_1796632183843.jpg',
+        '/src/assets/images/villa_suite_bedroom_1796632183990.jpg',
+      ];
 
   const insertRes = db
     .prepare(
@@ -2585,7 +2588,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
     : String(existing.image_url);
   const galleryJson = Array.isArray(req.body?.gallery)
     ? JSON.stringify(
-        req.body.gallery.filter((u: unknown) => isSafeAssetUrl(u)).map((u: string) => u.trim()),
+        req.body.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u).trim() : '')),
       )
     : String(existing.gallery_json);
 
@@ -2735,7 +2738,7 @@ app.post(
           Math.max(20, Number(v.area_sqm || 150)),
           JSON.stringify(Array.isArray(v.amenities) ? v.amenities : []),
           isSafeAssetUrl(v.image_url) ? v.image_url : '',
-          JSON.stringify(Array.isArray(v.gallery) ? v.gallery.filter(isSafeAssetUrl) : []),
+          JSON.stringify(Array.isArray(v.gallery) ? v.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u) : '')) : []),
           v.is_active === false || v.is_active === 0 ? 0 : 1,
           String(v.created_at || new Date().toISOString()),
         );
