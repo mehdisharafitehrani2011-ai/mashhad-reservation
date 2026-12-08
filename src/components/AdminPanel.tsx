@@ -3158,6 +3158,7 @@ export function AdminPanel({
                             subtitle: v.subtitle,
                             address: v.address,
                             distance_to_haram: v.distance_to_haram,
+                             location_url: v.location_url || '',
                             capacity: v.capacity,
                             bedrooms: v.bedrooms,
                             area_sqm: v.area_sqm,
