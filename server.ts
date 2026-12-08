@@ -1059,7 +1059,7 @@ app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
 
 // ---------- ADMIN USERS & RBAC (super_admin) ----------
 
-app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), requirePermission('users.manage'), (_req, res) => {
+app.get('/api/admin/users', requireAdmin, requirePermission('users.manage'), (_req, res) => {
   const users = db
     .prepare(
       `SELECT id, username, full_name, role, is_active, is_owner, permissions_json, created_at, updated_at
@@ -1075,7 +1075,7 @@ app.get('/api/admin/users', requireAdmin, requireRoles('super_admin'), requirePe
   res.json({ users });
 });
 
-app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), requirePermission('users.manage'), (req, res) => {
+app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (req, res) => {
   const ip = getClientIp(req);
   const actor = req.adminUser!;
   const username = normalizeDigits(String(req.body?.username ?? '')).trim().toLowerCase();
@@ -1129,7 +1129,7 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), requireP
   }
 });
 
-app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), requirePermission('users.manage'), (req, res) => {
+app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'), (req, res) => {
   const id = Number(req.params.id);
   const ip = getClientIp(req);
   const actor = req.adminUser!;
