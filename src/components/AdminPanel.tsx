@@ -202,6 +202,7 @@ export function AdminPanel({
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
   const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
   const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
+  const [lotterySelectionModes, setLotterySelectionModes] = useState<Record<string, 'random' | 'manual'>>({});
   const [lotteryDrawingDate, setLotteryDrawingDate] = useState<string | null>(null);
   const [lotteryResultMsg, setLotteryResultMsg] = useState<string | null>(null);
   const [bookingSearch, setBookingSearch] = useState('');
@@ -1307,15 +1308,17 @@ export function AdminPanel({
                             <strong>{formatJalaliReadable(item.checkin_jalali, true)}</strong>
                             <span className="text-xs text-[#78716C] mr-2">{toPersianDigits(item.applicant_count)} متقاضی</span>
                           </div>
-                          {hasPermission('bookings.update') && (
-                            <button
-                              type="button"
-                              disabled={lotteryDrawingDate !== null}
-                              onClick={() => handleDateLotteryDraw(item.checkin_iso)}
-                              className="px-3 py-2 text-xs font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
-                            >
-                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بررسی و تأیید توسط مدیر' : 'بستن ثبت‌نام و قرعه‌کشی تصادفی'}
-                            </button>
+                          {hasPermission('bookings.update') && item.applicant_count === 1 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={lotteryDrawingDate !== null}
+                                onClick={() => handleDateLotteryDraw(item.checkin_iso)}
+                                className="px-4 py-2.5 text-sm font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
+                              >
+                                {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'بررسی و تأیید توسط مدیر'}
+                              </button>
+                            </div>
                           )}
                           {hasPermission('bookings.update') && item.applicant_count === 1 && (
                             <button
@@ -1333,6 +1336,42 @@ export function AdminPanel({
                             </button>
                           )}
                         </div>
+                        {hasPermission('bookings.update') && item.applicant_count > 1 && (
+                          <div className="rounded-lg border border-[#C7DCCB] bg-[#F5FAF6] p-3 space-y-2">
+                            <div className="text-sm font-extrabold text-[#174D2D]">روش انتخاب برنده را مشخص کنید</div>
+                            <p className="text-xs leading-5 text-[#526B58]">برای این بسته فقط یک نفر انتخاب می‌شود. یکی از دو روش زیر را انتخاب کنید؛ نتیجه پس از تأیید مدیر ثبت خواهد شد.</p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                aria-pressed={(lotterySelectionModes[item.checkin_iso] ?? 'random') === 'random'}
+                                disabled={lotteryDrawingDate !== null}
+                                onClick={() => setLotterySelectionModes((previous) => ({ ...previous, [item.checkin_iso]: 'random' }))}
+                                className={`rounded-lg border px-3 py-3 text-sm font-bold transition ${(lotterySelectionModes[item.checkin_iso] ?? 'random') === 'random' ? 'border-[#287A4B] bg-[#E4F3E7] text-[#174D2D] ring-2 ring-[#287A4B]/20' : 'border-[#D6D3D1] bg-white text-[#57534E]'}`}
+                              >
+                                قرعه‌کشی تصادفی
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={lotterySelectionModes[item.checkin_iso] === 'manual'}
+                                disabled={lotteryDrawingDate !== null}
+                                onClick={() => setLotterySelectionModes((previous) => ({ ...previous, [item.checkin_iso]: 'manual' }))}
+                                className={`rounded-lg border px-3 py-3 text-sm font-bold transition ${lotterySelectionModes[item.checkin_iso] === 'manual' ? 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1E40AF] ring-2 ring-[#1D4ED8]/20' : 'border-[#D6D3D1] bg-white text-[#57534E]'}`}
+                              >
+                                انتخاب دستی مدیر
+                              </button>
+                            </div>
+                            {(lotterySelectionModes[item.checkin_iso] ?? 'random') === 'random' && (
+                              <button
+                                type="button"
+                                disabled={lotteryDrawingDate !== null}
+                                onClick={() => handleDateLotteryDraw(item.checkin_iso)}
+                                className="w-full rounded-lg bg-[#166534] px-4 py-3 text-sm font-extrabold text-white hover:bg-[#14532D] disabled:opacity-50"
+                              >
+                                {lotteryDrawingDate === item.checkin_iso ? 'در حال اجرای قرعه‌کشی...' : 'اجرای قرعه‌کشی و ثبت برنده'}
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                           {item.applicants.map((applicant) => (
                             <div key={applicant.id} className="rounded-md border border-[#E7E5E4] bg-[#FAFAF9] p-2 text-xs text-[#44403C] space-y-1">
@@ -1345,15 +1384,16 @@ export function AdminPanel({
                             </div>
                           ))}
                         </div>
-                        {hasPermission('bookings.update') && item.applicant_count > 1 && (
-                          <div className="flex flex-wrap items-center gap-2 border-t border-[#F2EFE9] pt-3">
-                            <label className="text-xs font-semibold text-[#44403C]">انتخاب دستی برنده:</label>
+                        {hasPermission('bookings.update') && item.applicant_count > 1 && lotterySelectionModes[item.checkin_iso] === 'manual' && (
+                          <div className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-3 space-y-2">
+                            <label className="block text-sm font-bold text-[#1E40AF]">متقاضی موردنظر را برای انتخاب دستی مشخص کنید</label>
                             <select
                               value={lotteryWinnerSelections[item.checkin_iso] ?? ''}
                               onChange={(e) => setLotteryWinnerSelections((previous) => ({ ...previous, [item.checkin_iso]: e.target.value }))}
                               disabled={lotteryDrawingDate !== null}
-                              className="min-w-[220px] flex-1 px-3 py-2 text-xs bg-white border border-[#D6D3D1] rounded-lg"
+                              className="w-full px-3 py-3 text-sm bg-white border border-[#BFDBFE] rounded-lg"
                             >
+                              <option value="">انتخاب متقاضی از فهرست...</option>
                               {item.applicants.map((applicant) => (
                                 <option key={applicant.id} value={applicant.id}>{applicant.full_name} — {applicant.province} — {applicant.villa_name}</option>
                               ))}
@@ -1362,9 +1402,9 @@ export function AdminPanel({
                               type="button"
                               disabled={lotteryDrawingDate !== null || !lotteryWinnerSelections[item.checkin_iso]}
                               onClick={() => handleManualDateLotterySelection(item.checkin_iso)}
-                              className="px-3 py-2 text-xs font-bold text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                              className="w-full px-4 py-3 text-sm font-extrabold text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
                             >
-                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'تأیید انتخاب دستی مدیر'}
+                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'تأیید نهایی انتخاب دستی مدیر'}
                             </button>
                           </div>
                         )}
