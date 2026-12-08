@@ -1088,6 +1088,7 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
   const permissions = Array.isArray(req.body?.permissions)
     ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
     : [];
+  const actorHasFullControl = Boolean(actor.isOwner || actor.permissions?.includes('*'));
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
     res.status(400).json({
@@ -1102,6 +1103,20 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(role)) {
     res.status(400).json({ error: 'نقش کاربری انتخاب‌شده معتبر نیست.' });
     return;
+  }
+  if (!actorHasFullControl) {
+    if (role === 'super_admin') {
+      res.status(403).json({ error: 'ایجاد حساب مدیر کل فقط توسط مالک سامانه مجاز است.' });
+      return;
+    }
+    if (!Array.isArray(req.body?.permissions)) {
+      res.status(403).json({ error: 'برای ایجاد کاربر، باید فقط دسترسی‌هایی را تعیین کنید که خودتان مجاز به واگذاری آن‌ها هستید.' });
+      return;
+    }
+    if (requestedPermissions.some((permission) => !actor.permissions?.includes(permission))) {
+      res.status(403).json({ error: 'نمی‌توانید دسترسی‌ای را که خودتان ندارید به کاربر دیگری واگذار کنید.' });
+      return;
+    }
   }
   if (password.length < 8 || password.length > 128) {
     res.status(400).json({ error: 'گذرواژه کاربر باید حداقل ۸ کاراکتر باشد.' });
@@ -1162,6 +1177,7 @@ app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'
   const nextPermissions = Array.isArray(req.body?.permissions)
     ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
     : (Array.isArray(storedPermissions) ? storedPermissions : []);
+  const actorHasFullControl = Boolean(actor.isOwner || actor.permissions?.includes('*'));
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
     res.status(400).json({ error: 'نقش کاربری معتبر نیست.' });
@@ -1176,9 +1192,19 @@ app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'
     res.status(400).json({ error: 'نقش و وضعیت حساب مالک سامانه قابل تغییر نیست.' });
     return;
   }
-  if (actor.userId === id && (!nextActive || nextRole !== 'super_admin')) {
-    res.status(400).json({ error: 'نمی‌توانید حساب مدیر کل فعلی خود را غیرفعال یا تنزل دهید.' });
+  if (actor.userId === id && (!nextActive || nextRole !== target.role || Array.isArray(req.body?.permissions))) {
+    res.status(400).json({ error: 'نمی‌توانید حساب، نقش یا دسترسی‌های حسابی را که با آن وارد شده‌اید تغییر دهید.' });
     return;
+  }
+  if (!actorHasFullControl) {
+    if (target.role === 'super_admin' || nextRole === 'super_admin') {
+      res.status(403).json({ error: 'تغییر حساب مدیر کل فقط توسط مالک سامانه مجاز است.' });
+      return;
+    }
+    if (Array.isArray(req.body?.permissions) && requestedPermissions.some((permission) => !actor.permissions?.includes(permission))) {
+      res.status(403).json({ error: 'نمی‌توانید دسترسی‌ای را که خودتان ندارید به کاربر دیگری واگذار کنید.' });
+      return;
+    }
   }
 
   let nextHash = String(target.password_hash);
@@ -1302,7 +1328,7 @@ app.get('/api/admin/overview', requireAdmin, requirePermission('overview.view'),
   res.json(stats);
 });
 
-app.get('/api/admin/bookings', requireAdmin, requirePermission('bookings.view'), (req, res) => {
+app.get('/api/admin/bookings', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update'), (req, res) => {
   const year = req.query.year ? Number(req.query.year) : null;
   const status = req.query.status ? String(req.query.status) : 'all';
   const villaId = req.query.villaId ? Number(req.query.villaId) : null;
@@ -1690,7 +1716,7 @@ app.put(
   },
 );
 
-app.get('/api/admin/settings', requireAdmin, requireAnyPermission('settings.view', 'content.view'), (_req, res) => {
+app.get('/api/admin/settings', requireAdmin, requireAnyPermission('settings.view', 'settings.update', 'content.view', 'content.update'), (_req, res) => {
   res.json({ settings: getSettings() });
 });
 
@@ -1889,7 +1915,7 @@ app.post('/api/admin/upload-image', requireAdmin, requirePermission('content.upd
 });
 
 // Quota exceptions management with mandatory reason & audit history
-app.get('/api/admin/exceptions', requireAdmin, requirePermission('exceptions.view'), (req, res) => {
+app.get('/api/admin/exceptions', requireAdmin, requireAnyPermission('exceptions.view', 'exceptions.update'), (req, res) => {
   const year = req.query.year ? Number(req.query.year) : null;
   const rows = year
     ? db
@@ -2021,7 +2047,7 @@ app.patch(
 );
 
 // Blackout dates management
-app.get('/api/admin/blackouts', requireAdmin, requirePermission('blackouts.view'), (_req, res) => {
+app.get('/api/admin/blackouts', requireAdmin, requireAnyPermission('blackouts.view', 'blackouts.update'), (_req, res) => {
   const rows = db
     .prepare(
       `SELECT b.*, v.name AS villa_name
@@ -2093,7 +2119,7 @@ app.delete('/api/admin/blackouts/:id', requireAdmin, requirePermission('blackout
 });
 
 // Employee whitelist & blocklist management
-app.get('/api/admin/employees', requireAdmin, requirePermission('employees.view'), (req, res) => {
+app.get('/api/admin/employees', requireAdmin, requireAnyPermission('employees.view', 'employees.update'), (req, res) => {
   const search = normalizeDigits(String(req.query.search ?? '')).trim().toLowerCase();
   const rows = search
     ? db
@@ -2382,7 +2408,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, requirePermission('employee
 });
 
 // Villas management (multi-villa scalability)
-app.get('/api/admin/villas', requireAdmin, requirePermission('villas.view'), (_req, res) => {
+app.get('/api/admin/villas', requireAdmin, requireAnyPermission('villas.view', 'villas.update'), (_req, res) => {
   const rows = db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all();
   res.json({ villas: rows.map(mapVillaRow) });
 });
@@ -2655,9 +2681,9 @@ app.post(
 
       const insertVilla = db.prepare(`
         INSERT INTO villas (
-          id, slug, name, subtitle, address, distance_to_haram,
+          id, slug, name, subtitle, address, distance_to_haram, location_url,
           capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const v of backup.villas) {
         insertVilla.run(
@@ -2780,13 +2806,16 @@ app.post(
         }
       }
 
-      db.exec('COMMIT');
-
       if (backup.settings && typeof backup.settings === 'object') {
         updateSettings(backup.settings);
       }
 
-      db.prepare(`PRAGMA integrity_check`).get();
+      const integrity = db.prepare(`PRAGMA integrity_check`).get() as Record<string, string> | undefined;
+      if (!integrity || Object.values(integrity)[0] !== 'ok') {
+        throw new Error('Database integrity check failed after restore');
+      }
+
+      db.exec('COMMIT');
 
       writeAuditLog({
         event_type: 'SYSTEM_BACKUP_RESTORED',
