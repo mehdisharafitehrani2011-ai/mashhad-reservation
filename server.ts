@@ -63,6 +63,7 @@ import {
   normalizeNationalId,
   normalizePersonnelCode,
 } from './src/shared/validation.ts';
+import { buildStayPackageRange, stayPackageRangesOverlap } from './src/shared/stayPackages.ts';
 import type {
   AdminBookingRecord,
   AdminRole,
@@ -2342,20 +2343,13 @@ app.post('/api/admin/stay-packages', requireAdmin, requirePermission('bookings.u
   const title = String(req.body?.title ?? '').trim().slice(0, 100);
   const startJalali = normalizeDigits(String(req.body?.checkin_jalali ?? '')).trim();
   const endJalali = normalizeDigits(String(req.body?.checkout_jalali ?? '')).trim();
-  const start = parseJalaliString(startJalali);
-  const end = parseJalaliString(endJalali);
-  if (!title || !start || !end) {
-    res.status(400).json({ error: 'عنوان بسته و تاریخ شروع و پایان معتبر الزامی است.' });
+  const range = buildStayPackageRange(startJalali, endJalali);
+  if (!title || !range) {
+    res.status(400).json({ error: 'عنوان بسته و بازه معتبر یک تا ۳۰ شب الزامی است.' });
     return;
   }
-  const checkinIso = jalaliToIso(start.jy, start.jm, start.jd);
-  const checkoutIso = jalaliToIso(end.jy, end.jm, end.jd);
-  const nights = diffDaysIso(checkinIso, checkoutIso);
-  if (nights < 1 || nights > 30) {
-    res.status(400).json({ error: 'بازه بسته باید بین ۱ تا ۳۰ شب و در یک سال شمسی باشد.' });
-    return;
-  }
-  const overlap = db.prepare(`SELECT id, title FROM stay_packages WHERE checkin_iso < ? AND checkout_iso > ? LIMIT 1`).get(checkoutIso, checkinIso) as { id: number; title: string } | undefined;
+  const existingPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages`).all() as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
+  const overlap = existingPackages.find((item) => stayPackageRangesOverlap(range, item));
   if (overlap) {
     res.status(409).json({ error: `این بازه با بسته «${overlap.title}» تداخل دارد.` });
     return;
@@ -2364,8 +2358,8 @@ app.post('/api/admin/stay-packages', requireAdmin, requirePermission('bookings.u
   const result = db.prepare(
     `INSERT INTO stay_packages (jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights, created_by)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(start.jy, title, formatJalaliString(start.jy, start.jm, start.jd), formatJalaliString(end.jy, end.jm, end.jd), checkinIso, checkoutIso, nights, `${actor.username} (${actor.role})`);
-  writeAuditLog({ event_type: 'STAY_PACKAGE_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${title}» از ${startJalali} تا ${endJalali} با ${nights} شب ایجاد شد.`, ip_address: getClientIp(req) });
+  ).run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, `${actor.username} (${actor.role})`);
+  writeAuditLog({ event_type: 'STAY_PACKAGE_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${title}» از ${range.checkin_jalali} تا ${range.checkout_jalali} با ${range.nights} شب ایجاد شد.`, ip_address: getClientIp(req) });
   res.status(201).json({ id: Number(result.lastInsertRowid) });
 });
 
