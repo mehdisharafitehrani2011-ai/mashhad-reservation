@@ -486,10 +486,11 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
 
   if (
     !Number.isInteger(effectiveNights) ||
-    effectiveNights < (settings.allow_custom_nights ? settings.min_nights : settings.default_nights) ||
-    effectiveNights > (settings.allow_custom_nights ? settings.max_nights : settings.default_nights)
+    effectiveNights < 1 ||
+    effectiveNights > 30 ||
+    addDaysIso(jalaliToIso(parsedCheckin.jy, parsedCheckin.jm, parsedCheckin.jd), effectiveNights) !== String(stayPackage.checkout_iso)
   ) {
-    res.status(400).json({ error: 'مدت اقامت انتخاب‌شده با ضوابط فعلی سامانه مطابقت ندارد.' });
+    res.status(400).json({ error: 'مدت اقامت بسته انتخاب‌شده معتبر نیست.' });
     return;
   }
 
