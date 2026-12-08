@@ -119,7 +119,7 @@ export function initDatabase(): void {
     );
   `);
 
-  // Non-destructive migration if an existing database was created without 'rejected' or 'idempotency_key'
+  // Non-destructive migration for older booking status constraints and missing idempotency support.
   const bookingsTableMeta = db
     .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bookings'`)
     .get() as { sql: string } | undefined;
@@ -152,7 +152,7 @@ export function initDatabase(): void {
           guests_count INTEGER NOT NULL DEFAULT 1,
           companion_names TEXT NOT NULL DEFAULT '',
           notes TEXT NOT NULL DEFAULT '',
-          status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
+          status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'pending', 'lottery_pending', 'cancelled', 'checked_in', 'completed', 'rejected')),
           cancel_reason TEXT,
           idempotency_key TEXT,
           client_ip TEXT NOT NULL DEFAULT '',
