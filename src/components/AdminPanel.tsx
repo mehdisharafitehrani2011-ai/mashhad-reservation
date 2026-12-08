@@ -299,20 +299,20 @@ export function AdminPanel({
 
   useEffect(() => {
     if (!adminUser) return;
-    const available: Array<[AdminTab, string]> = [
-      ['overview', 'overview.view'],
-      ['bookings', 'bookings.view'],
-      ['employees', 'employees.view'],
-      ['exceptions', 'exceptions.view'],
-      ['cms', 'content.view'],
-      ['settings', 'settings.view'],
-      ['blackouts', 'blackouts.view'],
-      ['villas', 'villas.view'],
-      ['users', 'users.manage'],
-      ['exports', 'exports.data'],
-      ['security', 'security.view'],
+    const available: Array<[AdminTab, string[]]> = [
+      ['overview', ['overview.view']],
+      ['bookings', ['bookings.view', 'bookings.update']],
+      ['employees', ['employees.view', 'employees.update']],
+      ['exceptions', ['exceptions.view', 'exceptions.update']],
+      ['cms', ['content.view', 'content.update']],
+      ['settings', ['settings.view', 'settings.update']],
+      ['blackouts', ['blackouts.view', 'blackouts.update']],
+      ['villas', ['villas.view', 'villas.update']],
+      ['users', ['users.manage']],
+      ['exports', ['exports.data', 'exports.project', 'exports.xlsx', 'exports.restore']],
+      ['security', ['security.view']],
     ];
-    const first = available.find(([, permission]) => hasPermission(permission));
+    const first = available.find(([, permissions]) => permissions.some(hasPermission));
     if (first) setActiveTab(first[0]);
   }, [adminUser?.userId]);
 
@@ -3464,6 +3464,7 @@ export function AdminPanel({
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                  {hasPermission('exports.xlsx') && (
                   <div className="border border-[#E6E0D6] rounded-xl p-5 bg-[#FAF8F5]/60 flex flex-col justify-between gap-4">
                     <div>
                       <FileSpreadsheet className="w-6 h-6 text-[#0E6B74] mb-2" />
@@ -3483,7 +3484,9 @@ export function AdminPanel({
                       {exportingType === 'xlsx' ? 'در حال تولید اکسل...' : 'دانلود اکسل کامل (.xlsx)'}
                     </button>
                   </div>
+                  )}
 
+                  {hasPermission('exports.data') && (
                   <div className="border border-[#E6E0D6] rounded-xl p-5 bg-[#FAF8F5]/60 flex flex-col justify-between gap-4">
                     <div>
                       <Database className="w-6 h-6 text-[#0E6B74] mb-2" />
@@ -3503,7 +3506,9 @@ export function AdminPanel({
                       {exportingType === 'json' ? 'در حال آماده‌سازی...' : 'دانلود پشتیبان JSON'}
                     </button>
                   </div>
+                  )}
 
+                  {hasPermission('exports.project') && (
                   <div className="border border-[#E6E0D6] rounded-xl p-5 bg-[#FAF8F5]/60 flex flex-col justify-between gap-4">
                     <div>
                       <Archive className="w-6 h-6 text-[#0E6B74] mb-2" />
@@ -3523,6 +3528,7 @@ export function AdminPanel({
                       {exportingType === 'zip' ? 'در حال فشرده‌سازی...' : 'دانلود کل پروژه (.zip)'}
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
 
