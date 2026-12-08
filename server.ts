@@ -1901,7 +1901,6 @@ app.post(
   '/api/admin/exceptions',
   requireAdmin,
   requirePermission('exceptions.update'),
-  requireRoles('super_admin', 'manager'),
   (req, res) => {
     const ip = getClientIp(req);
     const actor = req.adminUser!;
