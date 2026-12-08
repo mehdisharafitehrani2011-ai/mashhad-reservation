@@ -1898,8 +1898,9 @@ export function AdminPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    حداکثر رزرو مجاز در سال (سهمیه)
+                    حداکثر رزرو مجاز در سال (سهمیه پایه)
                   </label>
+                  <p className="text-[11px] text-[#647568] mb-1">برای هر همکار می‌توان سهمیه اضافه جداگانه و مخصوص یک سال شمسی تعریف کرد؛ مثلاً سهمیه پایه ۱ و یک سهمیه اضافه برای سال ۱۴۰۶ یعنی مجموعاً ۲ رزرو فعال.</p>
                   <input
                     type="number"
                     min={1}
@@ -2016,7 +2017,31 @@ export function AdminPanel({
                 </div>
               </div>
 
-              <div className="border-t border-[#E6E0D6] pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="border-t border-[#DCE8DF] pt-5 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#153D28]">تنظیم اجباری بودن فیلدهای فرم رزرو</h3>
+                  <p className="text-xs text-[#647568] mt-1">کد ملی و شماره همراه همواره اجباری هستند؛ کد ملی برای سهمیه و شماره همراه برای احراز هویت هنگام پیگیری رزرو استفاده می‌شود.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                  {([
+                    ['full_name_required', 'نام و نام خانوادگی اجباری باشد'],
+                    ['personnel_code_required', 'کد پرسنلی اجباری باشد'],
+                    ['province_required', 'استان محل خدمت اجباری باشد'],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2 p-3 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] cursor-pointer">
+                      <input type="checkbox" checked={settingsForm.booking_fields[key]}
+                        onChange={(e) => setSettingsForm({
+                          ...settingsForm,
+                          booking_fields: { ...settingsForm.booking_fields, [key]: e.target.checked },
+                        })}
+                        className="w-4 h-4 accent-[#287A4B]" />
+                      <span className="text-xs text-[#1C1917]">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E6E0E6] pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 {(
                   [
                     ['enforce_strict_mobile_uniqueness', 'کنترل یکتایی شماره همراه برای جلوگیری از رزرو تکراری'],
