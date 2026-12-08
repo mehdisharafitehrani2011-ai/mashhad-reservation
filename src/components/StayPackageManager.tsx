@@ -15,6 +15,10 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
   const [title, setTitle] = useState('');
   const [checkin, setCheckin] = useState(`${year}-01-01`);
   const [checkout, setCheckout] = useState(`${year}-01-04`);
+  const [seriesTitle, setSeriesTitle] = useState('نوبت اقامت');
+  const [seriesStart, setSeriesStart] = useState(`${year}-01-01`);
+  const [seriesNights, setSeriesNights] = useState(3);
+  const [seriesCount, setSeriesCount] = useState(10);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +35,7 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
   useEffect(() => {
     setCheckin(`${year}-01-01`);
     setCheckout(`${year}-01-04`);
+    setSeriesStart(`${year}-01-01`);
   }, [year]);
 
   async function createPackage(e: React.FormEvent) {
@@ -45,6 +50,27 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
       await refresh();
     } catch (err: any) {
       setError(err?.message || 'خطا در ایجاد بسته اقامتی');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function generateSeries(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await api.generateStayPackages({
+        title_prefix: seriesTitle.trim() || 'نوبت اقامت',
+        start_jalali: seriesStart,
+        nights: seriesNights,
+        count: seriesCount,
+      });
+      setMessage(`${result.created_count} نوبت پیوسته بدون فاصله با موفقیت ایجاد شد.`);
+      await refresh();
+    } catch (err: any) {
+      setError(err?.message || 'خطا در ساخت نوبت‌های پیوسته');
     } finally {
       setBusy(false);
     }
@@ -106,6 +132,33 @@ export function StayPackageManager({ token, year }: StayPackageManagerProps) {
           <p className="text-[11px] text-[#647067]">تاریخ خروج، روز پایان اقامت است و شب آخر در شب قبل محاسبه می‌شود.</p>
           <button disabled={busy} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#287A4B] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D6039] disabled:opacity-50">
             <Plus className="h-4 w-4" /> ایجاد بسته
+          </button>
+        </div>
+      </form>
+
+      <form onSubmit={generateSeries} className="space-y-3 rounded-lg border border-[#BFD9C4] bg-white p-3">
+        <div>
+          <h4 className="text-xs font-bold text-[#244F35]">ساخت خودکار نوبت‌های پشت‌سرهم</h4>
+          <p className="mt-1 text-[11px] leading-5 text-[#647067]">مثلاً با شروع از یک تاریخ، ۱۰ نوبت سه‌شبه به‌صورت پیوسته ساخته می‌شود؛ خروج هر نوبت، روز ورود نوبت بعدی خواهد بود.</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <label className="text-xs font-semibold text-[#475569]">عنوان پایه
+            <input required value={seriesTitle} onChange={(e) => setSeriesTitle(e.target.value)} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
+          </label>
+          <label className="text-xs font-semibold text-[#475569]">شروع برنامه (شمسی)
+            <input required value={seriesStart} onChange={(e) => setSeriesStart(e.target.value)} placeholder="۱۴۰۵-۰۹-۲۰" dir="ltr" className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm tabular-nums" />
+          </label>
+          <label className="text-xs font-semibold text-[#475569]">مدت هر نوبت (شب)
+            <input required type="number" min={1} max={30} value={seriesNights} onChange={(e) => setSeriesNights(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
+          </label>
+          <label className="text-xs font-semibold text-[#475569]">تعداد نوبت‌ها
+            <input required type="number" min={1} max={100} value={seriesCount} onChange={(e) => setSeriesCount(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-[#647067]">تاریخ‌ها کاملاً پیوسته ساخته می‌شوند و اگر با بسته قبلی تداخل داشته باشند، کل عملیات لغو می‌شود.</p>
+          <button disabled={busy} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#1D6039] px-4 py-2 text-xs font-bold text-white hover:bg-[#164A2B] disabled:opacity-50">
+            <Plus className="h-4 w-4" /> ساخت برنامه پیوسته
           </button>
         </div>
       </form>
