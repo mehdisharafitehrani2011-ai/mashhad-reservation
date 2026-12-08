@@ -122,7 +122,11 @@ export function sanitizeClientAssetUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    const base = import.meta.env.BASE_URL.replace(/\\/$/, '');
+    if (!base || base === '/' || trimmed === base || trimmed.startsWith(`${base}/`)) return trimmed;
+    return `${base}${trimmed}`;
+  }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
