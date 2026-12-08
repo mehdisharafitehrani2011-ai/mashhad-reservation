@@ -3,7 +3,6 @@ import { CalendarDays, Compass, ShieldCheck } from 'lucide-react';
 import { sanitizeClientAssetUrl } from '../shared/bookingRules.ts';
 import { toPersianDigits } from '../shared/jalali.ts';
 import type { SystemSettings, Villa } from '../shared/types.ts';
-import defaultHeroImage from '../assets/images/hero_mashhad_shrine_1796632182547.jpg';
 
 interface HeroSectionProps {
   settings: SystemSettings;
@@ -18,15 +17,10 @@ function fillTemplate(template: string, values: Record<string, string>): string 
 export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSectionProps) {
   const c = settings.site_content;
   const [imgFailed, setImgFailed] = useState(false);
-  const configuredHeroImage = sanitizeClientAssetUrl(c.hero_image_url);
-  const heroImageUrl =
-    configuredHeroImage && !configuredHeroImage.startsWith('/src/assets/images/')
-      ? configuredHeroImage
-      : defaultHeroImage;
 
   useEffect(() => {
     setImgFailed(false);
-  }, [heroImageUrl]);
+  }, [c.hero_image_url]);
 
   return (
     <section id="top" className="relative isolate overflow-hidden border-b border-[#D8E8DA] bg-gradient-to-br from-[#F3F8F2] via-[#FBFCF9] to-[#E8F2E8]">
@@ -75,9 +69,9 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
           </div>
 
           <div className="lg:col-span-6 relative min-h-[300px] lg:min-h-[430px] overflow-hidden rounded-[1.75rem] border border-white bg-[#173D28] shadow-[0_28px_70px_rgba(24,73,42,0.22)] ring-1 ring-[#BFD9C4]/70">
-            {!imgFailed && heroImageUrl ? (
+            {!imgFailed && sanitizeClientAssetUrl(c.hero_image_url) ? (
               <img
-                src={heroImageUrl}
+                src={sanitizeClientAssetUrl(c.hero_image_url)}
                 alt={c.hero_image_caption_title}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
