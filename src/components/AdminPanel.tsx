@@ -196,7 +196,8 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
-  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number }>>([]);
+  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
+  const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
   const [lotteryDrawingDate, setLotteryDrawingDate] = useState<string | null>(null);
   const [lotteryResultMsg, setLotteryResultMsg] = useState<string | null>(null);
   const [bookingSearch, setBookingSearch] = useState('');
@@ -419,6 +420,14 @@ export function AdminPanel({
         setBookings(bRes.bookings);
         setVillas(vRes.villas);
         setLotteryDates(lRes.dates);
+        setLotteryWinnerSelections((previous) => Object.fromEntries(
+          lRes.dates.map((item) => [
+            item.checkin_iso,
+            previous[item.checkin_iso] && item.applicants.some((a) => String(a.id) === previous[item.checkin_iso])
+              ? previous[item.checkin_iso]
+              : String(item.applicants[0]?.id ?? ''),
+          ]),
+        ));
       } else if (activeTab === 'settings' || activeTab === 'cms') {
         const res = await api.getSettings();
         setSettingsForm(res.settings);
@@ -516,6 +525,29 @@ export function AdminPanel({
       await loadTabData();
     } catch (err: any) {
       setActionError(err?.message || 'خطا در انجام قرعه‌کشی');
+    } finally {
+      setLotteryDrawingDate(null);
+    }
+  }
+
+  async function handleManualDateLotterySelection(checkinIso: string) {
+    const winnerId = Number(lotteryWinnerSelections[checkinIso]);
+    if (!Number.isInteger(winnerId) || winnerId <= 0) {
+      setActionError('ابتدا متقاضی موردنظر را برای انتخاب دستی مشخص کنید.');
+      return;
+    }
+    const selected = lotteryDates.find((item) => item.checkin_iso === checkinIso)
+      ?.applicants.find((applicant) => applicant.id === winnerId);
+    if (!selected || !window.confirm(`انتخاب دستی «${selected.full_name}» به‌عنوان برنده این تاریخ و رد سایر متقاضیان را تأیید می‌کنید؟`)) return;
+    setActionError(null);
+    setLotteryResultMsg(null);
+    setLotteryDrawingDate(checkinIso);
+    try {
+      const result = await api.selectDateLotteryWinner(checkinIso, winnerId);
+      setLotteryResultMsg(`انتخاب دستی مدیر ثبت شد؛ ${result.winner.full_name} تأیید شد و سایر درخواست‌های این تاریخ رد شدند.`);
+      await loadTabData();
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در ثبت انتخاب دستی');
     } finally {
       setLotteryDrawingDate(null);
     }
@@ -1252,27 +1284,64 @@ export function AdminPanel({
               </div>
 
               {lotteryDates.length > 0 && (
-                <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-3">
+                <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
-                    <h3 className="text-sm font-bold text-[#92400E]">درخواست‌های آماده تعیین تکلیف قرعه‌کشی</h3>
-                    <p className="text-xs text-[#92400E] mt-1">همه متقاضیان هر تاریخ، بدون توجه به اقامتگاه انتخابی، در یک قرعه‌کشی مشترک شرکت می‌کنند.</p>
+                    <h3 className="text-sm font-bold text-[#92400E]">مدیریت متقاضیان و تعیین برنده هر تاریخ</h3>
+                    <p className="text-xs text-[#92400E] mt-1">همه متقاضیان یک تاریخ، بدون توجه به اقامتگاه انتخابی، در یک گروه قرار می‌گیرند. مدیر می‌تواند قرعه‌کشی تصادفی انجام دهد یا پس از بررسی شرایط، شخص موردنظر را دستی انتخاب کند.</p>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {lotteryDates.map((item) => (
-                      <div key={item.checkin_iso} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white border border-[#FDE68A] p-3">
-                        <div className="text-sm text-[#1C1917]">
-                          <strong>{formatJalaliReadable(item.checkin_jalali, true)}</strong>
-                          <span className="text-xs text-[#78716C] mr-2">{toPersianDigits(item.applicant_count)} متقاضی</span>
+                      <div key={item.checkin_iso} className="rounded-lg bg-white border border-[#FDE68A] p-3 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-sm text-[#1C1917]">
+                            <strong>{formatJalaliReadable(item.checkin_jalali, true)}</strong>
+                            <span className="text-xs text-[#78716C] mr-2">{toPersianDigits(item.applicant_count)} متقاضی</span>
+                          </div>
+                          {hasPermission('bookings.update') && (
+                            <button
+                              type="button"
+                              disabled={lotteryDrawingDate !== null}
+                              onClick={() => handleDateLotteryDraw(item.checkin_iso)}
+                              className="px-3 py-2 text-xs font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
+                            >
+                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بستن ثبت‌نام و تأیید خودکار' : 'بستن ثبت‌نام و قرعه‌کشی تصادفی'}
+                            </button>
+                          )}
                         </div>
-                        {hasPermission('bookings.update') && (
-                          <button
-                            type="button"
-                            disabled={lotteryDrawingDate !== null}
-                            onClick={() => handleDateLotteryDraw(item.checkin_iso)}
-                            className="px-3 py-2 text-xs font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
-                          >
-                            {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بستن ثبت‌نام و تأیید خودکار' : 'بستن ثبت‌نام و قرعه‌کشی'}
-                          </button>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          {item.applicants.map((applicant) => (
+                            <div key={applicant.id} className="rounded-md border border-[#E7E5E4] bg-[#FAFAF9] p-2 text-xs text-[#44403C] space-y-1">
+                              <div className="font-bold text-[#1C1917]">{applicant.full_name} <span className="font-normal text-[#78716C]">({applicant.province})</span></div>
+                              <div>کد پرسنلی: {applicant.personnel_code || 'ثبت نشده'} | اقامتگاه: {applicant.villa_name}</div>
+                              <div>واحد: {applicant.department || 'ثبت نشده'} | تعداد همراهان: {toPersianDigits(applicant.guests_count)}</div>
+                              {applicant.companion_names && <div>اسامی همراهان: {applicant.companion_names}</div>}
+                              {applicant.notes && <div className="text-[#92400E]">توضیحات متقاضی: {applicant.notes}</div>}
+                              <div className="text-[#78716C]">کد رهگیری: {applicant.tracking_code}</div>
+                            </div>
+                          ))}
+                        </div>
+                        {hasPermission('bookings.update') && item.applicant_count > 1 && (
+                          <div className="flex flex-wrap items-center gap-2 border-t border-[#F2EFE9] pt-3">
+                            <label className="text-xs font-semibold text-[#44403C]">انتخاب دستی برنده:</label>
+                            <select
+                              value={lotteryWinnerSelections[item.checkin_iso] ?? ''}
+                              onChange={(e) => setLotteryWinnerSelections((previous) => ({ ...previous, [item.checkin_iso]: e.target.value }))}
+                              disabled={lotteryDrawingDate !== null}
+                              className="min-w-[220px] flex-1 px-3 py-2 text-xs bg-white border border-[#D6D3D1] rounded-lg"
+                            >
+                              {item.applicants.map((applicant) => (
+                                <option key={applicant.id} value={applicant.id}>{applicant.full_name} — {applicant.province} — {applicant.villa_name}</option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={lotteryDrawingDate !== null || !lotteryWinnerSelections[item.checkin_iso]}
+                              onClick={() => handleManualDateLotterySelection(item.checkin_iso)}
+                              className="px-3 py-2 text-xs font-bold text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                            >
+                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'تأیید انتخاب دستی مدیر'}
+                            </button>
+                          </div>
                         )}
                       </div>
                     ))}
