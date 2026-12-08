@@ -2378,6 +2378,67 @@ app.post('/api/admin/stay-packages', requireAdmin, requirePermission('bookings.u
   }
 });
 
+app.post('/api/admin/stay-packages/generate', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const titlePrefix = String(req.body?.title_prefix ?? 'نوبت اقامت').trim().slice(0, 80) || 'نوبت اقامت';
+  const startJalaliInput = normalizeDigits(String(req.body?.start_jalali ?? '')).trim();
+  const start = parseJalaliString(startJalaliInput);
+  const nights = Number(req.body?.nights);
+  const count = Number(req.body?.count);
+  if (!start || !Number.isInteger(nights) || nights < 1 || nights > 30 || !Number.isInteger(count) || count < 1 || count > 100) {
+    res.status(400).json({ error: 'تاریخ شروع، مدت ۱ تا ۳۰ شب و تعداد ۱ تا ۱۰۰ نوبت را به‌درستی وارد کنید.' });
+    return;
+  }
+
+  const ranges: Array<ReturnType<typeof buildStayPackageRange> & {}> = [];
+  let cursorIso = jalaliToIso(start.jy, start.jm, start.jd);
+  for (let index = 0; index < count; index += 1) {
+    const startJ = isoToJalali(cursorIso);
+    const checkoutIso = addDaysIso(cursorIso, nights);
+    const endJ = isoToJalali(checkoutIso);
+    const range = buildStayPackageRange(
+      formatJalaliString(startJ.jy, startJ.jm, startJ.jd),
+      formatJalaliString(endJ.jy, endJ.jm, endJ.jd),
+    );
+    if (!range) {
+      res.status(400).json({ error: 'محاسبه بازه یکی از نوبت‌ها معتبر نیست.' });
+      return;
+    }
+    ranges.push(range);
+    cursorIso = checkoutIso;
+  }
+
+  const actor = req.adminUser!;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existingPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages`).all() as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
+    const overlap = ranges.flatMap((range) => existingPackages.filter((item) => stayPackageRangesOverlap(range, item)))[0];
+    if (overlap) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `برنامه با بسته موجود «${overlap.title}» تداخل دارد؛ هیچ نوبتی ساخته نشد.` });
+      return;
+    }
+
+    const insert = db.prepare(
+      `INSERT INTO stay_packages (jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const created: Array<{ id: number; title: string; checkin_jalali: string; checkout_jalali: string; nights: number }> = [];
+    for (let index = 0; index < ranges.length; index += 1) {
+      const range = ranges[index];
+      const title = `${titlePrefix} ${toPersianDigits(index + 1)}`;
+      const result = insert.run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, `${actor.username} (${actor.role})`);
+      created.push({ id: Number(result.lastInsertRowid), title, checkin_jalali: range.checkin_jalali, checkout_jalali: range.checkout_jalali, nights: range.nights });
+    }
+    writeAuditLog({ event_type: 'STAY_PACKAGE_SERIES_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `برنامه پیوسته ${created.length} نوبتی با مدت ${nights} شب از ${ranges[0].checkin_jalali} تا ${ranges[ranges.length - 1].checkout_jalali} ایجاد شد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.status(201).json({ created_count: created.length, packages: created });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package series creation error:', err);
+    res.status(500).json({ error: 'ساخت برنامه پیوسته با خطا مواجه شد؛ هیچ نوبتی ثبت نشد.' });
+  }
+});
+
 app.patch('/api/admin/stay-packages/:id/status', requireAdmin, requirePermission('bookings.update'), (req, res) => {
   const id = Number(req.params.id);
   const status = String(req.body?.status ?? '');
