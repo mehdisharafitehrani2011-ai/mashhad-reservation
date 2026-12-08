@@ -360,7 +360,7 @@ export function createAdminApi(token: string | null) {
         headers: authHeader,
         body: JSON.stringify(payload),
       }),
-    uploadImage: async (file: File): Promise<{ url: string }> => {
+    uploadImage: async (file: File, scope: 'content' | 'villa' = 'content'): Promise<{ url: string }> => {
       const dataBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
@@ -370,7 +370,7 @@ export function createAdminApi(token: string | null) {
       return requestJson<{ url: string }>('/api/admin/upload-image', {
         method: 'POST',
         headers: authHeader,
-        body: JSON.stringify({ dataBase64 }),
+        body: JSON.stringify({ dataBase64, scope }),
       });
     },
     listExceptions: (year?: number) =>
