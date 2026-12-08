@@ -140,6 +140,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   footer_support_prefix: 'پشتیبانی سراسری همکاران:',
 
   navbar_admin_mode_label: 'پنل مدیریت و راهبری سامانه',
+  navbar_menu_aria_label: 'منوی ناوبری',
   navbar_back_to_booking_label: 'بازگشت به رزرو',
   navbar_header_image_placeholder: 'محل بارگذاری تصویر سربرگ',
   navbar_logo_alt: 'آرم سازمان',
