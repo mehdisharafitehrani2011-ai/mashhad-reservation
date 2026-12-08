@@ -290,9 +290,11 @@ export function AdminPanel({
   }, [token, api, onAuthToken]);
 
   const role: AdminRole = adminUser?.role ?? 'super_admin';
-  const canManageBookings = role === 'super_admin' || role === 'manager' || role === 'operator';
-  const canManageContentAndSettings = role === 'super_admin' || role === 'manager';
-  const canManageUsersAndRestore = role === 'super_admin';
+  const hasPermission = (permission: string) => Boolean(adminUser?.isOwner || adminUser?.permissions?.includes('*') || adminUser?.permissions?.includes(permission));
+  const canManageBookings = hasPermission('bookings.view');
+  const canManageContentAndSettings = hasPermission('content.view') || hasPermission('content.update') || hasPermission('settings.view') || hasPermission('settings.update');
+  const canManageUsersAndRestore = role === 'super_admin' && hasPermission('users.manage');
+  const canViewExports = role !== 'operator' && (hasPermission('exports.data') || hasPermission('exports.project') || hasPermission('exports.xlsx'));
 
   const loadTabData = useCallback(async () => {
     if (!token) return;
@@ -939,7 +941,7 @@ export function AdminPanel({
           },
         ]
       : []),
-    ...(role !== 'operator'
+    ...(canViewExports
       ? [
           {
             id: 'exports' as AdminTab,
