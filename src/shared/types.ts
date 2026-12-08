@@ -1,6 +1,7 @@
 export type BookingStatus =
   | 'confirmed'
   | 'pending'
+  | 'lottery_pending'
   | 'cancelled'
   | 'checked_in'
   | 'completed'
