@@ -462,8 +462,7 @@ export function BookingSection({
             <div>
               <p className="text-xs text-[#57534E]">{settings.site_content.receipt_duration_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
-                {toPersianDigits(confirmedReceipt.nights)} شب و{' '}
-                {toPersianDigits(confirmedReceipt.nights + 1)} روز
+                {fillDurationTemplate(settings.site_content.booking_duration_template, toPersianDigits(confirmedReceipt.nights), toPersianDigits(confirmedReceipt.nights + 1))}
               </p>
             </div>
             <div>
@@ -517,7 +516,7 @@ export function BookingSection({
               onClick={() => setConfirmedReceipt(null)}
               className="px-4 py-2 text-sm font-medium text-[#0E6B74] hover:bg-[#F2EFE9] rounded-lg cursor-pointer"
             >
-              بازگشت به تقویم رزرو
+              {settings.site_content.receipt_close_label}
             </button>
           </div>
         </div>
