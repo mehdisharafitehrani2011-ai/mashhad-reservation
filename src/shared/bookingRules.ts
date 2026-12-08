@@ -126,6 +126,7 @@ export const ADMIN_ROLE_META: Record<
  * Validates relative or http(s) asset URLs safely for client rendering.
  * Blocks javascript:, vbscript:, and data: URIs.
  */
+// Keep asset URL normalization compatible with both Vite and Node test runtimes.
 export function sanitizeClientAssetUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
