@@ -435,7 +435,7 @@ export function BookingSection({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#1C1917] bg-[#F2EFE9] rounded-lg hover:bg-[#E6E0D6] cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>{copiedCode ? 'کپی شد' : 'کپی کد'}</span>
+                <span>{copiedCode ? settings.site_content.receipt_copied_label : settings.site_content.receipt_copy_label}</span>
               </button>
               <button
                 type="button"
@@ -443,45 +443,45 @@ export function BookingSection({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>چاپ رسید</span>
+                <span>{settings.site_content.receipt_print_label}</span>
               </button>
             </div>
           </div>
 
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-sm">
             <div>
-              <p className="text-xs text-[#57534E]">کد رهگیری اختصاصی</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_tracking_code_label}</p>
               <p className="font-code text-lg font-bold text-[#0E6B74] mt-1">
                 {confirmedReceipt.tracking_code}
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">اقامتگاه</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_villa_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1">{confirmedReceipt.villa_name}</p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">مدت اقامت</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_duration_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
                 {toPersianDigits(confirmedReceipt.nights)} شب و{' '}
                 {toPersianDigits(confirmedReceipt.nights + 1)} روز
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">تاریخ و ساعت ورود</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_checkin_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
                 {formatJalaliReadable(confirmedReceipt.checkin_jalali, true)} · ساعت{' '}
                 {confirmedReceipt.checkin_time}
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">تاریخ و ساعت خروج</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_checkout_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
                 {formatJalaliReadable(confirmedReceipt.checkout_jalali, true)} · ساعت{' '}
                 {confirmedReceipt.checkout_time}
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">نام همکار و کد ملی</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_person_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
                 {confirmedReceipt.full_name}{' '}
                 (
@@ -500,13 +500,13 @@ export function BookingSection({
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">کد پرسنلی و استان</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_personnel_province_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1">
                 {confirmedReceipt.personnel_code} · {confirmedReceipt.province}
               </p>
             </div>
             <div className="sm:col-span-2">
-              <p className="text-xs text-[#57534E]">نشانی اقامتگاه</p>
+              <p className="text-xs text-[#57534E]">{settings.site_content.receipt_address_label}</p>
               <p className="font-medium text-[#1C1917] mt-1">{confirmedReceipt.villa_address}</p>
             </div>
           </div>
@@ -826,7 +826,7 @@ export function BookingSection({
                       setNationalId(e.target.value);
                       setEligibilityState(null);
                     }}
-                    placeholder="0012345678"
+                    placeholder={settings.site_content.booking_national_id_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                     required
                   />
@@ -870,7 +870,7 @@ export function BookingSection({
                     dir="ltr"
                     value={personnelCode}
                     onChange={(e) => setPersonnelCode(e.target.value)}
-                    placeholder="EMP-4021"
+                    placeholder={settings.site_content.booking_personnel_code_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                     required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
                   />
@@ -885,7 +885,7 @@ export function BookingSection({
                     maxLength={13}
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
-                    placeholder="09123456789"
+                    placeholder={settings.site_content.booking_mobile_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                     required
                   />
@@ -900,7 +900,7 @@ export function BookingSection({
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="نام کامل همکار"
+                  placeholder={settings.site_content.booking_full_name_placeholder}
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                     required={settings.booking_fields.full_name_required}
                 />
@@ -953,7 +953,7 @@ export function BookingSection({
                   type="text"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="مثلاً: معاونت فنی یا امور شعب"
+                  placeholder={settings.site_content.booking_department_placeholder}
                   required={settings.booking_fields.department_required}
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                 />
@@ -967,7 +967,7 @@ export function BookingSection({
                   type="text"
                   value={companionNames}
                   onChange={(e) => setCompanionNames(e.target.value)}
-                  placeholder="نام و نسبت همراهان جهت هماهنگی پذیرش"
+                  placeholder={settings.site_content.booking_companions_placeholder}
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                 />
               </div>
@@ -980,7 +980,7 @@ export function BookingSection({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="ساعت تقریبی رسیدن یا درخواست ویژه"
+                  placeholder={settings.site_content.booking_notes_placeholder}
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                 />
               </div>
