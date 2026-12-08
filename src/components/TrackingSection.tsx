@@ -285,8 +285,35 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                     <p className="text-xs text-[#57534E]">{settings.site_content.tracking_address_label} {b.villa_address}</p>
 
                     {b.status === 'lottery_pending' && (
-                      <p className="text-xs leading-6 text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded px-3 py-2">
-                        درخواست شما ثبت شده و در انتظار بسته‌شدن ثبت‌نام این تاریخ و اعلام نتیجه قرعه‌کشی است.
+                      <p className="text-sm leading-7 text-[#854D0E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-4 py-3">
+                        {fillTrackingTemplate(settings.site_content.tracking_lottery_pending_message, {
+                          checkin: formatJalaliReadable(b.checkin_jalali, true),
+                          checkout: formatJalaliReadable(b.checkout_jalali, true),
+                          province: b.province,
+                          tracking_code: b.tracking_code,
+                        })}
+                      </p>
+                    )}
+
+                    {b.status === 'confirmed' && (
+                      <p className="text-sm leading-7 text-[#166534] bg-[#F0FDF4] border border-[#BBF7D0] rounded-lg px-4 py-3">
+                        {fillTrackingTemplate(settings.site_content.tracking_lottery_winner_message, {
+                          checkin: formatJalaliReadable(b.checkin_jalali, true),
+                          checkout: formatJalaliReadable(b.checkout_jalali, true),
+                          province: b.province,
+                          tracking_code: b.tracking_code,
+                        })}
+                      </p>
+                    )}
+
+                    {b.status === 'rejected' && (
+                      <p className="text-sm leading-7 text-[#9F1239] bg-[#FFF1F2] border border-[#FECDD3] rounded-lg px-4 py-3">
+                        {fillTrackingTemplate(settings.site_content.tracking_lottery_not_selected_message, {
+                          checkin: formatJalaliReadable(b.checkin_jalali, true),
+                          checkout: formatJalaliReadable(b.checkout_jalali, true),
+                          province: b.province,
+                          tracking_code: b.tracking_code,
+                        })}
                       </p>
                     )}
 
