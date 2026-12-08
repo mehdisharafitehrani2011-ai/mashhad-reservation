@@ -41,6 +41,7 @@ import {
 } from '../shared/bookingRules.ts';
 import { formatJalaliReadable, toPersianDigits } from '../shared/jalali.ts';
 import { DEFAULT_SITE_CONTENT } from '../shared/siteContentDefaults.ts';
+import { StayPackageManager } from './StayPackageManager.tsx';
 import { isValidIranianNationalId, normalizeDigits, normalizeNationalId } from '../shared/validation.ts';
 import type {
   AdminBookingRecord,
@@ -516,15 +517,19 @@ export function AdminPanel({
     setLotteryResultMsg(null);
     setLotteryDrawingDate(checkinIso);
     try {
-      const result = await api.drawDateLottery(checkinIso);
+      const group = lotteryDates.find((item) => item.checkin_iso === checkinIso);
+      if (!group) throw new Error('فهرست متقاضیان این نوبت پیدا نشد؛ فهرست را تازه‌سازی کنید.');
+      const result = group.applicant_count === 1
+        ? await api.approveSingleApplicant(checkinIso)
+        : await api.drawDateLottery(checkinIso);
       setLotteryResultMsg(
-        result.applicant_count === 1
-          ? `ثبت‌نام تاریخ با یک متقاضی بسته شد و درخواست ${result.winner.full_name} به‌صورت خودکار تأیید شد.`
+        group.applicant_count === 1
+          ? `پس از بررسی مدیر، درخواست ${result.winner.full_name} تأیید شد.`
           : `قرعه‌کشی با موفقیت انجام شد؛ ${result.winner.full_name} برنده شد و رزرو او تأیید شد. سایر درخواست‌ها رد شدند.`,
       );
       await loadTabData();
     } catch (err: any) {
-      setActionError(err?.message || 'خطا در انجام قرعه‌کشی');
+      setActionError(err?.message || 'خطا در تعیین تکلیف نوبت اقامت');
     } finally {
       setLotteryDrawingDate(null);
     }
@@ -1283,11 +1288,13 @@ export function AdminPanel({
                 </button>
               </div>
 
+              {token && hasPermission('bookings.update') && <StayPackageManager token={token} year={selectedYear} />}
+
               {lotteryDates.length > 0 && (
                 <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
                     <h3 className="text-sm font-bold text-[#92400E]">مدیریت متقاضیان و تعیین برنده هر تاریخ</h3>
-                    <p className="text-xs text-[#92400E] mt-1">همه متقاضیان یک تاریخ، بدون توجه به اقامتگاه انتخابی، در یک گروه قرار می‌گیرند. مدیر می‌تواند قرعه‌کشی تصادفی انجام دهد یا پس از بررسی شرایط، شخص موردنظر را دستی انتخاب کند.</p>
+                    <p className="text-xs text-[#92400E] mt-1">متقاضیان هر نوبت اقامت در یک گروه قرار می‌گیرند. اگر یک متقاضی باشد، تأیید فقط با تصمیم مدیر انجام می‌شود؛ اگر چند متقاضی باشند، قرعه‌کشی تصادفی یا انتخاب دستی مدیر لازم است.</p>
                   </div>
                   <div className="space-y-3">
                     {lotteryDates.map((item) => (
@@ -1304,7 +1311,7 @@ export function AdminPanel({
                               onClick={() => handleDateLotteryDraw(item.checkin_iso)}
                               className="px-3 py-2 text-xs font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
                             >
-                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بستن ثبت‌نام و تأیید خودکار' : 'بستن ثبت‌نام و قرعه‌کشی تصادفی'}
+                              {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : item.applicant_count === 1 ? 'بررسی و تأیید توسط مدیر' : 'بستن ثبت‌نام و قرعه‌کشی تصادفی'}
                             </button>
                           )}
                         </div>
