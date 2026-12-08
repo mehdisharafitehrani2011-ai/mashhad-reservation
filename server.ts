@@ -1765,9 +1765,11 @@ app.put(
     for (const key of Object.keys(DEFAULT_SITE_CONTENT) as Array<keyof SiteContent>) {
       if (key === 'rules_items') continue;
       if (key === 'hero_image_url' || key === 'header_logo_url' || key === 'header_left_image_url') {
-        const imageValue = typeof incoming[key] === 'string' ? (incoming[key] as string).trim() : '';
-        if (!imageValue || isSafeAssetUrl(imageValue)) {
-          (sanitized as unknown as Record<string, unknown>)[key] = imageValue;
+        if (typeof incoming[key] === 'string') {
+          const imageValue = (incoming[key] as string).trim();
+          if (!imageValue || isSafeAssetUrl(imageValue)) {
+            (sanitized as unknown as Record<string, unknown>)[key] = imageValue;
+          }
         }
         continue;
       }
