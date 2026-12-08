@@ -1085,8 +1085,8 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
   const fullName = String(req.body?.full_name ?? '').trim().slice(0, 80);
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
-  const requestedPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown): p is string => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
+  const requestedPermissions: string[] = Array.isArray(req.body?.permissions)
+    ? [...new Set<string>((req.body.permissions as unknown[]).filter((p): p is string => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : [];
   const permissions = Array.isArray(req.body?.permissions)
     ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
@@ -1174,8 +1174,8 @@ app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'
       : String(target.full_name);
   let storedPermissions: unknown = [];
   try { storedPermissions = JSON.parse(String(target.permissions_json || '[]')); } catch { storedPermissions = []; }
-  const requestedPermissions = Array.isArray(req.body?.permissions)
-    ? [...new Set(req.body.permissions.filter((p: unknown): p is string => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
+  const requestedPermissions: string[] = Array.isArray(req.body?.permissions)
+    ? [...new Set<string>((req.body.permissions as unknown[]).filter((p): p is string => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : (Array.isArray(storedPermissions) ? storedPermissions.filter((p): p is string => typeof p === 'string') : []);
   const nextPermissions = Array.isArray(req.body?.permissions)
     ? (requestedPermissions.length ? requestedPermissions : ['__none__'])
