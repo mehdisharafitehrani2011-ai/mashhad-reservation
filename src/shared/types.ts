@@ -187,6 +187,9 @@ export interface SiteContent {
   villa_bedrooms_value_template: string;
   villa_area_unit: string;
   booking_optional_label: string;
+  booking_quota_policy_description: string;
+  booking_national_id_invalid_hint: string;
+  booking_time_prefix: string;
   booking_no_province_option_label: string;
   booking_max_guests_template: string;
   booking_guest_unit: string;
