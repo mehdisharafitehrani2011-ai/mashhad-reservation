@@ -66,12 +66,22 @@ export function VillaShowcase({
   if (!activeVilla) return null;
 
   const mapAddress = activeVilla.address.trim() || 'حرم مطهر امام رضا، مشهد';
+  const hasCoordinates = Number.isFinite(activeVilla.latitude) && Number.isFinite(activeVilla.longitude);
+  const coordinateQuery = hasCoordinates ? `${activeVilla.latitude},${activeVilla.longitude}` : mapAddress;
   const safeLocationUrl = sanitizeClientAssetUrl(activeVilla.location_url || '');
   const isTrustedGoogleEmbed = /^https:\/\/(?:www\.)?google\.com\/maps\/embed(?:[/?#]|$)/i.test(safeLocationUrl);
+  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const online = () => setIsOnline(true);
+    const offline = () => setIsOnline(false);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
+  }, []);
   const mapEmbedUrl = isTrustedGoogleEmbed
     ? safeLocationUrl
-    : `https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`;
-  const mapOpenUrl = safeLocationUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`;
+    : `https://www.google.com/maps?q=${encodeURIComponent(coordinateQuery)}&output=embed`;
+  const mapOpenUrl = safeLocationUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinateQuery)}`;
 
   const gallery =
     activeVilla.gallery.length >= 3
@@ -118,14 +128,14 @@ export function VillaShowcase({
 
       {/* Asymmetric Bento Gallery */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 aspect-[4/3] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)]">
+        <div className="villa-photo-frame relative lg:col-span-7 aspect-[4/3] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)] transition-shadow duration-500 hover:shadow-[0_24px_54px_rgba(28,74,42,0.20)]">
           <ResilientPhoto
             src={gallery[0]}
             alt={fillContentTemplate(content.villa_photo_exterior_alt_template, { villa: activeVilla.name })}
           />
         </div>
         <div className="lg:col-span-5 grid grid-cols-2 lg:grid-cols-1 gap-4">
-          <div className="aspect-[4/3] lg:aspect-[16/10] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)]">
+          <div className="villa-photo-frame relative aspect-[4/3] lg:aspect-[16/10] rounded-2xl overflow-hidden border border-[#DCE9DE] bg-white shadow-[0_16px_38px_rgba(28,74,42,0.10)] transition-shadow duration-500 hover:shadow-[0_24px_54px_rgba(28,74,42,0.20)]">
             <ResilientPhoto
               src={gallery[1]}
               alt={fillContentTemplate(content.villa_photo_living_alt_template, { villa: activeVilla.name })}
@@ -207,6 +217,7 @@ export function VillaShowcase({
             <p className="text-[11px] font-bold tracking-wide text-[#3B8051]">دسترسی و مسیریابی</p>
             <h3 className="mt-1 text-lg font-extrabold text-[#173D28]">{content.villa_map_section_title}</h3>
             <p className="mt-1 text-xs leading-6 text-[#65766A]">{mapAddress}</p>
+            {hasCoordinates && <p dir="ltr" className="mt-1 font-code text-[11px] text-[#3B8051]">{activeVilla.latitude?.toFixed(6)}, {activeVilla.longitude?.toFixed(6)}</p>}
           </div>
           <a
             href={mapOpenUrl}
@@ -218,15 +229,26 @@ export function VillaShowcase({
             {content.villa_map_link_label}
           </a>
         </div>
-        <div className="relative h-[260px] bg-[#EAF2EB] sm:h-[340px]">
-          <iframe
-            title={`نقشه موقعیت ${activeVilla.name}`}
-            src={mapEmbedUrl}
-            loading="lazy"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-            className="h-full w-full border-0"
-          />
+        <div className="relative min-h-[260px] bg-[#EAF2EB] sm:min-h-[340px]">
+          {isOnline ? (
+            <iframe title={`نقشه موقعیت ${activeVilla.name}`} src={mapEmbedUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen className="h-[260px] w-full border-0 sm:h-[340px]" />
+          ) : (
+            <div className="flex min-h-[260px] flex-col items-center justify-center gap-4 bg-[linear-gradient(135deg,#edf5ed_0%,#dcebdd_50%,#f7f5e9_100%)] p-6 text-center sm:min-h-[340px]">
+              <div className="relative flex h-36 w-full max-w-xl items-center justify-center overflow-hidden rounded-2xl border border-[#C8DCCB] bg-white/70 shadow-inner" aria-label="نمای آفلاین مختصات ثبت‌شده">
+                <div className="absolute inset-0 opacity-50" style={{ backgroundImage: 'linear-gradient(#b8d2bd 1px, transparent 1px), linear-gradient(90deg, #b8d2bd 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+                <div className="relative flex flex-col items-center gap-1 rounded-xl border border-[#C6DCC9] bg-white/95 px-5 py-3 shadow-lg">
+                  <MapPin className="h-8 w-8 text-[#287A4B]" />
+                  <span className="text-xs font-extrabold text-[#173D28]">موقعیت ذخیره‌شده اقامتگاه</span>
+                </div>
+                <span className="absolute left-4 top-4 text-[10px] font-bold text-[#65836A]">نمای آفلاین · بدون نیاز به اینترنت</span>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-[#173D28]">{activeVilla.name}</p>
+                <p className="text-xs text-[#526B58]">{mapAddress}</p>
+                {hasCoordinates ? <p dir="ltr" className="font-code text-xs font-bold text-[#236B40]">{activeVilla.latitude?.toFixed(6)}, {activeVilla.longitude?.toFixed(6)}</p> : <p className="text-xs font-semibold text-[#9A5A24]">برای نمایش موقعیت دقیق آفلاین، مختصات را در پنل مدیریت ثبت کنید.</p>}
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </section>
