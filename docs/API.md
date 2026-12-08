@@ -12,7 +12,8 @@
 
 ### `GET /api/availability?villaId=1&year=1405`
 دریافت بازه‌های اشغال‌شده و تاریخ‌های مسدودشده (Blackouts) یک ویلا برای سال شمسی مورد نظر (به همراه بافر انتقال سال نو).
-- **وضعیت‌های اشغال‌کننده تقویم:** `pending`، `confirmed`، `checked_in`.
+- **وضعیت‌های اشغال‌کننده تقویم:** `pending`، `confirmed`، `checked_in`. درخواست‌های `lottery_pending` تا تعیین برنده، تقویم را اشغال نمی‌کنند.
+- هر درخواست جدید با وضعیت `lottery_pending` ثبت می‌شود و سهمیه سالانه را مصرف می‌کند. پس از تعیین نتیجه، برنده `confirmed` و سایر متقاضیان `rejected` می‌شوند.
 - **پاسخ `200`:** `{ villaId, year, occupied, blackouts }`
 
 ### `POST /api/bookings/check-eligibility`
