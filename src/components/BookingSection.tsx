@@ -474,14 +474,14 @@ export function BookingSection({
             <div>
               <p className="text-xs text-[#57534E]">{settings.site_content.receipt_checkin_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
-                {formatJalaliReadable(confirmedReceipt.checkin_jalali, true)} · ساعت{' '}
+                {formatJalaliReadable(confirmedReceipt.checkin_jalali, true)} · {settings.site_content.booking_time_prefix}{' '}
                 {confirmedReceipt.checkin_time}
               </p>
             </div>
             <div>
               <p className="text-xs text-[#57534E]">{settings.site_content.receipt_checkout_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
-                {formatJalaliReadable(confirmedReceipt.checkout_jalali, true)} · ساعت{' '}
+                {formatJalaliReadable(confirmedReceipt.checkout_jalali, true)} · {settings.site_content.booking_time_prefix}{' '}
                 {confirmedReceipt.checkout_time}
               </p>
             </div>
@@ -846,7 +846,7 @@ export function BookingSection({
                 </div>
                 {normalizedNid.length >= 10 && !nidFormatValid && (
                   <p className="mt-1 text-xs text-[#B91C1C]">
-                    ساختار کد ملی صحیح نیست (عدم تطابق رقم کنترلی).
+                    {settings.site_content.booking_national_id_invalid_hint}
                   </p>
                 )}
                 {eligibilityState && (
