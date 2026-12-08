@@ -454,6 +454,28 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   }
 
   const body = req.body ?? {};
+  const earlyIdempotencyKey = String(body.idempotency_key ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const earlyNationalId = normalizeNationalId(String(body.national_id ?? ''));
+  if (earlyIdempotencyKey.length >= 8) {
+    const priorRequest = db
+      .prepare(`SELECT * FROM bookings WHERE idempotency_key = ?`)
+      .get(earlyIdempotencyKey) as Record<string, any> | undefined;
+    if (priorRequest) {
+      if (String(priorRequest.national_id) !== earlyNationalId) {
+        res.status(409).json({ error: 'کلید ثبت تکراری قبلاً برای درخواست دیگری استفاده شده است.' });
+        return;
+      }
+      const priorVilla = db
+        .prepare(`SELECT * FROM villas WHERE id = ?`)
+        .get(Number(priorRequest.villa_id)) as Record<string, any>;
+      res.status(200).json({
+        booking: toPublicReceipt(priorRequest, priorVilla, settings),
+        idempotent: true,
+      });
+      return;
+    }
+  }
+
   const villaId = Number(body.villa_id);
   const packageId = Number(body.package_id);
   const stayPackage = Number.isInteger(packageId) && packageId > 0
