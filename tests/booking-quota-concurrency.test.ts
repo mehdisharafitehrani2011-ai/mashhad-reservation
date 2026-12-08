@@ -937,6 +937,8 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     const exported = await apiJson('/api/admin/export/full-json', { token: adminToken });
     assert.equal(exported.status, 200);
     const originalBackup = exported.data;
+    assert.ok(Array.isArray(originalBackup.stay_packages));
+    assert.ok(originalBackup.stay_packages.length > 0);
 
     const invalidBackup = structuredClone(originalBackup);
     assert.ok(invalidBackup.bookings.length > 0);
@@ -961,6 +963,7 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
       body: JSON.stringify({ backup: validBackup }),
     });
     assert.equal(restored.status, 200);
+    assert.equal(restored.data.restored.stay_packages, originalBackup.stay_packages.length);
 
     const restoredVillas = await apiJson('/api/admin/villas', { token: adminToken });
     assert.equal(restoredVillas.status, 200);
