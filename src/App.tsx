@@ -117,25 +117,29 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#E6E0D6] bg-[#FAF8F5] py-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#57534E]">
-            <p>
+      <footer className="relative overflow-hidden border-t border-[#D7E7D9] bg-gradient-to-br from-[#F1F7F1] via-[#F8FBF7] to-[#E8F2E9] py-9">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-20 -left-16 h-56 w-56 rounded-full bg-[#B8D9BE]/20 blur-3xl" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 space-y-5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#526B58]">
+            <p className="font-semibold">
               {settings.site_content.organization_header_title} · سال {toPersianDigits(today.jy)}
             </p>
-            <p className="tabular-nums">
-              {settings.site_content.footer_support_prefix} {settings.support_phone}
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#D5E5D7] bg-white/75 px-4 py-2 font-semibold shadow-sm">
+              <span>{settings.site_content.footer_support_prefix}</span>
+              <bdi dir="ltr" className="inline-block tabular-nums font-bold text-[#244F35]">{settings.support_phone}</bdi>
             </p>
           </div>
           {settings.site_content.footer_legal_text && (
-            <p className="text-xs leading-relaxed text-[#365B43] border-t border-[#DCE8DF] pt-4 text-center font-medium">
+            <p className="border-t border-[#D8E6DA] pt-4 text-center text-xs leading-7 text-[#526B58]">
               {settings.site_content.footer_legal_text}
             </p>
           )}
           {settings.site_content.footer_credit_text && (
-            <p className="text-sm font-bold text-[#287A4B] text-center tracking-wide">
-              {settings.site_content.footer_credit_text}
-            </p>
+            <div className="flex justify-center pt-1">
+              <span className="inline-flex items-center rounded-lg border border-[#D7E6D9] bg-[#EAF3EB]/90 px-4 py-2 text-xs font-medium text-[#557A5D] shadow-sm">
+                {settings.site_content.footer_credit_text}
+              </span>
+            </div>
           )}
         </div>
       </footer>
