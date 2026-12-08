@@ -421,11 +421,18 @@ export function BookingSection({
                 <h2 className="text-xl sm:text-2xl font-bold text-[#1C1917]">
                   {confirmedReceipt.status === 'confirmed'
                     ? settings.site_content.receipt_title_confirmed
-                    : settings.site_content.receipt_title_pending}
+                    : confirmedReceipt.status === 'lottery_pending'
+                      ? 'درخواست شما برای قرعه‌کشی ثبت شد'
+                      : settings.site_content.receipt_title_pending}
                 </h2>
                 <p className="text-sm text-[#57534E] mt-1">
                   {settings.site_content.receipt_subtitle}
                 </p>
+                {confirmedReceipt.status === 'lottery_pending' && (
+                  <p className="mt-2 text-sm leading-7 text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg p-3">
+                    درخواست شما ثبت شد. تا زمان بسته‌شدن ثبت‌نام این تاریخ، امکان ثبت درخواست برای همکاران دیگر نیز وجود دارد. پس از آن، اگر فقط شما متقاضی باشید درخواستتان تأیید می‌شود و در صورت تعدد متقاضیان، مدیر قرعه‌کشی می‌کند و نتیجه در بخش پیگیری قابل مشاهده خواهد بود.
+                  </p>
+                )}
               </div>
             </div>
 
