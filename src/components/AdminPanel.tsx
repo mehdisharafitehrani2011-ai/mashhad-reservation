@@ -294,7 +294,7 @@ export function AdminPanel({
   const canManageBookings = hasPermission('bookings.view');
   const canManageContentAndSettings = hasPermission('content.view') || hasPermission('content.update') || hasPermission('settings.view') || hasPermission('settings.update');
   const canManageUsersAndRestore = role === 'super_admin' && hasPermission('users.manage');
-  const canViewExports = role !== 'operator' && (hasPermission('exports.data') || hasPermission('exports.project') || hasPermission('exports.xlsx'));
+  const canViewExports = hasPermission('exports.data') || hasPermission('exports.project') || hasPermission('exports.xlsx');
 
   const loadTabData = useCallback(async () => {
     if (!token) return;
