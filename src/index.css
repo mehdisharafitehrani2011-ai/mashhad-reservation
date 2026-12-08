@@ -95,3 +95,61 @@
     color: #000000 !important;
   }
 }
+
+
+/* Calm, layered page texture and accessible announcement ticker */
+.app-ambient {
+  background-image:
+    radial-gradient(ellipse at 8% 18%, rgba(86, 155, 101, 0.055), transparent 34rem),
+    radial-gradient(ellipse at 92% 58%, rgba(203, 177, 103, 0.045), transparent 30rem),
+    linear-gradient(180deg, rgba(255,255,255,0.28), rgba(235,245,236,0.18));
+}
+
+.news-ticker-viewport {
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+
+.news-ticker-track {
+  display: flex;
+  width: max-content;
+  min-width: 200%;
+  align-items: center;
+  animation: news-ticker-scroll 34s linear infinite;
+}
+
+.news-ticker-copy {
+  display: inline-block;
+  flex: 0 0 50%;
+  padding-inline: 2.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.9;
+}
+
+.news-ticker:hover .news-ticker-track,
+.news-ticker:focus-within .news-ticker-track {
+  animation-play-state: paused;
+}
+
+@keyframes news-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .news-ticker-track {
+    animation: none;
+    min-width: 0;
+    width: 100%;
+  }
+  .news-ticker-copy {
+    flex-basis: auto;
+    white-space: normal;
+    padding-inline: 0;
+  }
+  .news-ticker-copy[aria-hidden="true"] {
+    display: none;
+  }
+}
