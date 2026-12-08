@@ -406,3 +406,19 @@ export function requirePermission(permission: string) {
     res.status(403).json({ error: 'این عملیات در سطح دسترسی حساب شما تعریف نشده است.' });
   };
 }
+
+
+export function requireAnyPermission(...permissions: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const session = req.adminUser;
+    if (!session) {
+      res.status(401).json({ error: 'دسترسی غیرمجاز. لطفاً مجدداً وارد شوید.' });
+      return;
+    }
+    if (session.isOwner || session.permissions?.includes('*') || permissions.some((permission) => session.permissions?.includes(permission))) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: 'این عملیات در سطح دسترسی حساب شما تعریف نشده است.' });
+  };
+}
