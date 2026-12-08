@@ -66,7 +66,7 @@ export default function App() {
   if (!settings || !today) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-sm text-[#57534E]">
-        در حال بارگذاری سامانه رزرواسیون مشهد مقدس...
+        در حال بارگذاری سامانه...
       </div>
     );
   }
@@ -121,15 +121,20 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#57534E]">
             <p>
-              {settings.organization_name} · مشهد مقدس ({toPersianDigits(today.jy)})
+              {settings.site_content.organization_header_title} · سال {toPersianDigits(today.jy)}
             </p>
             <p className="tabular-nums">
               {settings.site_content.footer_support_prefix} {settings.support_phone}
             </p>
           </div>
           {settings.site_content.footer_legal_text && (
-            <p className="text-[11px] leading-relaxed text-[#78716C] border-t border-[#E6E0D6]/80 pt-3 text-center sm:text-right">
+            <p className="text-xs leading-relaxed text-[#365B43] border-t border-[#DCE8DF] pt-4 text-center font-medium">
               {settings.site_content.footer_legal_text}
+            </p>
+          )}
+          {settings.site_content.footer_credit_text && (
+            <p className="text-sm font-bold text-[#287A4B] text-center tracking-wide">
+              {settings.site_content.footer_credit_text}
             </p>
           )}
         </div>

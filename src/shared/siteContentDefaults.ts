@@ -1,7 +1,12 @@
 import type { SiteContent } from './types.ts';
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
-  brand_title: 'اقامتگاه رضوی مشهد',
+  organization_header_title: 'سازمان امور عشایر ایران',
+  office_header_subtitle: 'دفتر فناوری اطلاعات، ارتباطات و تحول اداری',
+  header_logo_url: '',
+  header_left_image_url: '',
+  footer_credit_text: 'طراحی و توسعه: مهدی شرافی طهرانی',
+  brand_title: 'سامانه جامع رزرو و مدیریت اقامتگاه‌ها',
   nav_villa_label: 'معرفی اقامتگاه',
   nav_booking_label: 'تقویم و رزرو',
   nav_tracking_label: 'پیگیری رزرو',
@@ -9,13 +14,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   nav_admin_btn_label: 'پنل مدیریت',
 
   hero_image_url: '/src/assets/images/hero_mashhad_shrine_1796632182547.jpg',
-  hero_title: 'رزرو سراسری اقامتگاه همکاران در جوار حرم مطهر رضوی',
+  hero_title: 'سامانه جامع رزرو و مدیریت اقامتگاه‌ها',
   hero_description:
-    'همکاران محترم از سراسر کشور می‌توانند در طول سال، اقامت استاندارد خود را در تقویم یکپارچه انتخاب و با احراز کد ملی و کد پرسنلی به‌صورت قطعی ثبت نمایند.',
+    'امکان مشاهده اقامتگاه‌ها، بررسی ظرفیت و ثبت یا پیگیری رزرو به‌صورت یکپارچه و برخط برای کاربران مجاز فراهم است.',
   hero_cta_primary: 'انتخاب تاریخ و ثبت رزرو',
   hero_cta_secondary: 'پیگیری یا لغو رزرو',
-  hero_image_caption_title: 'السّلام علیک یا علی‌بن‌موسی‌الرضا (ع)',
-  hero_image_caption_subtitle: 'دسترسی مستقیم و سریع به بارگاه منور رضوی',
+  hero_image_caption_title: 'اقامتگاه‌های قابل رزرو',
+  hero_image_caption_subtitle: 'مشاهده امکانات و انتخاب مقصد اقامت',
   kpi_1_label: 'مدت استاندارد هر نوبت',
   kpi_2_label: 'سهمیه سالانه هر همکار',
   kpi_3_label: 'ساعت تحویل و تخلیه',
@@ -31,7 +36,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     'روی روز ورود مورد نظر کلیک کنید تا بازه اقامت به‌صورت خودکار بررسی و انتخاب شود.',
   booking_form_title: 'مشخصات همکار و ثبت قطعی',
   booking_form_subtitle:
-    'اطلاعات هویتی به‌صورت مستقیم با سهمیه سالانه کد ملی و کد پرسنلی کنترل می‌شود.',
+    'کد ملی برای کنترل سهمیه سالانه الزامی است؛ سایر اطلاعات بر اساس تنظیمات مدیریت دریافت می‌شوند.',
   booking_submit_label: 'تایید و ثبت قطعی رزرو',
   booking_maintenance_title: 'ثبت رزرو جدید موقتاً متوقف است',
   booking_maintenance_desc:
@@ -48,7 +53,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   tracking_submit_label: 'استعلام رزرو',
 
   rules_section_kicker: '۰۴. ضوابط و مقررات بهره‌برداری',
-  rules_section_title: 'شیوه‌نامه اقامت همکاران در مشهد مقدس',
+  rules_section_title: 'ضوابط و مقررات استفاده از اقامتگاه‌ها',
   rules_items: [
     {
       num: '۰۱',
@@ -73,6 +78,6 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   ],
 
   footer_legal_text:
-    'تمامی حقوق مادی و معنوی این سامانه متعلق به مدیریت رفاهی و امور اقامتگاه‌های همکاران در مشهد مقدس است و هرگونه استفاده غیرمجاز یا واگذاری سهمیه ممنوع می‌باشد.',
+    'مدیریت راهبری و پشتیبانی این سامانه متعلق به دفتر فناوری اطلاعات، ارتباطات و تحول اداری سازمان امور عشایر ایران می‌باشد.',
   footer_support_prefix: 'پشتیبانی سراسری همکاران:',
 };

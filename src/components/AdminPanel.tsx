@@ -1648,6 +1648,9 @@ export function AdminPanel({
                     <p className="text-xs text-[#57534E] mt-1">
                       تمام استثناها بر اساس سال شمسی تاریخ ورود محاسبه می‌شوند و در گزارش امنیت و اکسل ثبت خواهند شد.
                     </p>
+                    <p className="text-xs text-[#287A4B] mt-2 bg-[#F5FAF6] border border-[#DCE8DF] rounded-lg p-3">
+                      برای نمونه، اگر سهمیه پایه ۱ باشد، با ثبت «افزایش سهمیه» به تعداد ۱ برای یک کد ملی و سال ۱۴۰۶، همان همکار در سال ۱۴۰۶ مجموعاً ۲ رزرو فعال خواهد داشت. این مجوز فقط برای همان سال است.
+                    </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
@@ -1898,8 +1901,9 @@ export function AdminPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    حداکثر رزرو مجاز در سال (سهمیه)
+                    حداکثر رزرو مجاز در سال (سهمیه پایه)
                   </label>
+                  <p className="text-[11px] text-[#647568] mb-1">برای هر همکار می‌توان سهمیه اضافه جداگانه و مخصوص یک سال شمسی تعریف کرد؛ مثلاً سهمیه پایه ۱ و یک سهمیه اضافه برای سال ۱۴۰۶ یعنی مجموعاً ۲ رزرو فعال.</p>
                   <input
                     type="number"
                     min={1}
@@ -2016,7 +2020,31 @@ export function AdminPanel({
                 </div>
               </div>
 
-              <div className="border-t border-[#E6E0D6] pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="border-t border-[#DCE8DF] pt-5 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#153D28]">تنظیم اجباری بودن فیلدهای فرم رزرو</h3>
+                  <p className="text-xs text-[#647568] mt-1">کد ملی و شماره همراه همواره اجباری هستند؛ کد ملی برای سهمیه و شماره همراه برای احراز هویت هنگام پیگیری رزرو استفاده می‌شود.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                  {([
+                    ['full_name_required', 'نام و نام خانوادگی اجباری باشد'],
+                    ['personnel_code_required', 'کد پرسنلی اجباری باشد'],
+                    ['province_required', 'استان محل خدمت اجباری باشد'],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2 p-3 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] cursor-pointer">
+                      <input type="checkbox" checked={settingsForm.booking_fields[key]}
+                        onChange={(e) => setSettingsForm({
+                          ...settingsForm,
+                          booking_fields: { ...settingsForm.booking_fields, [key]: e.target.checked },
+                        })}
+                        className="w-4 h-4 accent-[#287A4B]" />
+                      <span className="text-xs text-[#1C1917]">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t border-[#E6E0E6] pt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 {(
                   [
                     ['enforce_strict_mobile_uniqueness', 'کنترل یکتایی شماره همراه برای جلوگیری از رزرو تکراری'],
@@ -2132,6 +2160,65 @@ export function AdminPanel({
                   {settingsMsg}
                 </div>
               )}
+
+              {/* Official organization header */}
+              <div className="bg-white border border-[#DCE8DF] rounded-xl p-5 space-y-4">
+                <h3 className="text-base font-bold text-[#153D28] border-b border-[#DCE8DF] pb-3">
+                  سربرگ رسمی سازمان
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">عنوان سازمان</label>
+                    <input type="text" value={settingsForm.site_content.organization_header_title}
+                      onChange={(e) => updateSiteContent('organization_header_title', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">عنوان دفتر / واحد سازمانی</label>
+                    <input type="text" value={settingsForm.site_content.office_header_subtitle}
+                      onChange={(e) => updateSiteContent('office_header_subtitle', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold">آرم سازمان (سمت راست سربرگ)</label>
+                    <div className="h-28 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
+                      {sanitizeClientAssetUrl(settingsForm.site_content.header_logo_url) ? (
+                        <img src={sanitizeClientAssetUrl(settingsForm.site_content.header_logo_url)} alt="پیش‌نمایش آرم سازمان" className="h-full w-full object-contain p-2" />
+                      ) : <span className="text-xs text-[#7A9181]">محل نمایش آرم سازمان</span>}
+                    </div>
+                    <input type="text" dir="ltr" value={settingsForm.site_content.header_logo_url}
+                      onChange={(e) => updateSiteContent('header_logo_url', e.target.value)}
+                      placeholder="نشانی تصویر آرم"
+                      className="w-full px-3 py-2 text-xs font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                    <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#287A4B] rounded-lg cursor-pointer">
+                      <ImageIcon className="w-4 h-4" />
+                      {uploadingTarget === 'header-logo' ? 'در حال آپلود...' : 'بارگذاری آرم سازمان'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                        onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadImage('header-logo',file,(url)=>updateSiteContent('header_logo_url',url)); }} />
+                    </label>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold">تصویر سمت چپ سربرگ (پرچم و تصویر دلخواه)</label>
+                    <div className="h-28 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
+                      {sanitizeClientAssetUrl(settingsForm.site_content.header_left_image_url) ? (
+                        <img src={sanitizeClientAssetUrl(settingsForm.site_content.header_left_image_url)} alt="پیش‌نمایش تصویر سربرگ" className="h-full w-full object-cover" />
+                      ) : <span className="text-xs text-[#7A9181]">محل نمایش تصویر سمت چپ</span>}
+                    </div>
+                    <input type="text" dir="ltr" value={settingsForm.site_content.header_left_image_url}
+                      onChange={(e) => updateSiteContent('header_left_image_url', e.target.value)}
+                      placeholder="نشانی تصویر سمت چپ"
+                      className="w-full px-3 py-2 text-xs font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                    <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#287A4B] rounded-lg cursor-pointer">
+                      <ImageIcon className="w-4 h-4" />
+                      {uploadingTarget === 'header-left' ? 'در حال آپلود...' : 'بارگذاری تصویر سمت چپ'}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                        onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadImage('header-left',file,(url)=>updateSiteContent('header_left_image_url',url)); }} />
+                    </label>
+                  </div>
+                </div>
+              </div>
 
               {/* 1. Hero Photo & Navbar */}
               <div className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-5">
@@ -2660,6 +2747,12 @@ export function AdminPanel({
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">متن طراحی و توسعه (نمایش با رنگ سبز در پایین جمله حقوقی)</label>
+                    <input type="text" value={settingsForm.site_content.footer_credit_text}
+                      onChange={(e) => updateSiteContent('footer_credit_text', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg" />
+                  </div>
                 </div>
                 <div className="flex justify-end pt-2">
                   <button
@@ -2800,7 +2893,7 @@ export function AdminPanel({
                 className="bg-white border border-[#E6E0D6] rounded-xl p-5 space-y-4"
               >
                 <h2 className="text-lg font-bold text-[#1C1917]">
-                  افزودن اقامتگاه / ویلای جدید در مشهد مقدس
+                  افزودن اقامتگاه جدید
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
@@ -2817,7 +2910,7 @@ export function AdminPanel({
                     onChange={(e) =>
                       setNewVilla({ ...newVilla, distance_to_haram: e.target.value })
                     }
-                    placeholder="فاصله تا حرم مطهر (مثلاً ۱۰ دقیقه)"
+                    placeholder="فاصله یا زمان دسترسی (مثلاً ۱۰ دقیقه)"
                     className="px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
                   <input
@@ -3582,7 +3675,7 @@ export function AdminPanel({
                 onChange={(e) =>
                   setEditingVilla({ ...editingVilla, distance_to_haram: e.target.value })
                 }
-                placeholder="فاصله تا حرم"
+                placeholder="فاصله / زمان دسترسی"
                 className="px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
               />
               <input

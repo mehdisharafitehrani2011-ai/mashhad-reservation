@@ -311,15 +311,21 @@ export function BookingSection({
       setFormError('ابتدا تاریخ ورود را از تقویم انتخاب کنید.');
       return;
     }
-    if (fullName.trim().length < 3) {
-      setFormError('نام و نام خانوادگی را به‌صورت کامل وارد کنید.');
+    if (
+      (settings.booking_fields.full_name_required && fullName.trim().length < 3) ||
+      (fullName.trim().length > 0 && fullName.trim().length < 3)
+    ) {
+      setFormError('نام و نام خانوادگی باید حداقل ۳ نویسه باشد.');
       return;
     }
     if (!nidFormatValid) {
       setFormError('کد ملی وارد شده معتبر نیست.');
       return;
     }
-    if (normalizePersonnelCode(personnelCode).length < 2) {
+    if (
+      (settings.booking_fields.personnel_code_required && normalizePersonnelCode(personnelCode).length < 2) ||
+      (personnelCode.trim().length > 0 && normalizePersonnelCode(personnelCode).length < 2)
+    ) {
       setFormError('کد پرسنلی معتبر وارد نمایید.');
       return;
     }
@@ -469,7 +475,20 @@ export function BookingSection({
             <div>
               <p className="text-xs text-[#57534E]">نام همکار و کد ملی</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
-                {confirmedReceipt.full_name} ({toPersianDigits(confirmedReceipt.national_id_masked)})
+                {confirmedReceipt.full_name}{' '}
+                (
+                <span
+                  dir="ltr"
+                  style={{
+                    direction: 'ltr',
+                    unicodeBidi: 'isolate',
+                    display: 'inline-block',
+                    textAlign: 'left',
+                  }}
+                >
+                  {toPersianDigits(confirmedReceipt.national_id_masked)}
+                </span>
+                )
               </p>
             </div>
             <div>
@@ -838,7 +857,7 @@ export function BookingSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    کد پرسنلی *
+                    کد پرسنلی {(settings.booking_fields.personnel_code_required || settings.enforce_whitelist) ? '*' : '(اختیاری)'}
                   </label>
                   <input
                     type="text"
@@ -847,7 +866,7 @@ export function BookingSection({
                     onChange={(e) => setPersonnelCode(e.target.value)}
                     placeholder="EMP-4021"
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
-                    required
+                    required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
                   />
                 </div>
                 <div>
@@ -869,7 +888,7 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  نام و نام خانوادگی *
+                  نام و نام خانوادگی {settings.booking_fields.full_name_required ? '*' : '(اختیاری)'}
                 </label>
                 <input
                   type="text"
@@ -877,20 +896,22 @@ export function BookingSection({
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="نام کامل همکار"
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
-                  required
+                    required={settings.booking_fields.full_name_required}
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    استان محل خدمت *
+                    استان محل خدمت {settings.booking_fields.province_required ? '*' : '(اختیاری)'}
                   </label>
                   <select
                     value={province}
+                    required={settings.booking_fields.province_required}
                     onChange={(e) => setProvince(e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#0E6B74]"
                   >
+                    {!settings.booking_fields.province_required && <option value="">بدون انتخاب استان</option>}
                     {provinces.map((p) => (
                       <option key={p} value={p}>
                         {p}

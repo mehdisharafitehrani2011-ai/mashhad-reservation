@@ -121,7 +121,7 @@ const loginLimiter = createRateLimiter('admin-login', 10, 10 * 60 * 1000);
 
 function generateTrackingCode(jalaliYear: number): string {
   const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
-  return `MSH-${jalaliYear}-${rand}`;
+  return `RSV-${jalaliYear}-${rand}`;
 }
 
 function toPublicReceipt(
@@ -465,8 +465,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (fullName.length < 3 || fullName.length > 80) {
-    res.status(400).json({ error: 'لطفاً نام و نام خانوادگی کامل را وارد کنید.' });
+  if (
+    (settings.booking_fields.full_name_required && fullName.length < 3) ||
+    (fullName.length > 0 && fullName.length < 3) ||
+    fullName.length > 80
+  ) {
+    res.status(400).json({ error: 'نام و نام خانوادگی باید حداقل ۳ و حداکثر ۸۰ نویسه باشد.' });
     return;
   }
 
@@ -483,8 +487,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (personnelCode.length < 2 || personnelCode.length > 30) {
-    res.status(400).json({ error: 'لطفاً کد پرسنلی معتبر وارد نمایید.' });
+  if (
+    ((settings.booking_fields.personnel_code_required || settings.enforce_whitelist) && personnelCode.length < 2) ||
+    (personnelCode.length > 0 && personnelCode.length < 2) ||
+    personnelCode.length > 30
+  ) {
+    res.status(400).json({ error: 'کد پرسنلی باید حداقل ۲ و حداکثر ۳۰ نویسه باشد.' });
     return;
   }
 
@@ -493,7 +501,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (!province || province.length > 60) {
+  if ((settings.booking_fields.province_required && !province) || province.length > 60) {
     res.status(400).json({ error: 'لطفاً استان محل خدمت را انتخاب نمایید.' });
     return;
   }
@@ -655,7 +663,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     }
 
     // Anti-bypass check 2: Personnel code quota
-    if (settings.quota_scope === 'national_id_and_personnel') {
+    if (settings.quota_scope === 'national_id_and_personnel' && personnelCode) {
       const pcodeCount = (
         db
           .prepare(
@@ -1731,6 +1739,24 @@ app.put(
   if (typeof body.announcement_banner === 'string') {
     patch.announcement_banner = body.announcement_banner.trim().slice(0, 280);
   }
+  if (body.booking_fields && typeof body.booking_fields === 'object') {
+    const currentFields = getSettings().booking_fields;
+    const incomingFields = body.booking_fields as Record<string, unknown>;
+    patch.booking_fields = {
+      full_name_required:
+        typeof incomingFields.full_name_required === 'boolean'
+          ? incomingFields.full_name_required
+          : currentFields.full_name_required,
+      personnel_code_required:
+        typeof incomingFields.personnel_code_required === 'boolean'
+          ? incomingFields.personnel_code_required
+          : currentFields.personnel_code_required,
+      province_required:
+        typeof incomingFields.province_required === 'boolean'
+          ? incomingFields.province_required
+          : currentFields.province_required,
+    };
+  }
   if (body.site_content && typeof body.site_content === 'object') {
     const currentContent = getSettings().site_content;
     const incoming = body.site_content as Record<string, unknown>;
@@ -1738,9 +1764,12 @@ app.put(
 
     for (const key of Object.keys(DEFAULT_SITE_CONTENT) as Array<keyof SiteContent>) {
       if (key === 'rules_items') continue;
-      if (key === 'hero_image_url') {
-        if (isSafeAssetUrl(incoming.hero_image_url)) {
-          sanitized.hero_image_url = incoming.hero_image_url.trim();
+      if (key === 'hero_image_url' || key === 'header_logo_url' || key === 'header_left_image_url') {
+        if (typeof incoming[key] === 'string') {
+          const imageValue = (incoming[key] as string).trim();
+          if (!imageValue || isSafeAssetUrl(imageValue)) {
+            (sanitized as unknown as Record<string, unknown>)[key] = imageValue;
+          }
         }
         continue;
       }
@@ -2805,7 +2834,7 @@ app.get(
       if (!zip.file('README.md')) {
         zip.file(
           'README.md',
-          `# سامانه سراسری رزرواسیون اقامتگاه مشهد مقدس
+          `# سامانه جامع رزرو و مدیریت اقامتگاه‌ها
 
 ## قوانین یکپارچه سهمیه و وضعیت رزرو
 - **محاسبه سال سهمیه:** سال شمسی هر رزرو دقیقاً بر اساس **تاریخ ورود** تعیین می‌شود.

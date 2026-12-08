@@ -52,7 +52,18 @@ export interface RuleItem {
   desc: string;
 }
 
+export interface BookingFieldRules {
+  full_name_required: boolean;
+  personnel_code_required: boolean;
+  province_required: boolean;
+}
+
 export interface SiteContent {
+  organization_header_title: string;
+  office_header_subtitle: string;
+  header_logo_url: string;
+  header_left_image_url: string;
+  footer_credit_text: string;
   brand_title: string;
   nav_villa_label: string;
   nav_booking_label: string;
@@ -140,6 +151,7 @@ export interface SystemSettings {
   maintenance_mode: boolean;
   announcement_banner: string;
   site_content: SiteContent;
+  booking_fields: BookingFieldRules;
 }
 
 export interface OccupiedRange {

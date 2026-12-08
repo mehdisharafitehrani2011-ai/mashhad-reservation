@@ -1,5 +1,6 @@
-import { Menu, X } from 'lucide-react';
+import { Building2, Menu, X } from 'lucide-react';
 import { useState } from 'react';
+import { sanitizeClientAssetUrl } from '../shared/bookingRules.ts';
 import type { SiteContent } from '../shared/types.ts';
 
 interface NavbarProps {
@@ -10,106 +11,85 @@ interface NavbarProps {
 
 export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const logoUrl = sanitizeClientAssetUrl(content.header_logo_url);
+  const leftImageUrl = sanitizeClientAssetUrl(content.header_left_image_url);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E6E0D6] bg-[#FAF8F5]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
-        <a
-          href="#top"
-          onClick={() => {
-            if (mode === 'admin') onToggleMode();
-            setMobileOpen(false);
-          }}
-          className="text-lg font-bold tracking-tight text-[#1C1917] whitespace-nowrap shrink-0"
-        >
-          {content.brand_title}
-        </a>
+    <header className="sticky top-0 z-40 border-b border-[#DCE8DF] bg-white/95 backdrop-blur-md shadow-sm">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 py-3">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:gap-6">
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
+                {logoUrl ? (
+                  <img src={logoUrl} alt="آرم سازمان" referrerPolicy="no-referrer" className="w-full h-full object-contain p-1.5" />
+                ) : (
+                  <Building2 className="w-8 h-8 text-[#287A4B]" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm sm:text-lg font-extrabold text-[#153D28] leading-7">
+                  {content.organization_header_title}
+                </p>
+                <p className="text-[11px] sm:text-sm font-semibold text-[#287A4B] leading-6">
+                  {content.office_header_subtitle}
+                </p>
+              </div>
+            </div>
 
-        {mode === 'public' ? (
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#57534E]">
-            <a
-              href="#villa-showcase"
-              className="hover:text-[#0E6B74] transition-colors whitespace-nowrap shrink-0"
-            >
-              {content.nav_villa_label}
-            </a>
-            <a
-              href="#booking-calendar"
-              className="hover:text-[#0E6B74] transition-colors whitespace-nowrap shrink-0"
-            >
-              {content.nav_booking_label}
-            </a>
-            <a
-              href="#tracking-section"
-              className="hover:text-[#0E6B74] transition-colors whitespace-nowrap shrink-0"
-            >
-              {content.nav_tracking_label}
-            </a>
-            <a
-              href="#stay-rules"
-              className="hover:text-[#0E6B74] transition-colors whitespace-nowrap shrink-0"
-            >
-              {content.nav_rules_label}
-            </a>
-          </nav>
-        ) : (
-          <div className="hidden md:block text-sm font-medium text-[#57534E] whitespace-nowrap shrink-0">
-            پنل مدیریت و راهبری سامانه
+            {mode === 'public' && (
+              <button
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                aria-label="منوی ناوبری"
+                aria-expanded={mobileOpen}
+                className="md:hidden p-2 text-[#153D28] rounded-lg border border-[#DCE8DF] hover:bg-[#F1F7F2] cursor-pointer shrink-0"
+              >
+                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            )}
           </div>
-        )}
 
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleMode}
-            className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-[#0E6B74] rounded-lg hover:bg-[#0A5259] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E6B74]"
-          >
-            {mode === 'public' ? content.nav_admin_btn_label : 'بازگشت به رزرو'}
-          </button>
-
-          {mode === 'public' && (
+          <div className="flex items-center justify-between md:justify-end gap-3 min-w-0">
+            <div className="hidden md:flex items-center gap-5 text-xs lg:text-sm font-medium text-[#52645A]">
+              {mode === 'public' ? (
+                <>
+                  <a href="#villa-showcase" className="hover:text-[#287A4B] transition-colors whitespace-nowrap">{content.nav_villa_label}</a>
+                  <a href="#booking-calendar" className="hover:text-[#287A4B] transition-colors whitespace-nowrap">{content.nav_booking_label}</a>
+                  <a href="#tracking-section" className="hover:text-[#287A4B] transition-colors whitespace-nowrap">{content.nav_tracking_label}</a>
+                  <a href="#stay-rules" className="hover:text-[#287A4B] transition-colors whitespace-nowrap">{content.nav_rules_label}</a>
+                </>
+              ) : (
+                <span className="whitespace-nowrap">پنل مدیریت و راهبری سامانه</span>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label="منوی ناوبری"
-              className="md:hidden p-2 text-[#1C1917] rounded-lg border border-[#E6E0D6] hover:bg-[#F2EFE9] cursor-pointer"
+              onClick={onToggleMode}
+              className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#287A4B] rounded-lg hover:bg-[#1D6039] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287A4B]"
             >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mode === 'public' ? content.nav_admin_btn_label : 'بازگشت به رزرو'}
             </button>
-          )}
+            <div className="hidden lg:block w-40 xl:w-52 h-16 rounded-lg overflow-hidden border border-[#DCE8DF] bg-[#F5FAF6] shrink-0">
+              {leftImageUrl ? (
+                <img src={leftImageUrl} alt="تصویر سربرگ" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[11px] text-[#7A9181]">محل بارگذاری تصویر سربرگ</div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
       {mode === 'public' && mobileOpen && (
-        <nav className="md:hidden border-t border-[#E6E0D6] bg-white px-4 py-3 flex flex-col gap-2 text-sm font-medium text-[#1C1917]">
-          <a
-            href="#villa-showcase"
-            onClick={() => setMobileOpen(false)}
-            className="py-2 px-3 rounded-lg hover:bg-[#F2EFE9]"
-          >
-            {content.nav_villa_label}
-          </a>
-          <a
-            href="#booking-calendar"
-            onClick={() => setMobileOpen(false)}
-            className="py-2 px-3 rounded-lg hover:bg-[#F2EFE9]"
-          >
-            {content.nav_booking_label}
-          </a>
-          <a
-            href="#tracking-section"
-            onClick={() => setMobileOpen(false)}
-            className="py-2 px-3 rounded-lg hover:bg-[#F2EFE9]"
-          >
-            {content.nav_tracking_label}
-          </a>
-          <a
-            href="#stay-rules"
-            onClick={() => setMobileOpen(false)}
-            className="py-2 px-3 rounded-lg hover:bg-[#F2EFE9]"
-          >
-            {content.nav_rules_label}
-          </a>
+        <nav className="md:hidden border-t border-[#DCE8DF] bg-white px-4 py-3 flex flex-col gap-1 text-sm font-medium text-[#153D28]">
+          <a href="#villa-showcase" onClick={() => setMobileOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#F1F7F2]">{content.nav_villa_label}</a>
+          <a href="#booking-calendar" onClick={() => setMobileOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#F1F7F2]">{content.nav_booking_label}</a>
+          <a href="#tracking-section" onClick={() => setMobileOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#F1F7F2]">{content.nav_tracking_label}</a>
+          <a href="#stay-rules" onClick={() => setMobileOpen(false)} className="py-2 px-3 rounded-lg hover:bg-[#F1F7F2]">{content.nav_rules_label}</a>
+          <div className="mt-2 h-24 rounded-lg overflow-hidden bg-[#F5FAF6]">
+            {leftImageUrl && <img src={leftImageUrl} alt="تصویر سربرگ" className="w-full h-full object-cover" />}
+          </div>
         </nav>
       )}
     </header>
