@@ -74,7 +74,7 @@ export default function App() {
   const activeVilla = villas.find((v) => v.id === selectedVillaId) ?? villas[0];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1C1917]">
+    <div className="min-h-screen flex flex-col bg-[#F4F8F3] text-[#1C1917]">
       <Navbar
         mode={mode}
         onToggleMode={() => setMode((m) => (m === 'public' ? 'admin' : 'public'))}
