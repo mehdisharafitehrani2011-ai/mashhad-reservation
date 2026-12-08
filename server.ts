@@ -1082,9 +1082,10 @@ app.post('/api/admin/users', requireAdmin, requireRoles('super_admin'), requireP
   const fullName = String(req.body?.full_name ?? '').trim().slice(0, 80);
   const role = String(req.body?.role ?? '') as AdminRole;
   const password = String(req.body?.password ?? '');
-  const permissions = Array.isArray(req.body?.permissions)
+  const requestedPermissions = Array.isArray(req.body?.permissions)
     ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
     : [];
+  const permissions = requestedPermissions.length ? requestedPermissions : ['__none__'];
 
   if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
     res.status(400).json({
@@ -1151,9 +1152,12 @@ app.patch('/api/admin/users/:id', requireAdmin, requireRoles('super_admin'), req
     typeof req.body?.full_name === 'string' && req.body.full_name.trim()
       ? req.body.full_name.trim().slice(0, 80)
       : String(target.full_name);
-  const nextPermissions = Array.isArray(req.body?.permissions)
+  let storedPermissions: unknown = [];
+  try { storedPermissions = JSON.parse(String(target.permissions_json || '[]')); } catch { storedPermissions = []; }
+  const requestedPermissions = Array.isArray(req.body?.permissions)
     ? [...new Set(req.body.permissions.filter((p: unknown) => typeof p === 'string' && /^[a-z_]+\.(view|create|update|delete|xlsx|data|project|manage|restore)$/.test(p)))].slice(0, 100)
-    : JSON.parse(String(target.permissions_json || '[]'));
+    : (Array.isArray(storedPermissions) ? storedPermissions.filter((p): p is string => typeof p === 'string') : []);
+  const nextPermissions = requestedPermissions.length ? requestedPermissions : ['__none__'];
 
   if (!['super_admin', 'manager', 'operator', 'auditor'].includes(nextRole)) {
     res.status(400).json({ error: 'نقش کاربری معتبر نیست.' });
