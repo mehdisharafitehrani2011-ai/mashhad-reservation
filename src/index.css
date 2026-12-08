@@ -353,3 +353,102 @@ footer::after {
   opacity: 0.52;
 }
 footer > * { position: relative; z-index: 1; }
+
+/* Announcement: immediate CSS-only travel from fully outside the left edge.
+   The text is never hidden awaiting ResizeObserver or width measurements. */
+.news-ticker-viewport {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  user-select: none;
+  cursor: default;
+  mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
+}
+.news-ticker-track {
+  display: inline-flex;
+  width: max-content;
+  max-width: none;
+  align-items: center;
+  white-space: nowrap;
+  direction: ltr;
+  animation: nomad-announcement-travel var(--ticker-duration, 34s) linear 0s infinite both !important;
+  animation-play-state: running;
+  will-change: transform;
+  user-select: none;
+  cursor: default;
+}
+.news-ticker-copy {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding-inline: .5rem;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+  white-space: nowrap;
+  font-size: .78rem;
+  line-height: 1.8;
+  user-select: none;
+  cursor: default;
+}
+@keyframes nomad-announcement-travel {
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100vw, 0, 0); }
+}
+.news-ticker:hover .news-ticker-track { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .news-ticker-viewport { white-space: normal; mask-image: none; direction: rtl; }
+  .news-ticker-track {
+    display: block; width: 100%; animation: none !important; transform: none;
+    white-space: normal;
+  }
+  .news-ticker-copy { display: block; white-space: normal; }
+}
+
+/* Each content chapter has its own restrained, historically inspired Iranian
+   nomadic textile motif: Qashqai diamond, boteh, stepped kilim, hooked diamond,
+   and star/rosette. Patterns are kept in the section background, not over text. */
+.nomad-zone { position: relative; isolation: isolate; }
+.nomad-zone-intro > #top {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170' viewBox='0 0 170 170'%3E%3Cg fill='none' stroke='%2328784b' stroke-opacity='.20' stroke-width='1.5'%3E%3Cpath d='M85 7 105 27 85 47 65 27Z M85 123 105 143 85 163 65 143Z M7 85 27 65 47 85 27 105Z M123 85 143 65 163 85 143 105Z'/%3E%3Cpath d='M85 43 127 85 85 127 43 85Z M85 59 111 85 85 111 59 85Z'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(135deg,#F3F8F2,#FBFCF9 55%,#E8F2E8);
+  background-size: 170px 170px, 100% 100%;
+  background-position: left 14px top 10px, center;
+}
+.nomad-zone-villa > #villa-showcase {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='186' height='186' viewBox='0 0 186 186'%3E%3Cg fill='none' stroke='%23a17b36' stroke-opacity='.19' stroke-width='1.4'%3E%3Cpath d='M93 9c-10 19-28 25-28 45 0 14 12 23 28 28 16-5 28-14 28-28 0-20-18-26-28-45Z M93 104c-10 19-28 25-28 45 0 14 12 23 28 28 16-5 28-14 28-28 0-20-18-26-28-45Z'/%3E%3Cpath d='M93 25v45 M93 120v45 M80 49l13 12 13-12 M80 144l13 12 13-12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 186px 186px;
+  background-position: right 10px top 22px;
+  background-repeat: repeat;
+}
+.nomad-zone-booking > #booking-calendar {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='164' viewBox='0 0 164 164'%3E%3Cg fill='none' stroke='%2328784b' stroke-opacity='.20' stroke-width='1.5'%3E%3Cpath d='M7 7h22v11H18v11H7z M157 7h-22v11h11v11h11z M7 157h22v-11H18v-11H7z M157 157h-22v-11h11v-11h11z'/%3E%3Cpath d='M47 7v22h22v22h22v22h22v22h22v22h22 M7 47h22v22h22v22h22v22h22v22h22v22'/%3E%3Cpath d='M82 60 104 82 82 104 60 82Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 164px 164px;
+  background-position: left 8px top 8px;
+  background-repeat: repeat;
+}
+.nomad-zone-tracking > #tracking-section {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='182' height='182' viewBox='0 0 182 182'%3E%3Cg fill='none' stroke='%2328784b' stroke-opacity='.19' stroke-width='1.45'%3E%3Cpath d='M91 9 109 27 91 45 73 27Z M91 137 109 155 91 173 73 155Z M9 91 27 73 45 91 27 109Z M137 91 155 73 173 91 155 109Z'/%3E%3Cpath d='M27 27h22v12H39v12H27 M155 27h-22v12h10v12h12 M27 155h22v-12H39v-12H27 M155 155h-22v-12h10v-12h12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 182px 182px;
+  background-position: right 12px top 12px;
+  background-repeat: repeat;
+}
+.nomad-zone-rules > #stay-rules {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='178' height='178' viewBox='0 0 178 178'%3E%3Cg fill='none' stroke='%23a17b36' stroke-opacity='.20' stroke-width='1.35'%3E%3Cpath d='M89 8 99 31 122 21 112 44 135 54 112 64 122 87 99 77 89 100 79 77 56 87 66 64 43 54 66 44 56 21 79 31Z'/%3E%3Cpath d='M89 35 108 54 89 73 70 54Z M89 105 108 124 89 143 70 124Z M19 89 38 70 57 89 38 108Z M121 89 140 70 159 89 140 108Z'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(135deg,#fff 0%,#F9FCF8 55%,#F0F6F0 100%);
+  background-size: 178px 178px, 100% 100%;
+  background-position: center top 14px, center;
+}
+@media (max-width: 640px) {
+  .nomad-zone-intro > #top,
+  .nomad-zone-villa > #villa-showcase,
+  .nomad-zone-booking > #booking-calendar,
+  .nomad-zone-tracking > #tracking-section,
+  .nomad-zone-rules > #stay-rules {
+    background-size: 220px 220px, 100% 100%;
+  }
+}
