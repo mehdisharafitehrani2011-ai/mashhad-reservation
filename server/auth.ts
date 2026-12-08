@@ -13,6 +13,24 @@ declare global {
 
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
+const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
+  super_admin: ['*'],
+  manager: ['overview.view', 'bookings.view', 'bookings.create', 'bookings.update', 'employees.view', 'employees.update', 'exceptions.view', 'exceptions.update', 'content.view', 'content.update', 'settings.view', 'settings.update', 'villas.view', 'villas.update', 'blackouts.view', 'blackouts.update', 'exports.xlsx', 'exports.data', 'security.view'],
+  operator: ['overview.view', 'bookings.view', 'bookings.create', 'bookings.update', 'villas.view'],
+  auditor: ['overview.view', 'bookings.view', 'employees.view', 'exceptions.view', 'villas.view', 'blackouts.view', 'security.view'],
+};
+
+function parsePermissions(raw: unknown, role: AdminRole): string[] {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed) && parsed.length
+      ? parsed.filter((value): value is string => typeof value === 'string')
+      : ROLE_PERMISSIONS[role];
+  } catch {
+    return ROLE_PERMISSIONS[role];
+  }
+}
+
 function getSessionSecret(): string {
   return process.env.SESSION_SECRET?.trim() || EPHEMERAL_SESSION_SECRET;
 }
@@ -66,13 +84,15 @@ export function authenticateAdminLogin(
         username: 'env-admin',
         fullName: 'مدیر کل سامانه',
         role: 'super_admin',
+        isOwner: true,
+        permissions: ['*'],
       };
     }
   }
 
   const userRow = db
     .prepare(
-      `SELECT id, username, full_name, role, password_hash, salt, is_active
+      `SELECT id, username, full_name, role, password_hash, salt, is_active, is_owner, permissions_json
        FROM admin_users WHERE LOWER(username) = ?`,
     )
     .get(normalizedUsername) as
@@ -84,6 +104,8 @@ export function authenticateAdminLogin(
         password_hash: string;
         salt: string;
         is_active: number;
+        is_owner: number;
+        permissions_json: string;
       }
     | undefined;
 
@@ -97,6 +119,8 @@ export function authenticateAdminLogin(
       username: String(userRow.username),
       fullName: String(userRow.full_name),
       role: userRow.role,
+      isOwner: Boolean(userRow.is_owner),
+      permissions: parsePermissions(userRow.permissions_json, userRow.role),
     };
   }
 
@@ -111,6 +135,8 @@ export function authenticateAdminLogin(
         username: 'admin',
         fullName: 'مدیر کل سامانه',
         role: 'super_admin',
+        isOwner: true,
+        permissions: ['*'],
       };
     }
   }
@@ -159,6 +185,8 @@ export function claimInitialAdminPassword(password: string, ip: string): AdminSe
       username: 'admin',
       fullName: 'مدیر کل سامانه',
       role: 'super_admin',
+      isOwner: true,
+      permissions: ['*'],
     };
   } catch (err) {
     db.exec('ROLLBACK');
@@ -264,7 +292,7 @@ export function verifyAdminToken(token: string): AdminSessionInfo | null {
       const dbUser = db
         .prepare(`SELECT id, username, full_name, role, is_active FROM admin_users WHERE id = ?`)
         .get(payload.userId) as
-        | { id: number; username: string; full_name: string; role: AdminRole; is_active: number }
+        | { id: number; username: string; full_name: string; role: AdminRole; is_active: number; is_owner: number; permissions_json: string }
         | undefined;
       if (!dbUser || !dbUser.is_active) {
         return null;
@@ -274,6 +302,8 @@ export function verifyAdminToken(token: string): AdminSessionInfo | null {
         username: String(dbUser.username),
         fullName: String(dbUser.full_name),
         role: dbUser.role,
+        isOwner: Boolean(dbUser.is_owner),
+        permissions: parsePermissions(dbUser.permissions_json, dbUser.role),
       };
     }
 
@@ -282,6 +312,8 @@ export function verifyAdminToken(token: string): AdminSessionInfo | null {
       username: payload.username,
       fullName: payload.fullName,
       role: payload.role,
+      isOwner: true,
+      permissions: ['*'],
     };
   } catch {
     return null;
@@ -356,5 +388,21 @@ export function createRateLimiter(bucketName: string, maxRequests: number, windo
       }
     }
     next();
+  };
+}
+
+
+export function requirePermission(permission: string) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const session = req.adminUser;
+    if (!session) {
+      res.status(401).json({ error: 'دسترسی غیرمجاز. لطفاً مجدداً وارد شوید.' });
+      return;
+    }
+    if (session.isOwner || session.permissions?.includes('*') || session.permissions?.includes(permission)) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: 'این عملیات در سطح دسترسی حساب شما تعریف نشده است.' });
   };
 }
