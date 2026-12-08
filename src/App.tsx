@@ -144,13 +144,13 @@ export default function App() {
             </p>
           </div>
           {settings.site_content.footer_legal_text && (
-            <p className="border-t border-[#D8E6DA] pt-4 text-center text-xs leading-7 text-[#526B58]">
+            <p className="border-t border-[#C5DCC9] pt-5 text-center text-base sm:text-lg font-bold leading-8 text-[#244F35]">
               {settings.site_content.footer_legal_text}
             </p>
           )}
           {settings.site_content.footer_credit_text && (
             <div className="flex justify-center pt-1">
-              <span className="inline-flex items-center rounded-lg border border-[#D7E6D9] bg-[#EAF3EB]/90 px-4 py-2 text-xs font-medium text-[#557A5D] shadow-sm">
+              <span className="inline-flex items-center rounded-xl border-2 border-[#A8CDB0] bg-[#E2F1E5] px-6 py-3 text-base sm:text-lg font-extrabold text-[#174D2D] shadow-md">
                 {settings.site_content.footer_credit_text}
               </span>
             </div>
