@@ -414,7 +414,12 @@ export function AdminPanel({
         const res = await api.getSettings();
         setSettingsForm(res.settings);
       } else if (activeTab === 'blackouts') {
-        const [bRes, vRes] = await Promise.all([api.listBlackouts(), api.listVillas()]);
+        const [bRes, vRes] = await Promise.all([
+          api.listBlackouts(),
+          hasPermission('villas.view') || hasPermission('villas.update')
+            ? api.listVillas()
+            : Promise.resolve({ villas: [] as Villa[] }),
+        ]);
         setBlackouts(bRes.blackouts);
         setVillas(vRes.villas);
       } else if (activeTab === 'employees') {
