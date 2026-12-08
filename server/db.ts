@@ -278,6 +278,8 @@ export function initDatabase(): void {
       password_hash TEXT NOT NULL,
       salt TEXT NOT NULL,
       is_active INTEGER NOT NULL DEFAULT 1,
+      is_owner INTEGER NOT NULL DEFAULT 0,
+      permissions_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -292,6 +294,11 @@ export function initDatabase(): void {
   if (!adminColumns.some((column) => column.name === 'permissions_json')) {
     db.exec(`ALTER TABLE admin_users ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]'`);
   }
+  if (!adminColumns.some((column) => column.name === 'is_owner')) {
+    db.exec(`ALTER TABLE admin_users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0`);
+  }
+  // Preserve the original bootstrap administrator as the permanent database owner.
+  db.prepare(`UPDATE admin_users SET is_owner = 1 WHERE username = 'admin' AND NOT EXISTS (SELECT 1 FROM admin_users WHERE is_owner = 1)`).run();
 
   // Automatically migrate legacy single-admin credential into admin_users ('admin' super_admin) if needed
   const existingUsersCount = (
