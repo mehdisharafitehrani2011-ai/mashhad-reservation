@@ -22,3 +22,10 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Upload verified frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: mashhad-frontend-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
