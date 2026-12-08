@@ -79,7 +79,8 @@ const ADMIN_PERMISSION_OPTIONS = [
   ['villas.view', 'مشاهده اقامتگاه‌ها'], ['villas.update', 'مدیریت اقامتگاه‌ها'],
   ['blackouts.view', 'مشاهده تاریخ‌های مسدود'], ['blackouts.update', 'مدیریت تاریخ‌های مسدود'],
   ['exports.xlsx', 'دریافت خروجی اکسل'], ['exports.data', 'دریافت پشتیبان اطلاعات'],
-  ['exports.project', 'دانلود سورس کامل پروژه'], ['exports.restore', 'بازیابی نسخه پشتیبان'], ['security.view', 'گزارش امنیت'],
+  ['exports.project', 'دانلود سورس کامل پروژه'], ['exports.restore', 'بازیابی نسخه پشتیبان'],
+  ['users.manage', 'مدیریت کاربران و نقش‌ها'], ['security.view', 'گزارش امنیت'],
 ] as const;
 
 type AdminTab =
@@ -293,7 +294,7 @@ export function AdminPanel({
   const hasPermission = (permission: string) => Boolean(adminUser?.isOwner || adminUser?.permissions?.includes('*') || adminUser?.permissions?.includes(permission));
   const canManageBookings = hasPermission('bookings.view');
   const canManageContentAndSettings = hasPermission('content.view') || hasPermission('content.update') || hasPermission('settings.view') || hasPermission('settings.update');
-  const canManageUsersAndRestore = role === 'super_admin' && hasPermission('users.manage');
+  const canManageUsersAndRestore = hasPermission('users.manage');
   const canViewExports = hasPermission('exports.data') || hasPermission('exports.project') || hasPermission('exports.xlsx');
 
   const loadTabData = useCallback(async () => {
