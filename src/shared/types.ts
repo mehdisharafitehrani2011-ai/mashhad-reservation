@@ -175,6 +175,7 @@ export interface SiteContent {
   footer_support_prefix: string;
 
   navbar_admin_mode_label: string;
+  navbar_menu_aria_label: string;
   navbar_back_to_booking_label: string;
   navbar_header_image_placeholder: string;
   navbar_logo_alt: string;
