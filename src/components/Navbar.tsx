@@ -15,7 +15,7 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
   const leftImageUrl = sanitizeClientAssetUrl(content.header_left_image_url);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D3E5D6] bg-white/90 shadow-[0_8px_28px_rgba(25,70,39,0.08)] backdrop-blur-xl before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-l before:from-[#A8D4AE] before:via-[#287A4B] before:to-[#D7B85B]">
+    <header className="relative z-40 border-b border-[#D3E5D6] bg-white/90 shadow-[0_8px_28px_rgba(25,70,39,0.08)] backdrop-blur-xl before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-l before:from-[#A8D4AE] before:via-[#287A4B] before:to-[#D7B85B]">
       <div className="mx-auto max-w-7xl px-3 sm:px-6 py-3">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:gap-6">
           <div className="flex items-center justify-between gap-3 min-w-0">
