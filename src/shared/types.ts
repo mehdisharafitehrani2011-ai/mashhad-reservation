@@ -245,6 +245,9 @@ export interface SiteContent {
   tracking_cancel_success_template: string;
   tracking_error_invalid_national_id: string;
   tracking_error_not_found: string;
+  tracking_lottery_pending_message: string;
+  tracking_lottery_winner_message: string;
+  tracking_lottery_not_selected_message: string;
 }
 
 export interface StayPackageRecord {
