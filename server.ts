@@ -17,6 +17,8 @@ import {
 import { DEFAULT_SITE_CONTENT } from './src/shared/siteContentDefaults.ts';
 import {
   authenticateAdminLogin,
+  canAssignAdminRole,
+  canDelegateAdminPermissions,
   claimInitialAdminPassword,
   createRateLimiter,
   getClientIp,
@@ -1105,7 +1107,7 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
     return;
   }
   if (!actorHasFullControl) {
-    if (role === 'super_admin') {
+    if (!canAssignAdminRole(actor, role)) {
       res.status(403).json({ error: 'ایجاد حساب مدیر کل فقط توسط مالک سامانه مجاز است.' });
       return;
     }
@@ -1113,7 +1115,7 @@ app.post('/api/admin/users', requireAdmin, requirePermission('users.manage'), (r
       res.status(403).json({ error: 'برای ایجاد کاربر، باید فقط دسترسی‌هایی را تعیین کنید که خودتان مجاز به واگذاری آن‌ها هستید.' });
       return;
     }
-    if (requestedPermissions.some((permission) => !actor.permissions?.includes(permission))) {
+    if (!canDelegateAdminPermissions(actor, requestedPermissions)) {
       res.status(403).json({ error: 'نمی‌توانید دسترسی‌ای را که خودتان ندارید به کاربر دیگری واگذار کنید.' });
       return;
     }
@@ -1197,11 +1199,11 @@ app.patch('/api/admin/users/:id', requireAdmin, requirePermission('users.manage'
     return;
   }
   if (!actorHasFullControl) {
-    if (target.role === 'super_admin' || nextRole === 'super_admin') {
+    if (target.role === 'super_admin' || !canAssignAdminRole(actor, nextRole)) {
       res.status(403).json({ error: 'تغییر حساب مدیر کل فقط توسط مالک سامانه مجاز است.' });
       return;
     }
-    if (Array.isArray(req.body?.permissions) && requestedPermissions.some((permission) => !actor.permissions?.includes(permission))) {
+    if (Array.isArray(req.body?.permissions) && !canDelegateAdminPermissions(actor, requestedPermissions)) {
       res.status(403).json({ error: 'نمی‌توانید دسترسی‌ای را که خودتان ندارید به کاربر دیگری واگذار کنید.' });
       return;
     }
