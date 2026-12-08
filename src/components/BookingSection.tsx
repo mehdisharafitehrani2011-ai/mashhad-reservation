@@ -112,7 +112,7 @@ export function BookingSection({
 
   const availableYears = useMemo(() => {
     const horizonIso = addDaysIso(today.iso, Math.max(7, settings.booking_horizon_days));
-    const maxYear = Math.max(today.jy, isoToJalali(horizonIso).jy);
+    const maxYear = Math.min(9998, Math.max(today.jy, isoToJalali(horizonIso).jy));
     const years: number[] = [];
     for (let y = today.jy; y <= maxYear; y += 1) {
       years.push(y);
@@ -590,16 +590,22 @@ export function BookingSection({
 
             <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#E6E0D6] rounded-lg">
               <label htmlFor="booking-calendar-year" className="text-xs text-[#57534E]">{settings.site_content.calendar_year_label}</label>
-              <select
+              <input
                 id="booking-calendar-year"
+                type="number"
+                min={availableYears[0] ?? today.jy}
+                max={availableYears[availableYears.length - 1] ?? today.jy}
+                step={1}
                 value={calYear}
-                onChange={(e) => { setCalYear(Number(e.target.value)); setSelectedCheckinIso(null); }}
-                className="text-sm font-semibold text-[#1C1917] bg-transparent focus:outline-none"
-              >
-                {availableYears.map((yr) => (
-                  <option key={yr} value={yr}>{toPersianDigits(yr)}</option>
-                ))}
-              </select>
+                onChange={(e) => {
+                  const year = Number(e.target.value);
+                  if (Number.isInteger(year) && year >= (availableYears[0] ?? today.jy) && year <= (availableYears[availableYears.length - 1] ?? today.jy)) {
+                    setCalYear(year);
+                    setSelectedCheckinIso(null);
+                  }
+                }}
+                className="w-20 text-sm font-semibold text-[#1C1917] bg-transparent focus:outline-none"
+              />
             </div>
           </div>
         </div>
