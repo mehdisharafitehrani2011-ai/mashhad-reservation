@@ -1,5 +1,5 @@
 import { Megaphone } from 'lucide-react';
-import { getNewsTickerDuration, parseNewsTickerMessages } from '../shared/newsTicker.ts';
+import { getNewsTickerDuration, getNewsTickerRepeatCount, parseNewsTickerMessages } from '../shared/newsTicker.ts';
 
 interface NewsTickerProps {
   text: string;
@@ -11,6 +11,7 @@ export function NewsTicker({ text, speed: configuredSpeed = 5 }: NewsTickerProps
   if (messages.length === 0) return null;
 
   const duration = getNewsTickerDuration(messages, configuredSpeed);
+  const repeatedMessages = Array.from({ length: getNewsTickerRepeatCount(messages) }, () => messages).flat();
 
   return (
     <section
@@ -29,12 +30,22 @@ export function NewsTicker({ text, speed: configuredSpeed = 5 }: NewsTickerProps
             dir="ltr"
             style={{ '--ticker-duration': `${duration}s` } as React.CSSProperties}
           >
-            {messages.map((message, index) => (
-              <span className="news-ticker-item" key={`${index}-${message}`}>
-                {index > 0 && <span className="news-ticker-separator" aria-hidden="true">◆</span>}
-                <span className="news-ticker-copy" dir="rtl">{message}</span>
-              </span>
-            ))}
+            <div className="news-ticker-loop">
+              {repeatedMessages.map((message, index) => (
+                <span className="news-ticker-item" key={`first-${index}-${message}`}>
+                  {index > 0 && <span className="news-ticker-separator" aria-hidden="true">◆</span>}
+                  <span className="news-ticker-copy" dir="rtl">{message}</span>
+                </span>
+              ))}
+            </div>
+            <div className="news-ticker-loop" aria-hidden="true">
+              {repeatedMessages.map((message, index) => (
+                <span className="news-ticker-item" key={`second-${index}-${message}`}>
+                  {index > 0 && <span className="news-ticker-separator">◆</span>}
+                  <span className="news-ticker-copy" dir="rtl">{message}</span>
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </div>
