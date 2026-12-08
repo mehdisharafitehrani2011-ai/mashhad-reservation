@@ -2573,7 +2573,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
 
   db.prepare(
     `UPDATE villas
-     SET name = ?, subtitle = ?, address = ?, distance_to_haram = ?,
+     SET name = ?, subtitle = ?, address = ?, distance_to_haram = ?, location_url = ?,
          capacity = ?, bedrooms = ?, area_sqm = ?, amenities_json = ?,
          image_url = ?, gallery_json = ?, is_active = ?
      WHERE id = ?`,
