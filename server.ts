@@ -1768,7 +1768,7 @@ app.put(
   }
   if (body.booking_horizon_days !== undefined) {
     const n = Number(body.booking_horizon_days);
-    if (Number.isInteger(n) && n >= 7 && n <= 36500) patch.booking_horizon_days = n;
+    if (Number.isInteger(n) && n >= 7 && n <= 3140000) patch.booking_horizon_days = n;
   }
   if (body.min_advance_days !== undefined) {
     const n = Number(body.min_advance_days);
