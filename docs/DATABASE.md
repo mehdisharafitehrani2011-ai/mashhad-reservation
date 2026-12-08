@@ -60,7 +60,7 @@
 ## ۲. مهاجرت‌های خودکار بدون تخریب (Non-Destructive Migrations)
 
 تابع `initDatabase()` در هر بار راه‌اندازی سرور به‌صورت خودکار بررسی می‌کند:
-1. **ارتقای جدول `bookings`:** اگر جدول قدیمی بدون وضعیت `'rejected'` یا ستون `idempotency_key` باشد، داخل یک تراکنش `BEGIN IMMEDIATE` جدول موقت `bookings_migrated` ساخته شده، تمام رکوردهای قبلی منتقل و جدول جایگزین می‌شود.
+1. **ارتقای جدول `bookings`:** اگر جدول قدیمی فاقد وضعیت‌های جدید (`'rejected'` یا `'lottery_pending'`) یا ستون `idempotency_key` باشد، داخل یک تراکنش `BEGIN IMMEDIATE` جدول موقت `bookings_migrated` ساخته شده، تمام رکوردهای قبلی منتقل و جدول جایگزین می‌شود.
 2. **انتقال کاربر ادمین قدیمی:** اگر `admin_users` خالی باشد و رکوردی در `admin_credentials` موجود باشد، به‌طور خودکار به عنوان کاربر `admin` با نقش `super_admin` به `admin_users` منتقل می‌شود.
 
 ---
