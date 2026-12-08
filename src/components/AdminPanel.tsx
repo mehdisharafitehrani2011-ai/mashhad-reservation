@@ -1021,17 +1021,19 @@ export function AdminPanel({
           <div className="px-3 py-2.5 border-b border-[#E6E0D6] mb-2 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#1C1917]">بخش‌های مدیریت</span>
-              <select
+              <input
+                type="number"
+                min={1380}
+                max={9998}
+                step={1}
                 value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="text-xs font-semibold bg-[#FAF8F5] border border-[#E6E0D6] rounded px-2 py-1"
-              >
-                {[currentJalaliYear - 1, currentJalaliYear, currentJalaliYear + 1].map((y) => (
-                  <option key={y} value={y}>
-                    سال {toPersianDigits(y)}
-                  </option>
-                ))}
-              </select>
+                aria-label="سال گزارش"
+                onChange={(e) => {
+                  const year = Number(e.target.value);
+                  if (Number.isInteger(year) && year >= 1380 && year <= 9998) setSelectedYear(year);
+                }}
+                className="w-24 text-xs font-semibold bg-[#FAF8F5] border border-[#E6E0D6] rounded px-2 py-1"
+              />
             </div>
             {adminUser && (
               <div className="text-[11px] bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg px-2.5 py-1.5 flex items-center justify-between">
