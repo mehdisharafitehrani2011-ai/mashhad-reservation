@@ -597,7 +597,7 @@ export function BookingSection({
             )}
 
             {settings.allow_custom_nights && (
-              <div className="flex items-center gap-2 bg-white border border-[#E6E0D6] rounded-lg px-3 py-1.5 text-sm">
+              <div className="hidden">
                 <span className="text-[#57534E]">{settings.site_content.calendar_duration_label}</span>
                 <select
                   value={nights}
@@ -631,6 +631,7 @@ export function BookingSection({
                     if (Number.isInteger(year) && year >= today.jy && year <= 9998) {
                       setCalYear(year);
                       setSelectedCheckinIso(null);
+                      setSelectedPackageId(null);
                       setCalendarFeedback(null);
                     }
                   }}
