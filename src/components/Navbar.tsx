@@ -15,12 +15,12 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
   const leftImageUrl = sanitizeClientAssetUrl(content.header_left_image_url);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#DCE8DF] bg-white/95 backdrop-blur-md shadow-sm">
+    <header className="sticky top-0 z-40 border-b border-[#D3E5D6] bg-white/90 shadow-[0_8px_28px_rgba(25,70,39,0.08)] backdrop-blur-xl before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-l before:from-[#A8D4AE] before:via-[#287A4B] before:to-[#D7B85B]">
       <div className="mx-auto max-w-7xl px-3 sm:px-6 py-3">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:gap-6">
           <div className="flex items-center justify-between gap-3 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl border border-[#DCE8DF] bg-[#F5FAF6] flex items-center justify-center overflow-hidden">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl border border-[#D7E7D9] bg-gradient-to-br from-white to-[#EAF4EB] shadow-sm flex items-center justify-center overflow-hidden">
                 {logoUrl ? (
                   <img src={logoUrl} alt={content.navbar_logo_alt} referrerPolicy="no-referrer" className="w-full h-full object-contain p-1.5" />
                 ) : (
@@ -66,7 +66,7 @@ export function Navbar({ mode, onToggleMode, content }: NavbarProps) {
             <button
               type="button"
               onClick={onToggleMode}
-              className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#287A4B] rounded-lg hover:bg-[#1D6039] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287A4B]"
+              className="px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-gradient-to-l from-[#1D6039] to-[#328451] rounded-xl shadow-md shadow-[#287A4B]/15 hover:-translate-y-0.5 hover:shadow-lg transition-all whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#287A4B]"
             >
               {mode === 'public' ? content.nav_admin_btn_label : content.navbar_back_to_booking_label}
             </button>
