@@ -67,7 +67,8 @@ export function VillaShowcase({
 
   const mapAddress = activeVilla.address.trim() || 'حرم مطهر امام رضا، مشهد';
   const safeLocationUrl = sanitizeClientAssetUrl(activeVilla.location_url || '');
-  const mapEmbedUrl = safeLocationUrl.includes('google.com/maps/embed')
+  const isTrustedGoogleEmbed = /^https:\/\/(?:www\.)?google\.com\/maps\/embed(?:[/?#]|$)/i.test(safeLocationUrl);
+  const mapEmbedUrl = isTrustedGoogleEmbed
     ? safeLocationUrl
     : `https://www.google.com/maps?q=${encodeURIComponent(mapAddress)}&output=embed`;
   const mapOpenUrl = safeLocationUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapAddress)}`;
