@@ -94,6 +94,7 @@ export function initDatabase(): void {
     CREATE TABLE IF NOT EXISTS bookings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tracking_code TEXT NOT NULL UNIQUE,
+      package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL,
       villa_id INTEGER NOT NULL REFERENCES villas(id) ON DELETE RESTRICT,
       jalali_year INTEGER NOT NULL,
       checkin_jalali TEXT NOT NULL,
@@ -253,6 +254,23 @@ export function initDatabase(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS stay_packages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      jalali_year INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      checkin_jalali TEXT NOT NULL,
+      checkout_jalali TEXT NOT NULL,
+      checkin_iso TEXT NOT NULL,
+      checkout_iso TEXT NOT NULL,
+      nights INTEGER NOT NULL CHECK (nights > 0),
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+      created_by TEXT NOT NULL DEFAULT 'admin',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_stay_packages_year_status_dates
+      ON stay_packages (jalali_year, status, checkin_iso, checkout_iso);
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       event_type TEXT NOT NULL,
@@ -297,6 +315,10 @@ export function initDatabase(): void {
   }
   if (!villaColumns.some((column) => column.name === 'longitude')) {
     db.exec(`ALTER TABLE villas ADD COLUMN longitude REAL`);
+  }
+  const bookingColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
+  if (!bookingColumns.some((column) => column.name === 'package_id')) {
+    db.exec(`ALTER TABLE bookings ADD COLUMN package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL`);
   }
   const adminColumns = db.prepare(`PRAGMA table_info(admin_users)`).all() as Array<{ name: string }>;
   if (!adminColumns.some((column) => column.name === 'permissions_json')) {
