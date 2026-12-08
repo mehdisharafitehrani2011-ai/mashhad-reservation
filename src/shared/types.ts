@@ -225,11 +225,13 @@ export interface SiteContent {
   tracking_quota_status_label: string;
   tracking_quota_used_label: string;
   tracking_quota_remaining_label: string;
+  tracking_quota_summary_template: string;
   tracking_checkin_label: string;
   tracking_checkout_label: string;
   tracking_duration_guests_label: string;
   tracking_address_label: string;
   tracking_cancel_reason_template: string;
+  tracking_self_cancel_reason: string;
   tracking_rejected_label: string;
   tracking_cancelled_label: string;
   tracking_cancel_confirm_label: string;
