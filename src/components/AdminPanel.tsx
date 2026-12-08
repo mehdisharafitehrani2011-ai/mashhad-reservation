@@ -1033,11 +1033,16 @@ export function AdminPanel({
                 min={1380}
                 max={9998}
                 step={1}
-                value={selectedYear}
+                key={selectedYear}
+                defaultValue={selectedYear}
                 aria-label="سال گزارش"
-                onChange={(e) => {
-                  const year = Number(e.target.value);
-                  if (Number.isInteger(year) && year >= 1380 && year <= 9998) setSelectedYear(year);
+                onBlur={(e) => {
+                  const year = Number(normalizeDigits(e.currentTarget.value));
+                  if (Number.isInteger(year) && year >= 1380 && year <= 9998) {
+                    setSelectedYear(year);
+                  } else {
+                    e.currentTarget.value = String(selectedYear);
+                  }
                 }}
                 className="w-24 text-xs font-semibold bg-[#FAF8F5] border border-[#E6E0D6] rounded px-2 py-1"
               />
