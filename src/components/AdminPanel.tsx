@@ -154,6 +154,9 @@ const EXTRA_SITE_CONTENT_FIELDS: Array<[SiteContentTextKey, string]> = [
   ['tracking_cancel_success_template', 'پیام موفق لغو (متغیر: {code})'],
   ['tracking_error_invalid_national_id', 'خطای کد ملی در پیگیری'],
   ['tracking_error_not_found', 'پیام پیدا نشدن رزرو'],
+  ['tracking_lottery_pending_message', 'پیام وضعیت انتظار برای بررسی و قرعه‌کشی'],
+  ['tracking_lottery_winner_message', 'پیام تأیید درخواست و انتخاب‌شدن'],
+  ['tracking_lottery_not_selected_message', 'پیام محترمانه برای انتخاب‌نشدگان (با راهنمای تاریخ‌های دیگر)'],
 ];
 
 type AdminTab =
