@@ -121,7 +121,7 @@ const loginLimiter = createRateLimiter('admin-login', 10, 10 * 60 * 1000);
 
 function generateTrackingCode(jalaliYear: number): string {
   const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
-  return `MSH-${jalaliYear}-${rand}`;
+  return `RSV-${jalaliYear}-${rand}`;
 }
 
 function toPublicReceipt(
