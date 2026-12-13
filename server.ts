@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { pickRandomApplicant } from './src/shared/lottery.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
@@ -1841,8 +1842,7 @@ app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermissio
       res.status(409).json({ error: 'نتیجه این تاریخ قبلاً نهایی شده است.' });
       return;
     }
-    const winnerIndex = applicants.length === 1 ? 0 : crypto.randomInt(0, applicants.length);
-    const winner = applicants[winnerIndex];
+    const { index: winnerIndex, applicant: winner } = pickRandomApplicant(applicants);
     const conflict = hasDateConflict({
       villaId: Number(winner.villa_id),
       checkinIso: String(winner.checkin_iso),
@@ -2447,16 +2447,14 @@ app.put(
 
     if (Array.isArray(incoming.rules_items)) {
       const cleanedRules = incoming.rules_items
-        .slice(0, 20)
+        .slice(0, 100)
         .map((r: any, idx: number) => ({
           num: String(r?.num ?? toPersianDigits(String(idx + 1).padStart(2, '0'))).trim().slice(0, 10),
           title: String(r?.title ?? '').trim().slice(0, 160),
-          desc: String(r?.desc ?? '').trim().slice(0, 600),
+          desc: String(r?.desc ?? '').slice(0, 4000),
         }))
         .filter((r) => r.title.length > 0 && r.desc.length > 0);
-      if (cleanedRules.length > 0) {
-        sanitized.rules_items = cleanedRules;
-      }
+      sanitized.rules_items = cleanedRules;
     }
     patch.site_content = sanitized;
   }
