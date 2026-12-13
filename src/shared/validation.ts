@@ -37,7 +37,7 @@ export function normalizeDigits(input: string): string {
   return input
     .replace(/[۰-۹]/g, (ch) => String(ch.charCodeAt(0) - 1776))
     .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 1632))
-    .replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 65248))
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 65248))
     .trim();
 }
 
