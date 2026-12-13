@@ -154,6 +154,13 @@ export function VillaShowcase({
         </div>
       </div>
 
+      {activeVilla.video_url && (
+        <section className="mt-6 overflow-hidden rounded-2xl border border-[#DCE9DE] bg-white p-3 shadow-sm">
+          <h3 className="mb-3 text-sm font-bold text-[#244F35]">ویدئوی معرفی {activeVilla.name}</h3>
+          <video src={sanitizeClientAssetUrl(activeVilla.video_url)} controls preload="metadata" playsInline className="mx-auto max-h-[520px] w-full rounded-xl bg-black" />
+        </section>
+      )}
+
       {/* Architectural Specs & Amenities */}
       <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-9">
         <div className="lg:col-span-5 space-y-4">

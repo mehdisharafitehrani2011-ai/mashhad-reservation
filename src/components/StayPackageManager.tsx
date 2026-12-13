@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Lock, Plus, Trash2, Unlock } from 'lucide-react';
 import { createAdminApi } from '../lib/api.ts';
+import { normalizeDigits } from '../shared/validation.ts';
 import { JalaliDatePicker } from './JalaliDatePicker.tsx';
 import {
   JALALI_MONTH_NAMES,
@@ -164,10 +165,10 @@ export function StayPackageManager({ token, year, refreshSignal }: StayPackageMa
           </label>
           <JalaliDatePicker label="شروع برنامه (شمسی)" value={seriesStart} onChange={setSeriesStart} />
           <label className="text-xs font-semibold text-[#475569]">مدت هر نوبت (شب)
-            <input required type="number" min={1} max={30} value={seriesNights} onChange={(e) => setSeriesNights(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
+            <input required type="text" inputMode="numeric" min={1} max={30} value={toPersianDigits(seriesNights)} onChange={(e) => setSeriesNights(Number(normalizeDigits(e.target.value)))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
           </label>
           <label className="text-xs font-semibold text-[#475569]">تعداد نوبت‌ها
-            <input required type="number" min={1} max={100} value={seriesCount} onChange={(e) => setSeriesCount(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
+            <input required type="text" inputMode="numeric" min={1} max={100} value={toPersianDigits(seriesCount)} onChange={(e) => setSeriesCount(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-[#DCE9DE] px-3 py-2 text-sm" />
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

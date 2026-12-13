@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     personnel_code_required: true,
     province_required: true,
     department_required: false,
+    companion_national_id_required: false,
   },
 };
 
@@ -87,6 +88,7 @@ export function initDatabase(): void {
       amenities_json TEXT NOT NULL DEFAULT '[]',
       image_url TEXT NOT NULL DEFAULT '',
       gallery_json TEXT NOT NULL DEFAULT '[]',
+      video_url TEXT NOT NULL DEFAULT '',
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -186,6 +188,11 @@ export function initDatabase(): void {
     } finally {
       db.exec(`PRAGMA foreign_keys = ON;`);
     }
+  }
+
+  const bookingColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
+  if (!bookingColumns.some((column) => column.name === 'companion_national_ids')) {
+    db.exec(`ALTER TABLE bookings ADD COLUMN companion_national_ids TEXT NOT NULL DEFAULT ''`);
   }
 
   db.exec(`
@@ -318,7 +325,10 @@ export function initDatabase(): void {
   if (!villaColumns.some((column) => column.name === 'longitude')) {
     db.exec(`ALTER TABLE villas ADD COLUMN longitude REAL`);
   }
-  const bookingColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
+  if (!villaColumns.some((column) => column.name === 'video_url')) {
+    db.exec(`ALTER TABLE villas ADD COLUMN video_url TEXT NOT NULL DEFAULT ''`);
+  }
+  const companionColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
   if (!bookingColumns.some((column) => column.name === 'package_id')) {
     db.exec(`ALTER TABLE bookings ADD COLUMN package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL`);
   }
@@ -506,6 +516,7 @@ export function mapVillaRow(row: Record<string, any>): Villa {
     amenities: safeJsonParse<string[]>(row.amenities_json, []),
     image_url: String(row.image_url ?? ''),
     gallery: safeJsonParse<string[]>(row.gallery_json, []),
+    video_url: String(row.video_url ?? ''),
     is_active: Boolean(row.is_active),
     created_at: String(row.created_at),
   };

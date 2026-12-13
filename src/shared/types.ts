@@ -62,6 +62,7 @@ export interface BookingFieldRules {
   personnel_code_required: boolean;
   province_required: boolean;
   department_required: boolean;
+  companion_national_id_required: boolean;
 }
 
 export interface SiteContent {
@@ -285,6 +286,7 @@ export interface Villa {
   amenities: string[];
   image_url: string;
   gallery: string[];
+  video_url: string;
   is_active: boolean;
   created_at: string;
 }
@@ -354,6 +356,7 @@ export interface BookingPublicReceipt {
   department: string;
   guests_count: number;
   companion_names: string;
+  companion_national_ids_masked: string;
   notes: string;
   status: BookingStatus;
   cancel_reason: string | null;
@@ -381,6 +384,7 @@ export interface AdminBookingRecord {
   department: string;
   guests_count: number;
   companion_names: string;
+  companion_national_ids: string;
   notes: string;
   status: BookingStatus;
   cancel_reason: string | null;

@@ -106,6 +106,7 @@ export const publicApi = {
     department: string;
     guests_count: number;
     companion_names: string;
+    companion_national_ids: string;
     notes: string;
     idempotency_key?: string;
   }) =>
@@ -209,6 +210,8 @@ export function createAdminApi(token: string | null) {
       }),
     overview: (year: number) =>
       requestJson<AdminStats>(`/api/admin/overview?year=${year}`, { headers: authHeader }),
+    createAdminBooking: (payload: { villa_id: number; package_id: number; full_name: string; national_id: string; personnel_code: string; mobile: string; province: string; department: string; guests_count: number; companion_names: string; companion_national_ids: string; notes: string }) =>
+      requestJson<{ booking: BookingPublicReceipt }>('/api/admin/bookings', { method: 'POST', headers: authHeader, body: JSON.stringify(payload) }),
     listBookings: (params: {
       year?: number;
       status?: string;
@@ -249,6 +252,7 @@ export function createAdminApi(token: string | null) {
             department: string;
             guests_count: number;
             companion_names: string;
+            companion_national_ids: string;
             notes: string;
             villa_name: string;
           }>;
@@ -379,6 +383,7 @@ export function createAdminApi(token: string | null) {
       amenities: string[];
       image_url?: string;
       gallery?: string[];
+      video_url?: string;
     }) =>
       requestJson<{ id: number }>('/api/admin/villas', {
         method: 'POST',
@@ -401,6 +406,7 @@ export function createAdminApi(token: string | null) {
         amenities: string[];
         image_url: string;
         gallery: string[];
+        video_url: string;
         is_active: boolean;
       }>,
     ) =>
@@ -409,6 +415,12 @@ export function createAdminApi(token: string | null) {
         headers: authHeader,
         body: JSON.stringify(payload),
       }),
+    uploadVideo: async (file: File): Promise<{ url: string }> => {
+      const res = await fetch(appPath('/api/admin/upload-video'), { method: 'POST', headers: { ...authHeader, 'Content-Type': file.type }, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'خطا در بارگذاری ویدئو');
+      return data as { url: string };
+    },
     uploadImage: async (file: File, scope: 'content' | 'villa' = 'content'): Promise<{ url: string }> => {
       const dataBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();

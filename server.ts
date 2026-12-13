@@ -157,6 +157,7 @@ function toPublicReceipt(
     department: String(row.department ?? ''),
     guests_count: Number(row.guests_count),
     companion_names: String(row.companion_names ?? ''),
+    companion_national_ids_masked: String(row.companion_national_ids ?? '').split(',').filter(Boolean).map((id: string) => maskNationalId(id)).join('، '),
     notes: String(row.notes ?? ''),
     status: row.status as BookingStatus,
     cancel_reason: row.cancel_reason ? String(row.cancel_reason) : null,
@@ -497,6 +498,11 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   const department = String(body.department ?? '').trim();
   const guestsCount = Number(body.guests_count ?? 1);
   const companionNames = String(body.companion_names ?? '').trim().slice(0, 400);
+  const companionNationalIds = String(body.companion_national_ids ?? '')
+    .split(/[،,;؛\n\r]+/)
+    .map((value) => normalizeNationalId(value))
+    .filter(Boolean);
+  const companionNameList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
   const notes = String(body.notes ?? '').trim().slice(0, 400);
   const rawIdemKey = String(body.idempotency_key ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   const idempotencyKey = rawIdemKey.length >= 8 ? rawIdemKey : null;
@@ -531,6 +537,19 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     fullName.length > 80
   ) {
     res.status(400).json({ error: 'نام و نام خانوادگی باید حداقل ۳ و حداکثر ۸۰ نویسه باشد.' });
+    return;
+  }
+
+  if (settings.booking_fields.companion_national_id_required && companionNameList.length === 0) {
+    res.status(400).json({ error: 'نام و کد ملی همراهان را وارد کنید.' });
+    return;
+  }
+  if (companionNationalIds.length !== companionNameList.length && (settings.booking_fields.companion_national_id_required || companionNationalIds.length > 0)) {
+    res.status(400).json({ error: 'تعداد کدهای ملی همراهان باید با تعداد نام همراهان برابر باشد.' });
+    return;
+  }
+  if (companionNationalIds.some((id) => !isValidIranianNationalId(id))) {
+    res.status(400).json({ error: 'یکی از کدهای ملی همراهان معتبر نیست.' });
     return;
   }
 
@@ -835,8 +854,8 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
           tracking_code, package_id, villa_id, jalali_year,
           checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights,
           full_name, national_id, personnel_code, mobile, province, department,
-          guests_count, companion_names, notes, status, idempotency_key, client_ip
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          guests_count, companion_names, companion_national_ids, notes, status, idempotency_key, client_ip
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         trackingCode,
@@ -856,6 +875,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
         department,
         guestsCount,
         companionNames,
+        companionNationalIds.join(','),
         notes,
         initialStatus,
         idempotencyKey,
@@ -1463,6 +1483,200 @@ app.get('/api/admin/bookings', requireAdmin, requireAnyPermission('bookings.view
   res.json({ bookings: rows });
 });
 
+app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create'), (req, res) => {
+  const actor = req.adminUser!;
+  const ip = getClientIp(req);
+  const settings = getSettings();
+  const body = req.body ?? {};
+  const villaId = Number(body.villa_id);
+  const packageId = Number(body.package_id);
+  const stayPackage = Number.isInteger(packageId) && packageId > 0
+    ? db.prepare(`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'`).get(packageId) as Record<string, any> | undefined
+    : undefined;
+  const fullName = String(body.full_name ?? '').trim();
+  const nationalId = normalizeNationalId(String(body.national_id ?? ''));
+  const personnelCode = normalizePersonnelCode(String(body.personnel_code ?? ''));
+  const mobile = normalizeMobile(String(body.mobile ?? ''));
+  const province = String(body.province ?? '').trim();
+  const department = String(body.department ?? '').trim();
+  const guestsCount = Number(body.guests_count ?? 1);
+  const companionNames = String(body.companion_names ?? '').trim().slice(0, 400);
+  const companionNameList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
+  const companionNationalIds = String(body.companion_national_ids ?? '').split(/[،,;؛\n\r]+/)
+    .map((value) => normalizeNationalId(value)).filter(Boolean);
+  const notes = String(body.notes ?? '').trim().slice(0, 400);
+
+  if (!stayPackage) {
+    res.status(400).json({ error: 'بسته اقامتی فعال را انتخاب کنید.' });
+    return;
+  }
+  if (!Number.isInteger(villaId) || villaId <= 0) {
+    res.status(400).json({ error: 'اقامتگاه انتخاب‌شده معتبر نیست.' });
+    return;
+  }
+  if (fullName.length < 3 || fullName.length > 80) {
+    res.status(400).json({ error: 'نام و نام خانوادگی باید بین ۳ تا ۸۰ نویسه باشد.' });
+    return;
+  }
+  if (!isValidIranianNationalId(nationalId)) {
+    res.status(400).json({ error: 'کد ملی همکار معتبر نیست.' });
+    return;
+  }
+  if ((settings.booking_fields.personnel_code_required || settings.enforce_whitelist) && personnelCode.length < 2) {
+    res.status(400).json({ error: 'کد پرسنلی معتبر وارد کنید.' });
+    return;
+  }
+  if (personnelCode.length > 30) {
+    res.status(400).json({ error: 'کد پرسنلی حداکثر ۳۰ نویسه است.' });
+    return;
+  }
+  if (!isValidIranianMobile(mobile)) {
+    res.status(400).json({ error: 'شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.' });
+    return;
+  }
+  if ((settings.booking_fields.province_required && !province) || province.length > 60) {
+    res.status(400).json({ error: 'استان محل خدمت را وارد کنید.' });
+    return;
+  }
+  if ((settings.booking_fields.department_required && !department) || department.length > 120) {
+    res.status(400).json({ error: 'واحد / اداره کل را وارد کنید.' });
+    return;
+  }
+  if (companionNationalIds.length !== companionNameList.length && (settings.booking_fields.companion_national_id_required || companionNationalIds.length > 0)) {
+    res.status(400).json({ error: 'برای هر همراه، دقیقاً یک کد ملی معتبر وارد کنید.' });
+    return;
+  }
+  if (companionNationalIds.some((id) => !isValidIranianNationalId(id))) {
+    res.status(400).json({ error: 'یکی از کدهای ملی همراهان معتبر نیست.' });
+    return;
+  }
+
+  const parsed = parseJalaliString(String(stayPackage.checkin_jalali));
+  if (!parsed) {
+    res.status(400).json({ error: 'تاریخ بسته اقامتی نامعتبر است.' });
+    return;
+  }
+  const checkinIso = String(stayPackage.checkin_iso);
+  const checkoutIso = String(stayPackage.checkout_iso);
+  const nights = Number(stayPackage.nights);
+  const jalaliYear = parsed.jy;
+  const leadDays = diffDaysIso(getTodayTehranJalali().iso, checkinIso);
+  if (!Number.isInteger(nights) || nights < 1 || nights > 30 || addDaysIso(checkinIso, nights) !== checkoutIso) {
+    res.status(400).json({ error: 'مدت بسته اقامتی نامعتبر است.' });
+    return;
+  }
+  if (leadDays < settings.min_advance_days || leadDays > settings.booking_horizon_days) {
+    res.status(400).json({ error: 'تاریخ بسته خارج از بازه مجاز رزرو است.' });
+    return;
+  }
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const currentPackage = db.prepare(`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'`).get(packageId) as Record<string, any> | undefined;
+    if (!currentPackage || String(currentPackage.checkin_iso) !== checkinIso || String(currentPackage.checkout_iso) !== checkoutIso) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'بسته اقامتی دیگر فعال نیست؛ فهرست را تازه‌سازی کنید.' });
+      return;
+    }
+    const villa = db.prepare(`SELECT * FROM villas WHERE id = ? AND is_active = 1`).get(villaId) as Record<string, any> | undefined;
+    if (!villa) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'اقامتگاه فعال یافت نشد.' });
+      return;
+    }
+    if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > Number(villa.capacity)) {
+      db.exec('ROLLBACK');
+      res.status(400).json({ error: 'تعداد نفرات از ظرفیت اقامتگاه بیشتر است یا معتبر نیست.' });
+      return;
+    }
+
+    const employee = db.prepare(`SELECT * FROM employees WHERE national_id = ?`).get(nationalId) as Record<string, any> | undefined;
+    const quota = getAllowedQuotaForColleague(settings, employee, nationalId, jalaliYear);
+    if (employee && Boolean(employee.is_blocked) && !quota.hasUnblock) {
+      db.exec('ROLLBACK');
+      res.status(403).json({ error: employee.block_reason || 'این همکار توسط مدیریت مسدود شده است.' });
+      return;
+    }
+    if (settings.enforce_whitelist && !quota.hasWhitelistBypass && (!employee || String(employee.personnel_code) !== personnelCode)) {
+      db.exec('ROLLBACK');
+      res.status(403).json({ error: 'کد ملی و کد پرسنلی در فهرست همکاران مجاز تطابق ندارند.' });
+      return;
+    }
+
+    const nidCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND national_id = ? AND status IN (` + QUOTA_STATUS_SQL + `)`).get(jalaliYear, nationalId) as { cnt: number }).cnt;
+    if (nidCount >= quota.allowedQuota) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'سهمیه سالانه این کد ملی تکمیل شده است.' });
+      return;
+    }
+    if (settings.quota_scope === 'national_id_and_personnel' && personnelCode) {
+      const pcodeCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND personnel_code = ? AND status IN (` + QUOTA_STATUS_SQL + `)`).get(jalaliYear, personnelCode) as { cnt: number }).cnt;
+      if (pcodeCount >= quota.allowedQuota) {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: 'سهمیه سالانه این کد پرسنلی تکمیل شده است.' });
+        return;
+      }
+    }
+    if (settings.enforce_strict_mobile_uniqueness) {
+      const mobileCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND mobile = ? AND status IN (` + QUOTA_STATUS_SQL + `)`).get(jalaliYear, mobile) as { cnt: number }).cnt;
+      if (mobileCount >= quota.allowedQuota) {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: 'این شماره همراه قبلاً برای رزرو فعال استفاده شده است.' });
+        return;
+      }
+    }
+    if (db.prepare(`SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed','checked_in','completed') LIMIT 1`).get(checkinIso)) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'برای این تاریخ قبلاً برنده نهایی تعیین شده است.' });
+      return;
+    }
+    if (db.prepare(`SELECT id FROM bookings WHERE checkin_iso = ? AND national_id = ? AND status IN (` + QUOTA_STATUS_SQL + `) LIMIT 1`).get(checkinIso, nationalId)) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'برای این همکار در همین تاریخ درخواست قبلی ثبت شده است.' });
+      return;
+    }
+    const conflict = hasDateConflict({ villaId, checkinIso, checkoutIso, allowSameDayTurnover: settings.allow_same_day_turnover });
+    if (conflict.conflictType) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: conflict.reason || 'تداخل زمانی وجود دارد.' });
+      return;
+    }
+
+    let trackingCode = generateTrackingCode(jalaliYear);
+    while (db.prepare(`SELECT id FROM bookings WHERE tracking_code = ?`).get(trackingCode)) trackingCode = generateTrackingCode(jalaliYear);
+    const checkinJalali = String(stayPackage.checkin_jalali);
+    const checkoutJ = isoToJalali(checkoutIso);
+    const checkoutJalali = formatJalaliString(checkoutJ.jy, checkoutJ.jm, checkoutJ.jd);
+    const insert = db.prepare(`
+      INSERT INTO bookings (
+        tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+        checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code, mobile,
+        province, department, guests_count, companion_names, companion_national_ids,
+        notes, status, client_ip
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'lottery_pending', ?)
+    `).run(
+      trackingCode, packageId, villaId, jalaliYear, checkinJalali, checkoutJalali,
+      checkinIso, checkoutIso, nights, fullName, nationalId, personnelCode, mobile,
+      province, department, guestsCount, companionNames, companionNationalIds.join(','),
+      notes, ip,
+    );
+    const created = db.prepare(`SELECT * FROM bookings WHERE id = ?`).get(Number(insert.lastInsertRowid)) as Record<string, any>;
+    writeAuditLog({
+      event_type: 'ADMIN_BOOKING_CREATED',
+      actor_type: 'admin',
+      actor_ref: actor.username + ' (' + actor.role + ')',
+      national_id_masked: maskNationalId(nationalId),
+      ip_address: ip,
+      details: 'رزرو به درخواست مدیر برای ' + fullName + ' ثبت شد؛ کد رهگیری ' + trackingCode + ' و وضعیت در انتظار قرعه‌کشی است.',
+    });
+    db.exec('COMMIT');
+    res.status(201).json({ booking: toPublicReceipt(created, villa, settings) });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Admin booking creation error:', err);
+    res.status(500).json({ error: 'ثبت رزرو توسط مدیر با خطا مواجه شد.' });
+  }
+});
 
 app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update'), (req, res) => {
   const year = Number(req.query.year || getTodayTehranJalali().jy);
@@ -1484,7 +1698,7 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
     ...date,
     applicants: db.prepare(
       `SELECT b.id, b.tracking_code, b.full_name, b.personnel_code, b.province,
-              b.department, b.guests_count, b.companion_names, b.notes, v.name AS villa_name
+              b.department, b.guests_count, b.companion_names, b.companion_national_ids, b.notes, v.name AS villa_name
        FROM bookings b JOIN villas v ON v.id = b.villa_id
        WHERE b.checkin_iso = ? AND b.status = 'lottery_pending'
        ORDER BY b.created_at ASC, b.id ASC`,
@@ -2127,6 +2341,10 @@ app.put(
         typeof incomingFields.department_required === 'boolean'
           ? incomingFields.department_required
           : currentFields.department_required,
+      companion_national_id_required:
+        typeof incomingFields.companion_national_id_required === 'boolean'
+          ? incomingFields.companion_national_id_required
+          : currentFields.companion_national_id_required,
     };
   }
   if (body.site_content && typeof body.site_content === 'object') {
@@ -2239,6 +2457,37 @@ app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
     details: `تصویر جدید در سامانه بارگذاری شد (${publicUrl}).`,
   });
 
+  res.status(201).json({ url: publicUrl });
+});
+
+app.post('/api/admin/upload-video', requireAdmin, express.raw({ type: ['video/mp4', 'video/webm'], limit: '50mb' }), (req, res) => {
+  const canUpload = Boolean(req.adminUser?.isOwner || req.adminUser?.permissions?.includes('*') || req.adminUser?.permissions?.includes('villas.update'));
+  if (!canUpload) {
+    res.status(403).json({ error: 'برای بارگذاری ویدئوی اقامتگاه مجوز مدیریت اقامتگاه‌ها لازم است.' });
+    return;
+  }
+  const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (buf.length < 16 || buf.length > 50 * 1024 * 1024) {
+    res.status(400).json({ error: 'حجم ویدئو باید کمتر از ۵۰ مگابایت باشد.' });
+    return;
+  }
+  const isMp4 = buf.subarray(4, 8).toString('ascii') === 'ftyp';
+  const isWebm = buf.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  if (!isMp4 && !isWebm) {
+    res.status(400).json({ error: 'ساختار فایل ویدئویی معتبر نیست؛ فقط MP4 یا WebM مجاز است.' });
+    return;
+  }
+  const ext = isMp4 ? 'mp4' : 'webm';
+  const fileName = `villa-${crypto.randomUUID()}.${ext}`;
+  const targetPath = path.resolve(UPLOADS_DIR, fileName);
+  if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+    res.status(400).json({ error: 'مسیر ذخیره‌سازی نامعتبر است.' });
+    return;
+  }
+  fs.writeFileSync(targetPath, buf);
+  const publicUrl = `/uploads/${fileName}`;
+  const actor = req.adminUser!;
+  writeAuditLog({ event_type: 'ADMIN_VILLA_VIDEO_UPLOADED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, ip_address: getClientIp(req), details: `ویدئوی اقامتگاه بارگذاری شد (${publicUrl}).` });
   res.status(201).json({ url: publicUrl });
 });
 
@@ -2375,7 +2624,7 @@ app.patch(
 );
 
 // Predefined accommodation packages managed by administrators
-app.get('/api/admin/stay-packages', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update'), (req, res) => {
+app.get('/api/admin/stay-packages', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update', 'bookings.create'), (req, res) => {
   const year = Number(req.query.year || getTodayTehranJalali().jy);
   if (!Number.isInteger(year) || year < 1380 || year > 9998) {
     res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
@@ -2914,7 +3163,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, requirePermission('employee
 });
 
 // Villas management (multi-villa scalability)
-app.get('/api/admin/villas', requireAdmin, requireAnyPermission('villas.view', 'villas.update'), (_req, res) => {
+app.get('/api/admin/villas', requireAdmin, requireAnyPermission('villas.view', 'villas.update', 'bookings.create'), (_req, res) => {
   const rows = db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all();
   res.json({ villas: rows.map(mapVillaRow) });
 });
@@ -2925,6 +3174,7 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
   const subtitle = String(req.body?.subtitle ?? '').trim().slice(0, 200);
   const address = String(req.body?.address ?? '').trim().slice(0, 300);
   const distanceToHaram = String(req.body?.distance_to_haram ?? '').trim().slice(0, 100);
+  const videoUrl = isSafeAssetUrl(req.body?.video_url) ? String(req.body.video_url).trim() : '';
   const locationUrl = isSafeAssetUrl(req.body?.location_url) ? String(req.body.location_url).trim() : '';
   const latitude = req.body?.latitude === '' || req.body?.latitude === null || req.body?.latitude === undefined ? null : Number(req.body.latitude);
   const longitude = req.body?.longitude === '' || req.body?.longitude === null || req.body?.longitude === undefined ? null : Number(req.body.longitude);
@@ -2981,8 +3231,8 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
     .prepare(
       `INSERT INTO villas (
         slug, name, subtitle, address, distance_to_haram, location_url, latitude, longitude,
-        capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, video_url, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     )
     .run(
       slug,
@@ -2999,6 +3249,7 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
       JSON.stringify(amenities),
       defaultImg,
       JSON.stringify(defaultGallery),
+      videoUrl,
     );
 
   writeAuditLog({
@@ -3034,6 +3285,9 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
   const distanceToHaram = String(req.body?.distance_to_haram ?? existing.distance_to_haram)
     .trim()
     .slice(0, 100);
+  const videoUrl = req.body?.video_url !== undefined
+    ? (isSafeAssetUrl(req.body.video_url) ? String(req.body.video_url).trim() : '')
+    : String(existing.video_url ?? '');
   const locationUrl = req.body?.location_url !== undefined
     ? (isSafeAssetUrl(req.body.location_url) ? String(req.body.location_url).trim() : '')
     : String(existing.location_url ?? '');
@@ -3088,7 +3342,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
     `UPDATE villas
      SET name = ?, subtitle = ?, address = ?, distance_to_haram = ?, location_url = ?, latitude = ?, longitude = ?,
          capacity = ?, bedrooms = ?, area_sqm = ?, amenities_json = ?,
-         image_url = ?, gallery_json = ?, is_active = ?
+         image_url = ?, gallery_json = ?, video_url = ?, is_active = ?
      WHERE id = ?`,
   ).run(
     name,
@@ -3104,6 +3358,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
     amenitiesJson,
     imageUrl,
     galleryJson,
+    videoUrl,
     isActive,
     id,
   );
@@ -3213,8 +3468,8 @@ app.post(
       const insertVilla = db.prepare(`
         INSERT INTO villas (
           id, slug, name, subtitle, address, distance_to_haram, location_url, latitude, longitude,
-          capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, video_url, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const v of backup.villas) {
         insertVilla.run(
@@ -3233,6 +3488,7 @@ app.post(
           JSON.stringify(Array.isArray(v.amenities) ? v.amenities : []),
           isSafeAssetUrl(v.image_url) ? v.image_url : '',
           JSON.stringify(Array.isArray(v.gallery) ? v.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u) : '')) : []),
+          isSafeAssetUrl(v.video_url) ? String(v.video_url) : '',
           v.is_active === false || v.is_active === 0 ? 0 : 1,
           String(v.created_at || new Date().toISOString()),
         );
@@ -3303,9 +3559,9 @@ app.post(
         INSERT INTO bookings (
           tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
           checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
-          mobile, province, department, guests_count, companion_names, notes,
+          mobile, province, department, guests_count, companion_names, companion_national_ids, notes,
           status, cancel_reason, client_ip, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const bk of backup.bookings) {
         const st = ALL_BOOKING_STATUSES.includes(bk.status) ? bk.status : 'confirmed';
@@ -3327,6 +3583,7 @@ app.post(
           String(bk.department ?? ''),
           Number(bk.guests_count || 1),
           String(bk.companion_names ?? ''),
+          String(bk.companion_national_ids ?? ''),
           String(bk.notes ?? ''),
           st,
           bk.cancel_reason ? String(bk.cancel_reason) : null,

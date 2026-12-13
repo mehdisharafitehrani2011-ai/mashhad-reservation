@@ -963,6 +963,50 @@ describe('End-to-End Reservation, Quota, Cancellation, RBAC, & Concurrency Suite
     assert.equal(selfConflicts.length, 5, 'Expected strictly 5 quota rejections');
   });
 
+  it('allows an authorized administrator to create a quota-checked lottery application', async () => {
+    const targetYear = todayJy + 1;
+    const checkinJalali = `${targetYear}-06-15`;
+    const packageId = await ensureTestPackage(checkinJalali, 2);
+    const villas = await apiJson('/api/admin/villas', { token: adminToken });
+    assert.equal(villas.status, 200);
+    const villaId = Number(villas.data.villas.find((villa: any) => villa.is_active)?.id);
+    assert.ok(villaId > 0);
+
+    const companionOne = makeValidNationalId(992);
+    const companionTwo = makeValidNationalId(993);
+    const created = await apiJson('/api/admin/bookings', {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({
+        villa_id: villaId,
+        package_id: packageId,
+        full_name: 'رزرو ثبت‌شده توسط مدیر',
+        national_id: makeValidNationalId(991),
+        personnel_code: 'ADMIN-CREATE-991',
+        mobile: '09160000991',
+        province: 'تهران',
+        department: 'دفتر آزمون',
+        guests_count: 3,
+        companion_names: 'همراه اول، همراه دوم',
+        companion_national_ids: companionOne + '، ' + companionTwo,
+        notes: 'آزمون ثبت رزرو مدیریتی',
+      }),
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.equal(created.data.booking.status, 'lottery_pending');
+    assert.ok(created.data.booking.tracking_code);
+    assert.ok(created.data.booking.companion_national_ids_masked.includes('***'));
+
+    const applicants = await apiJson(`/api/admin/lotteries?year=${targetYear}`, { token: adminToken });
+    assert.equal(applicants.status, 200);
+    const group = applicants.data.dates.find((item: any) => item.checkin_iso === jalaliToIso(targetYear, 6, 15));
+    assert.ok(group);
+    assert.ok(group.applicants.some((item: any) => item.tracking_code === created.data.booking.tracking_code));
+    const adminBookings = await apiJson(`/api/admin/bookings?year=${targetYear}&search=${encodeURIComponent(created.data.booking.tracking_code)}`, { token: adminToken });
+    assert.equal(adminBookings.status, 200);
+    assert.equal(adminBookings.data.bookings[0].companion_national_ids, companionOne + ',' + companionTwo);
+  });
+
   it('restores backups transactionally with villa map links and settings', async () => {
     const exported = await apiJson('/api/admin/export/full-json', { token: adminToken });
     assert.equal(exported.status, 200);

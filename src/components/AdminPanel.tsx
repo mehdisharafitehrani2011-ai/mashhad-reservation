@@ -200,7 +200,11 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
-  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
+  const [adminBookingPackages, setAdminBookingPackages] = useState<Array<{ id: number; title: string; checkin_jalali: string; checkout_jalali: string; status: 'open' | 'closed' }>>([]);
+  const [creatingAdminBooking, setCreatingAdminBooking] = useState(false);
+  const [adminBookingMsg, setAdminBookingMsg] = useState<string | null>(null);
+  const [newAdminBooking, setNewAdminBooking] = useState({ villa_id: 0, package_id: 0, full_name: '', national_id: '', personnel_code: '', mobile: '', province: provinces[0] ?? '', department: '', guests_count: 1, companion_names: '', companion_national_ids: '', notes: '' });
+  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; companion_national_ids: string; notes: string; villa_name: string }> }>>([]);
   const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
   const [lotterySelectionModes, setLotterySelectionModes] = useState<Record<string, 'random' | 'manual'>>({});
   const [packageRefreshSignal, setPackageRefreshSignal] = useState(0);
@@ -264,6 +268,7 @@ export function AdminPanel({
     amenitiesText: '۲ خواب مستر، آشپزخانه کامل، پارکینگ مسقف، اینترنت پرسرعت',
     image_url: '',
     gallery: ['', '', ''] as [string, string, string],
+    video_url: '',
   });
   const [editingVilla, setEditingVilla] = useState<{
     id: number;
@@ -280,6 +285,7 @@ export function AdminPanel({
     amenitiesText: string;
     image_url: string;
     gallery: [string, string, string];
+    video_url: string;
   } | null>(null);
 
   // Booking edit/reschedule modal
@@ -387,7 +393,7 @@ export function AdminPanel({
     if (!adminUser) return;
     const available: Array<[AdminTab, string[]]> = [
       ['overview', ['overview.view']],
-      ['bookings', ['bookings.view', 'bookings.update']],
+      ['bookings', ['bookings.view', 'bookings.update', 'bookings.create']],
       ['employees', ['employees.view', 'employees.update']],
       ['exceptions', ['exceptions.view', 'exceptions.update']],
       ['cms', ['content.view', 'content.update']],
@@ -410,21 +416,24 @@ export function AdminPanel({
         const data = await api.overview(selectedYear);
         setStats(data);
       } else if (activeTab === 'bookings') {
-        const [bRes, vRes, lRes] = await Promise.all([
-          api.listBookings({
+        const canViewBookings = hasPermission('bookings.view') || hasPermission('bookings.update');
+        const [bRes, vRes, lRes, pRes] = await Promise.all([
+          canViewBookings ? api.listBookings({
             year: selectedYear,
             status: bookingStatusFilter,
             villaId: bookingVillaFilter !== 'all' ? Number(bookingVillaFilter) : undefined,
             province: bookingProvinceFilter !== 'all' ? bookingProvinceFilter : undefined,
             search: bookingSearch,
-          }),
-          hasPermission('villas.view') || hasPermission('villas.update')
+          }) : Promise.resolve({ bookings: [] as AdminBookingRecord[] }),
+          hasPermission('villas.view') || hasPermission('villas.update') || hasPermission('bookings.create')
             ? api.listVillas()
             : Promise.resolve({ villas: [] as Villa[] }),
-          api.listDateLotteries(selectedYear),
+          canViewBookings ? api.listDateLotteries(selectedYear) : Promise.resolve({ dates: [] }),
+          hasPermission('bookings.create') ? api.listStayPackages(selectedYear) : Promise.resolve({ packages: [] }),
         ]);
         setBookings(bRes.bookings);
         setVillas(vRes.villas);
+        setAdminBookingPackages(pRes.packages.filter((item) => item.status === 'open'));
         setLotteryDates(lRes.dates);
         setLotteryWinnerSelections((previous) => Object.fromEntries(
           lRes.dates.map((item) => [
@@ -619,6 +628,20 @@ export function AdminPanel({
     }
   }
 
+  async function handleUploadVideo(targetKey: string, file: File | undefined, onSuccess: (url: string) => void) {
+    if (!file) return;
+    setUploadingTarget(targetKey);
+    setActionError(null);
+    try {
+      const result = await api.uploadVideo(file);
+      onSuccess(result.url);
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در بارگذاری ویدئو');
+    } finally {
+      setUploadingTarget(null);
+    }
+  }
+
   function updateSiteContent<K extends keyof SiteContent>(key: K, value: SiteContent[K]) {
     setSettingsForm((prev) =>
       prev
@@ -758,6 +781,7 @@ export function AdminPanel({
           .filter(Boolean),
         image_url: primaryImg,
         gallery: galleryClean,
+        video_url: newVilla.video_url,
       });
       setNewVilla({
         name: '',
@@ -773,6 +797,7 @@ export function AdminPanel({
         amenitiesText: '۲ خواب مستر، آشپزخانه کامل، پارکینگ مسقف، اینترنت پرسرعت',
         image_url: '',
         gallery: ['', '', ''],
+        video_url: '',
       });
       await loadTabData();
       await onGlobalDataRefresh();
@@ -805,12 +830,34 @@ export function AdminPanel({
           .filter(Boolean),
         image_url: primaryImg,
         gallery: galleryClean,
+        video_url: editingVilla.video_url,
       });
       setEditingVilla(null);
       await loadTabData();
       await onGlobalDataRefresh();
     } catch (err: any) {
       setActionError(err?.message || 'خطا در ویرایش اقامتگاه');
+    }
+  }
+
+  async function handleCreateAdminBooking(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newAdminBooking.villa_id || !newAdminBooking.package_id) {
+      setActionError('اقامتگاه و بسته اقامتی را انتخاب کنید.');
+      return;
+    }
+    setCreatingAdminBooking(true);
+    setActionError(null);
+    setAdminBookingMsg(null);
+    try {
+      const result = await api.createAdminBooking(newAdminBooking);
+      setAdminBookingMsg('درخواست رزرو با کد رهگیری ' + result.booking.tracking_code + ' ثبت شد و برای تعیین تکلیف در فهرست قرعه‌کشی قرار گرفت.');
+      setNewAdminBooking((previous) => ({ ...previous, full_name: '', national_id: '', personnel_code: '', mobile: '', companion_names: '', companion_national_ids: '', notes: '' }));
+      await loadTabData();
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در ثبت رزرو توسط مدیر');
+    } finally {
+      setCreatingAdminBooking(false);
     }
   }
 
@@ -1085,7 +1132,7 @@ export function AdminPanel({
 
   const navItems: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     ...(hasPermission('overview.view') ? [{ id: 'overview' as AdminTab, label: 'داشبورد و آمار', icon: <BarChart3 className="w-4 h-4" /> }] : []),
-    ...(hasPermission('bookings.view') || hasPermission('bookings.update') ? [{ id: 'bookings' as AdminTab, label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> }] : []),
+    ...(hasPermission('bookings.view') || hasPermission('bookings.update') || hasPermission('bookings.create') ? [{ id: 'bookings' as AdminTab, label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> }] : []),
     ...(hasPermission('employees.view') || hasPermission('employees.update') ? [{ id: 'employees' as AdminTab, label: 'همکاران و اکسل گروهی', icon: <Users className="w-4 h-4" /> }] : []),
     ...(hasPermission('exceptions.view') || hasPermission('exceptions.update') ? [{ id: 'exceptions' as AdminTab, label: 'استثناهای سهمیه', icon: <ShieldAlert className="w-4 h-4" /> }] : []),
     ...(hasPermission('content.view') || hasPermission('content.update') ? [{ id: 'cms' as AdminTab, label: 'محتوا، متون و تصاویر', icon: <FileText className="w-4 h-4" /> }] : []),
@@ -1296,13 +1343,77 @@ export function AdminPanel({
                 </button>
               </div>
 
-              {token && hasPermission('bookings.update') && (
+              {token && hasPermission('bookings.create') && (
+                <form onSubmit={handleCreateAdminBooking} className="rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-4 space-y-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#174D2D]">ثبت رزرو توسط مدیر</h3>
+                    <p className="mt-1 text-xs leading-5 text-[#526B58]">رزرو به نام همکار ثبت می‌شود، سهمیه و تداخل تقویم کنترل می‌شود و درخواست برای تعیین تکلیف در قرعه‌کشی قرار می‌گیرد.</p>
+                  </div>
+                  {adminBookingMsg && <p className="rounded-lg border border-[#BBF7D0] bg-white p-3 text-xs font-semibold text-[#166534]">{adminBookingMsg}</p>}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <label className="text-xs font-semibold">اقامتگاه
+                      <select required value={newAdminBooking.villa_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,villa_id:Number(normalizeDigits(e.target.value))})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                        <option value="">انتخاب اقامتگاه</option>
+                        {villas.filter((v)=>v.is_active).map((v)=><option key={v.id} value={v.id}>{v.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold">بسته اقامتی فعال
+                      <select required value={newAdminBooking.package_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,package_id:Number(normalizeDigits(e.target.value))})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                        <option value="">انتخاب بسته</option>
+                        {adminBookingPackages.map((p)=><option key={p.id} value={p.id}>{p.title} · {p.checkin_jalali} تا {p.checkout_jalali}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold">نام و نام خانوادگی
+                      <input required value={newAdminBooking.full_name} onChange={(e)=>setNewAdminBooking({...newAdminBooking,full_name:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold">کد ملی همکار
+                      <input required dir="ltr" maxLength={10} value={toPersianDigits(newAdminBooking.national_id)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,national_id:normalizeNationalId(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold">کد پرسنلی
+                      <input dir="ltr" value={toPersianDigits(newAdminBooking.personnel_code)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,personnel_code:normalizeDigits(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold">شماره همراه
+                      <input required dir="ltr" value={toPersianDigits(newAdminBooking.mobile)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,mobile:normalizeDigits(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold">استان محل خدمت
+                      <select value={newAdminBooking.province} onChange={(e)=>setNewAdminBooking({...newAdminBooking,province:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                        <option value="">انتخاب استان</option>
+                        {provinces.map((p)=><option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold">واحد / اداره کل
+                      <input value={newAdminBooking.department} onChange={(e)=>setNewAdminBooking({...newAdminBooking,department:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold">تعداد نفرات
+                      <input required type="text" inputMode="numeric" min={1} max={50} value={toPersianDigits(newAdminBooking.guests_count)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,guests_count:Number(normalizeDigits(e.target.value))})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold sm:col-span-2">نام همراهان (با ویرگول یا خط جدید جدا کنید)
+                      <input value={newAdminBooking.companion_names} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_names:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold sm:col-span-2">کد ملی همراهان (به همان ترتیب)
+                      <input dir="ltr" value={toPersianDigits(newAdminBooking.companion_national_ids)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_national_ids:normalizeDigits(e.target.value)})} placeholder="کدها را با ویرگول یا خط جدید جدا کنید" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold lg:col-span-3">توضیحات
+                      <textarea rows={2} value={newAdminBooking.notes} onChange={(e)=>setNewAdminBooking({...newAdminBooking,notes:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                  </div>
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={creatingAdminBooking || !adminBookingPackages.length || !villas.some((v)=>v.is_active)} className="rounded-lg bg-[#166534] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                      {creatingAdminBooking ? 'در حال ثبت...' : 'ثبت درخواست رزرو'}
+                    </button>
+                  </div>
+                  {!adminBookingPackages.length && <p className="text-xs text-[#92400E]">برای ثبت رزرو مدیریتی ابتدا باید بسته اقامتی فعال تعریف شده باشد.</p>}
+                </form>
+              )}
+              {token && (hasPermission('bookings.view') || hasPermission('bookings.update')) && (
                 <div className="space-y-4 rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-3 sm:p-5">
                   <div className="border-b border-[#D7E7D9] pb-3">
-                    <h3 className="text-base font-extrabold text-[#174D2D]">مدیریت بسته‌های اقامتی و تعیین برنده</h3>
-                    <p className="mt-1 text-xs leading-6 text-[#526B58]">تعریف تاریخ‌ها، مشاهده متقاضیان، انتخاب روش قرعه‌کشی یا انتخاب دستی و نهایی‌کردن نتیجه، همگی از همین بخش انجام می‌شود.</p>
+                    <h3 className="text-base font-extrabold text-[#174D2D]">بسته‌های اقامتی و قرعه‌کشی</h3>
+                    <p className="mt-1 text-xs leading-6 text-[#526B58]">فهرست بسته‌ها و متقاضیان این بخش برای مدیران دارای مجوز مشاهده رزروها قابل مشاهده است؛ ایجاد بسته و تعیین برنده فقط برای مدیر دارای مجوز ویرایش رزرو فعال است.</p>
                   </div>
-                  <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
+                  {hasPermission('bookings.update') && (
+                    <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
+                  )}
                   {lotteryDates.length > 0 ? (
                 <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
@@ -1389,6 +1500,7 @@ export function AdminPanel({
                               <div>کد پرسنلی: {applicant.personnel_code || 'ثبت نشده'} | اقامتگاه: {applicant.villa_name}</div>
                               <div>واحد: {applicant.department || 'ثبت نشده'} | تعداد همراهان: {toPersianDigits(applicant.guests_count)}</div>
                               {applicant.companion_names && <div>اسامی همراهان: {applicant.companion_names}</div>}
+                              {applicant.companion_national_ids && <div>کد ملی همراهان: {applicant.companion_national_ids.split(',').map((id) => toPersianDigits(id)).join('، ')}</div>}
                               {applicant.notes && <div className="text-[#92400E]">توضیحات متقاضی: {applicant.notes}</div>}
                               <div className="text-[#78716C]">کد رهگیری: {applicant.tracking_code}</div>
                             </div>
@@ -1795,8 +1907,8 @@ export function AdminPanel({
                   <input
                     type="text"
                     dir="ltr"
-                    value={newEmp.national_id}
-                    onChange={(e) => setNewEmp({ ...newEmp, national_id: e.target.value })}
+                    value={toPersianDigits(newEmp.national_id)}
+                    onChange={(e) => setNewEmp({ ...newEmp, national_id: normalizeNationalId(e.target.value) })}
                     placeholder="کد ملی (۱۰ رقمی) *"
                     className="px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     required
@@ -1804,8 +1916,8 @@ export function AdminPanel({
                   <input
                     type="text"
                     dir="ltr"
-                    value={newEmp.personnel_code}
-                    onChange={(e) => setNewEmp({ ...newEmp, personnel_code: e.target.value })}
+                    value={toPersianDigits(newEmp.personnel_code)}
+                    onChange={(e) => setNewEmp({ ...newEmp, personnel_code: normalizeDigits(e.target.value) })}
                     placeholder="کد پرسنلی *"
                     className="px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     required
@@ -1821,8 +1933,8 @@ export function AdminPanel({
                   <input
                     type="tel"
                     dir="ltr"
-                    value={newEmp.mobile}
-                    onChange={(e) => setNewEmp({ ...newEmp, mobile: e.target.value })}
+                    value={toPersianDigits(newEmp.mobile)}
+                    onChange={(e) => setNewEmp({ ...newEmp, mobile: normalizeDigits(e.target.value) })}
                     placeholder="شماره همراه"
                     className="px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -1988,9 +2100,9 @@ export function AdminPanel({
                     <input
                       type="text"
                       dir="ltr"
-                      value={newException.national_id}
+                      value={toPersianDigits(newException.national_id)}
                       onChange={(e) =>
-                        setNewException({ ...newException, national_id: e.target.value })
+                        setNewException({ ...newException, national_id: normalizeNationalId(e.target.value) })
                       }
                       placeholder="کد ملی ۱۰ رقمی *"
                       className="px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2030,28 +2142,28 @@ export function AdminPanel({
                       <option value="whitelist_bypass">مجوز عبور از فهرست سفید</option>
                     </select>
                     <input
-                      type="number"
+                      type="text" inputMode="numeric"
                       min={1400}
                       max={1450}
-                      value={newException.jalali_year}
+                      value={toPersianDigits(newException.jalali_year)}
                       onChange={(e) =>
                         setNewException({
                           ...newException,
-                          jalali_year: Number(e.target.value),
+                          jalali_year: Number(normalizeDigits(e.target.value)),
                         })
                       }
                       className="px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
                     {newException.exception_type === 'extra_quota' && (
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={1}
                         max={5}
-                        value={newException.delta_quota}
+                        value={toPersianDigits(newException.delta_quota)}
                         onChange={(e) =>
                           setNewException({
                             ...newException,
-                            delta_quota: Number(e.target.value),
+                            delta_quota: Number(normalizeDigits(e.target.value)),
                           })
                         }
                         placeholder="تعداد سهمیه اضافه (۱ تا ۵)"
@@ -2225,12 +2337,12 @@ export function AdminPanel({
                     مدت اقامت پیش‌فرض (شب)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={30}
-                    value={settingsForm.default_nights}
+                    value={toPersianDigits(settingsForm.default_nights)}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, default_nights: Number(e.target.value) })
+                      setSettingsForm({ ...settingsForm, default_nights: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -2241,14 +2353,14 @@ export function AdminPanel({
                   </label>
                   <p className="text-[11px] text-[#647568] mb-1">برای هر همکار می‌توان سهمیه اضافه جداگانه و مخصوص یک سال شمسی تعریف کرد؛ مثلاً سهمیه پایه ۱ و یک سهمیه اضافه برای سال ۱۴۰۶ یعنی مجموعاً ۲ رزرو فعال.</p>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={12}
-                    value={settingsForm.max_bookings_per_year}
+                    value={toPersianDigits(settingsForm.max_bookings_per_year)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        max_bookings_per_year: Number(e.target.value),
+                        max_bookings_per_year: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2278,14 +2390,14 @@ export function AdminPanel({
                     بازه مجاز رزرو از امروز (روز آینده)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={7}
                     max={3140000}
-                    value={settingsForm.booking_horizon_days}
+                    value={toPersianDigits(settingsForm.booking_horizon_days)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        booking_horizon_days: Number(e.target.value),
+                        booking_horizon_days: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2297,14 +2409,14 @@ export function AdminPanel({
                     حداقل فاصله ثبت تا ورود (روز)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={0}
                     max={60}
-                    value={settingsForm.min_advance_days}
+                    value={toPersianDigits(settingsForm.min_advance_days)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        min_advance_days: Number(e.target.value),
+                        min_advance_days: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2315,14 +2427,14 @@ export function AdminPanel({
                     مهلت لغو آنلاین (روز قبل از ورود)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={0}
                     max={30}
-                    value={settingsForm.self_cancel_deadline_days}
+                    value={toPersianDigits(settingsForm.self_cancel_deadline_days)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        self_cancel_deadline_days: Number(e.target.value),
+                        self_cancel_deadline_days: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2368,6 +2480,7 @@ export function AdminPanel({
                     ['personnel_code_required', 'کد پرسنلی اجباری باشد'],
                     ['province_required', 'استان محل خدمت اجباری باشد'],
                     ['department_required', 'واحد / اداره کل اجباری باشد'],
+                    ['companion_national_id_required', 'کد ملی مستقل برای هر همراه اجباری باشد'],
                   ] as const).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-2 p-3 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] cursor-pointer">
                       <input type="checkbox" checked={settingsForm.booking_fields[key]}
@@ -2415,12 +2528,12 @@ export function AdminPanel({
                   <div>
                     <label className="block text-xs font-semibold mb-1">حداقل شب</label>
                     <input
-                      type="number"
+                      type="text" inputMode="numeric"
                       min={1}
                       max={14}
-                      value={settingsForm.min_nights}
+                      value={toPersianDigits(settingsForm.min_nights)}
                       onChange={(e) =>
-                        setSettingsForm({ ...settingsForm, min_nights: Number(e.target.value) })
+                        setSettingsForm({ ...settingsForm, min_nights: Number(normalizeDigits(e.target.value)) })
                       }
                       className="w-full px-3 py-2 text-sm bg-white border border-[#E6E0D6] rounded-lg"
                     />
@@ -2428,12 +2541,12 @@ export function AdminPanel({
                   <div>
                     <label className="block text-xs font-semibold mb-1">حداکثر شب</label>
                     <input
-                      type="number"
+                      type="text" inputMode="numeric"
                       min={1}
                       max={30}
-                      value={settingsForm.max_nights}
+                      value={toPersianDigits(settingsForm.max_nights)}
                       onChange={(e) =>
-                        setSettingsForm({ ...settingsForm, max_nights: Number(e.target.value) })
+                        setSettingsForm({ ...settingsForm, max_nights: Number(normalizeDigits(e.target.value)) })
                       }
                       className="w-full px-3 py-2 text-sm bg-white border border-[#E6E0D6] rounded-lg"
                     />
@@ -2646,7 +2759,7 @@ export function AdminPanel({
                       max={10}
                       step={1}
                       value={settingsForm.site_content.news_ticker_speed ?? 5}
-                      onChange={(e) => updateSiteContent('news_ticker_speed', Number(e.target.value))}
+                      onChange={(e) => updateSiteContent('news_ticker_speed', Number(normalizeDigits(e.target.value)))}
                       className="w-full cursor-pointer accent-[#287A4B]"
                     />
                     <div className="flex justify-between text-[11px] text-[#647568]">
@@ -3440,10 +3553,10 @@ export function AdminPanel({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
-                          <input type="number" step="any" min="-90" max="90" dir="ltr" value={newVilla.latitude} onChange={(e) => setNewVilla({ ...newVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                          <input type="text" inputMode="decimal" step="any" min="-90" max="90" dir="ltr" value={toPersianDigits(newVilla.latitude)} onChange={(e) => setNewVilla({ ...newVilla, latitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="مثلاً 36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                         </label>
                         <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
-                          <input type="number" step="any" min="-180" max="180" dir="ltr" value={newVilla.longitude} onChange={(e) => setNewVilla({ ...newVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                          <input type="text" inputMode="decimal" step="any" min="-180" max="180" dir="ltr" value={toPersianDigits(newVilla.longitude)} onChange={(e) => setNewVilla({ ...newVilla, longitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="مثلاً 59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                         </label>
                       </div>
                       <button type="button" onClick={() => { if (!window.confirm('این گزینه مختصات محل فعلی دستگاه را ثبت می‌کند؛ فقط وقتی از آن استفاده کنید که دستگاه در محل خود اقامتگاه قرار دارد. ادامه می‌دهید؟')) return; if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setNewVilla((v) => ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) })), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت مختصات دستگاه (فقط در محل اقامتگاه)</button>
@@ -3456,12 +3569,12 @@ export function AdminPanel({
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={1}
                         max={30}
-                        value={newVilla.capacity}
+                        value={toPersianDigits(newVilla.capacity)}
                         onChange={(e) =>
-                          setNewVilla({ ...newVilla, capacity: Number(e.target.value) })
+                          setNewVilla({ ...newVilla, capacity: Number(normalizeDigits(e.target.value)) })
                         }
                         className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                       />
@@ -3469,12 +3582,12 @@ export function AdminPanel({
                     <div>
                       <label className="block text-xs mb-1">تعداد خواب</label>
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={1}
                         max={15}
-                        value={newVilla.bedrooms}
+                        value={toPersianDigits(newVilla.bedrooms)}
                         onChange={(e) =>
-                          setNewVilla({ ...newVilla, bedrooms: Number(e.target.value) })
+                          setNewVilla({ ...newVilla, bedrooms: Number(normalizeDigits(e.target.value)) })
                         }
                         className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                       />
@@ -3482,12 +3595,12 @@ export function AdminPanel({
                     <div>
                       <label className="block text-xs mb-1">متراژ (متر)</label>
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={30}
                         max={2000}
-                        value={newVilla.area_sqm}
+                        value={toPersianDigits(newVilla.area_sqm)}
                         onChange={(e) =>
-                          setNewVilla({ ...newVilla, area_sqm: Number(e.target.value) })
+                          setNewVilla({ ...newVilla, area_sqm: Number(normalizeDigits(e.target.value)) })
                         }
                         className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                       />
@@ -3501,6 +3614,15 @@ export function AdminPanel({
                     className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
 
+                  <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
+                    <p className="text-sm font-extrabold text-[#244F35]">ویدئوی معرفی اقامتگاه (اختیاری)</p>
+                    {newVilla.video_url && <video src={sanitizeClientAssetUrl(newVilla.video_url)} controls preload="metadata" className="w-full max-h-64 rounded-lg bg-black" />}
+                    <input type="text" dir="ltr" value={newVilla.video_url} onChange={(e) => setNewVilla({ ...newVilla, video_url: e.target.value })} placeholder="/uploads/villa-....mp4" className="w-full px-3 py-2 text-xs font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                    <label className="inline-flex items-center gap-2 rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] cursor-pointer">
+                      <Upload className="h-4 w-4" /> {uploadingTarget === 'new-villa-video' ? 'در حال بارگذاری ویدئو...' : 'بارگذاری ویدئوی MP4 یا WebM (حداکثر ۵۰ مگابایت)'}
+                      <input type="file" accept="video/mp4,video/webm" className="hidden" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadVideo('new-villa-video',file,(url)=>setNewVilla((prev)=>({...prev,video_url:url}))); }} />
+                    </label>
+                  </div>
                   <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
                     <div className="space-y-1">
                       <p className="text-sm font-extrabold text-[#244F35]">سه تصویر اقامتگاه</p>
@@ -3652,6 +3774,7 @@ export function AdminPanel({
                               v.gallery[1] || '',
                               v.gallery[2] || '',
                             ],
+                            video_url: v.video_url || '',
                           })
                         }
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F2EFE9] cursor-pointer"
@@ -4133,7 +4256,7 @@ export function AdminPanel({
                 <select
                   value={editingBooking.villa_id}
                   onChange={(e) =>
-                    setEditingBooking({ ...editingBooking, villa_id: Number(e.target.value) })
+                    setEditingBooking({ ...editingBooking, villa_id: Number(normalizeDigits(e.target.value)) })
                   }
                   className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                 >
@@ -4160,12 +4283,12 @@ export function AdminPanel({
               <div>
                 <label className="block text-xs font-semibold mb-1">مدت اقامت (شب)</label>
                 <input
-                  type="number"
+                  type="text" inputMode="numeric"
                   min={1}
                   max={30}
-                  value={editingBooking.nights}
+                  value={toPersianDigits(editingBooking.nights)}
                   onChange={(e) =>
-                    setEditingBooking({ ...editingBooking, nights: Number(e.target.value) })
+                    setEditingBooking({ ...editingBooking, nights: Number(normalizeDigits(e.target.value)) })
                   }
                   className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   required
@@ -4174,12 +4297,12 @@ export function AdminPanel({
               <div>
                 <label className="block text-xs font-semibold mb-1">تعداد نفرات</label>
                 <input
-                  type="number"
+                  type="text" inputMode="numeric"
                   min={1}
                   max={20}
-                  value={editingBooking.guests_count}
+                  value={toPersianDigits(editingBooking.guests_count)}
                   onChange={(e) =>
-                    setEditingBooking({ ...editingBooking, guests_count: Number(e.target.value) })
+                    setEditingBooking({ ...editingBooking, guests_count: Number(normalizeDigits(e.target.value)) })
                   }
                   className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   required
@@ -4284,10 +4407,10 @@ export function AdminPanel({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
-                    <input type="number" step="any" min="-90" max="90" dir="ltr" value={editingVilla.latitude} onChange={(e) => setEditingVilla({ ...editingVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                    <input type="text" inputMode="decimal" step="any" min="-90" max="90" dir="ltr" value={toPersianDigits(editingVilla.latitude)} onChange={(e) => setEditingVilla({ ...editingVilla, latitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                   </label>
                   <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
-                    <input type="number" step="any" min="-180" max="180" dir="ltr" value={editingVilla.longitude} onChange={(e) => setEditingVilla({ ...editingVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                    <input type="text" inputMode="decimal" step="any" min="-180" max="180" dir="ltr" value={toPersianDigits(editingVilla.longitude)} onChange={(e) => setEditingVilla({ ...editingVilla, longitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                   </label>
                 </div>
                 <button type="button" onClick={() => { if (!window.confirm('این گزینه مختصات محل فعلی دستگاه را ثبت می‌کند؛ فقط وقتی از آن استفاده کنید که دستگاه در محل خود اقامتگاه قرار دارد. ادامه می‌دهید؟')) return; if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setEditingVilla((v) => v ? ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) }) : v), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت مختصات دستگاه (فقط در محل اقامتگاه)</button>
@@ -4299,12 +4422,12 @@ export function AdminPanel({
                 <div>
                   <label className="block text-xs mb-1">ظرفیت</label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={50}
-                    value={editingVilla.capacity}
+                    value={toPersianDigits(editingVilla.capacity)}
                     onChange={(e) =>
-                      setEditingVilla({ ...editingVilla, capacity: Number(e.target.value) })
+                      setEditingVilla({ ...editingVilla, capacity: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -4312,12 +4435,12 @@ export function AdminPanel({
                 <div>
                   <label className="block text-xs mb-1">خواب</label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={20}
-                    value={editingVilla.bedrooms}
+                    value={toPersianDigits(editingVilla.bedrooms)}
                     onChange={(e) =>
-                      setEditingVilla({ ...editingVilla, bedrooms: Number(e.target.value) })
+                      setEditingVilla({ ...editingVilla, bedrooms: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -4325,12 +4448,12 @@ export function AdminPanel({
                 <div>
                   <label className="block text-xs mb-1">متراژ (متر)</label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={20}
                     max={5000}
-                    value={editingVilla.area_sqm}
+                    value={toPersianDigits(editingVilla.area_sqm)}
                     onChange={(e) =>
-                      setEditingVilla({ ...editingVilla, area_sqm: Number(e.target.value) })
+                      setEditingVilla({ ...editingVilla, area_sqm: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -4346,6 +4469,16 @@ export function AdminPanel({
                 className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
               />
 
+              <div className="rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
+                <p className="text-sm font-extrabold text-[#244F35]">ویدئوی معرفی اقامتگاه</p>
+                {editingVilla.video_url && <video src={sanitizeClientAssetUrl(editingVilla.video_url)} controls preload="metadata" className="w-full max-h-64 rounded-lg bg-black" />}
+                <input type="text" dir="ltr" value={editingVilla.video_url} onChange={(e) => setEditingVilla({ ...editingVilla, video_url: e.target.value })} placeholder="/uploads/villa-....mp4" className="w-full px-3 py-2 text-xs font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                <label className="inline-flex items-center gap-2 rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] cursor-pointer">
+                  <Upload className="h-4 w-4" /> {uploadingTarget === 'edit-villa-video' ? 'در حال بارگذاری ویدئو...' : 'جایگزینی ویدئوی MP4 یا WebM (حداکثر ۵۰ مگابایت)'}
+                  <input type="file" accept="video/mp4,video/webm" className="hidden" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadVideo('edit-villa-video',file,(url)=>setEditingVilla((prev)=>prev?({...prev,video_url:url}):prev)); }} />
+                </label>
+                {editingVilla.video_url && <button type="button" onClick={() => setEditingVilla({...editingVilla,video_url:''})} className="text-xs font-semibold text-red-700">حذف ویدئو از مشخصات اقامتگاه</button>}
+              </div>
               <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
                 <p className="text-sm font-extrabold text-[#244F35]">
                   تغییر سه تصویر گالری اقامتگاه
@@ -4517,6 +4650,12 @@ export function AdminPanel({
               <div className="text-xs bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-3">
                 <span className="font-semibold text-[#57534E]">اسامی همراهان: </span>
                 <span className="text-[#1C1917]">{detailsModalBooking.companion_names}</span>
+              </div>
+            )}
+            {detailsModalBooking.companion_national_ids && (
+              <div className="text-xs bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-3">
+                <span className="font-semibold text-[#57534E]">کد ملی همراهان: </span>
+                <span className="text-[#1C1917] font-code">{detailsModalBooking.companion_national_ids.split(',').map((id) => toPersianDigits(id)).join('، ')}</span>
               </div>
             )}
 
