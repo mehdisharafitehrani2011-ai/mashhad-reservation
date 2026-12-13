@@ -122,7 +122,7 @@ export function HeroSection({ settings, activeVilla, currentJalaliYear }: HeroSe
           <div className="group rounded-2xl border border-[#DCE9DE] bg-white/90 p-5 shadow-[0_10px_28px_rgba(32,77,43,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-[#B7D4BC] hover:shadow-[0_18px_38px_rgba(32,77,43,0.12)]">
             <p className="text-xs text-[#57534E]">{c.kpi_3_label}</p>
             <p className="mt-1.5 text-lg font-bold text-[#1C1917] tabular-nums">
-              {fillTemplate(c.kpi_3_value_template, { checkin: settings.checkin_time, checkout: settings.checkout_time })}
+              {fillTemplate(c.kpi_3_value_template, { checkin: toPersianDigits(settings.checkin_time), checkout: toPersianDigits(settings.checkout_time) })}
             </p>
           </div>
           <div className="group rounded-2xl border border-[#DCE9DE] bg-white/90 p-5 shadow-[0_10px_28px_rgba(32,77,43,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-[#B7D4BC] hover:shadow-[0_18px_38px_rgba(32,77,43,0.12)]">
