@@ -45,18 +45,16 @@ export function normalizeNationalId(input: string): string {
   return normalizeDigits(input).replace(/[\s\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\-_]/g, '');
 }
 
+// National ID validation is intentionally format-only. The check digit is not
+// evaluated; duplicate prevention is handled separately by booking/employee rules.
 export function isValidIranianNationalId(raw: string): boolean {
-  const code = normalizeNationalId(raw);
-  if (!/^\d{10}$/.test(code)) return false;
-  if (/^(\d)\1{9}$/.test(code)) return false;
+  return /^\d{10}$/.test(normalizeNationalId(raw));
+}
 
-  const check = Number(code[9]);
-  let sum = 0;
-  for (let i = 0; i < 9; i += 1) {
-    sum += Number(code[i]) * (10 - i);
-  }
-  const remainder = sum % 11;
-  return remainder < 2 ? check === remainder : check === 11 - remainder;
+export function hasDuplicateNationalIds(rawIds: string[], primaryId = ''): boolean {
+  const ids = rawIds.map(normalizeNationalId).filter(Boolean);
+  const primary = normalizeNationalId(primaryId);
+  return new Set(ids).size !== ids.length || (!!primary && ids.includes(primary));
 }
 
 export function normalizeMobile(raw: string): string {
