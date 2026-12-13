@@ -2493,7 +2493,7 @@ export function AdminPanel({
                     placeholder="۱۰:۰۰"
                     value={settingsForm.checkout_time}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, checkout_time: normalizeDigits(e.target.value) })
+                      setSettingsForm({ ...settingsForm, checkout_time: e.target.value })
                     }
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
