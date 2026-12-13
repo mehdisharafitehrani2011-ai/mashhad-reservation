@@ -370,7 +370,7 @@ export function BookingSection({
     const companionNamesList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
     const companionIdsList = companionNationalIds.split(/[،,;؛\n\r]+/).map((value) => normalizeNationalId(value)).filter(Boolean);
     const expectedCompanions = Math.max(0, guestsCount - 1);
-    if (settings.booking_fields.companion_national_id_required && expectedCompanions > 0 && (companionNamesList.length !== expectedCompanions || companionIdsList.length !== expectedCompanions)) {
+    if (settings.booking_fields.companion_national_id_required && (expectedCompanions > 0 || companionNamesList.length > 0 || companionIdsList.length > 0) && (companionNamesList.length !== expectedCompanions || companionIdsList.length !== expectedCompanions)) {
       setFormError(`برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.`);
       return;
     }
