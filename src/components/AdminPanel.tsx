@@ -72,7 +72,7 @@ interface AdminPanelProps {
 
 const ADMIN_PERMISSION_OPTIONS = [
   ['overview.view', 'مشاهده داشبورد'], ['bookings.view', 'مشاهده رزروها'],
-  ['bookings.create', 'ثبت رزرو'], ['bookings.update', 'ویرایش رزرو'],
+  ['bookings.create', 'ثبت رزرو'], ['bookings.update', 'ویرایش رزرو'], ['bookings.delete', 'حذف رزرو'],
   ['employees.view', 'مشاهده همکاران'], ['employees.update', 'مدیریت همکاران'],
   ['exceptions.view', 'مشاهده سهمیه‌های ویژه'], ['exceptions.update', 'مدیریت سهمیه‌های ویژه'],
   ['content.view', 'مشاهده محتوای سایت'], ['content.update', 'ویرایش محتوای سایت'],
@@ -584,6 +584,20 @@ export function AdminPanel({
       setPackageRefreshSignal((value) => value + 1);
     } catch (err: any) {
       setActionError(err?.message || 'خطا در تغییر وضعیت');
+    }
+  }
+
+  async function handleDeleteBooking(booking: AdminBookingRecord) {
+    const confirmed = window.confirm(`رزرو ${booking.tracking_code} متعلق به «${booking.full_name}» حذف شود؟ این عملیات دائمی است و در گزارش حسابرسی ثبت می‌شود.`);
+    if (!confirmed) return;
+    setActionError(null);
+    try {
+      await api.deleteBooking(booking.id);
+      if (detailsModalBooking?.id === booking.id) setDetailsModalBooking(null);
+      await loadTabData();
+      setPackageRefreshSignal((value) => value + 1);
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در حذف رزرو');
     }
   }
 
@@ -1409,7 +1423,7 @@ export function AdminPanel({
                 <div className="space-y-4 rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-3 sm:p-5">
                   <div className="border-b border-[#D7E7D9] pb-3">
                     <h3 className="text-base font-extrabold text-[#174D2D]">بسته‌های اقامتی و قرعه‌کشی</h3>
-                    <p className="mt-1 text-xs leading-6 text-[#526B58]">فهرست بسته‌ها و متقاضیان این بخش برای مدیران دارای مجوز مشاهده رزروها قابل مشاهده است؛ ایجاد بسته و تعیین برنده فقط برای مدیر دارای مجوز ویرایش رزرو فعال است.</p>
+                    <p className="mt-1 text-xs leading-6 text-[#526B58]">فهرست درخواست‌های معلق اینجا نمایش داده می‌شود. با یک متقاضی، مدیر درخواست را تأیید یا رد می‌کند؛ با دو متقاضی یا بیشتر، گزینه قرعه‌کشی تصادفی یا انتخاب دستی فعال می‌شود. تعیین برنده به دسترسی ویرایش رزرو نیاز دارد.</p>
                   </div>
                   {hasPermission('bookings.update') && (
                     <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
@@ -1537,7 +1551,7 @@ export function AdminPanel({
                   ) : (
                     <div className="rounded-xl border border-dashed border-[#BFD9C4] bg-white px-4 py-6 text-center">
                       <p className="text-sm font-bold text-[#315D3D]">در این سال درخواست معلقی برای تعیین برنده وجود ندارد.</p>
-                      <p className="mt-1 text-xs leading-5 text-[#647067]">به‌محض ثبت درخواست همکاران برای بسته‌های باز، فهرست متقاضیان و گزینه‌های انتخاب برنده در همین بخش نمایش داده می‌شود.</p>
+                      <p className="mt-1 text-xs leading-5 text-[#647067]">به‌محض ثبت درخواست همکاران برای بسته‌های باز، فهرست در همین بخش نمایش داده می‌شود. برای یک متقاضی، تأیید یا رد مدیر فعال است؛ گزینه‌های تصادفی و دستی فقط پس از ثبت حداقل دو درخواست برای یک تاریخ ظاهر می‌شوند.</p>
                     </div>
                   )}
                 </div>
@@ -1648,6 +1662,16 @@ export function AdminPanel({
                             </td>
                             <td className="py-3 px-2">
                               <div className="flex flex-wrap gap-1.5 text-xs">
+                                {hasPermission('bookings.delete') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteBooking(b)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] rounded hover:bg-[#FEE2E2] cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                    <span>حذف</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => setDetailsModalBooking(b)}
@@ -2447,9 +2471,12 @@ export function AdminPanel({
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.checkin_time}
+                    dir="ltr"
+                    inputMode="numeric"
+                    placeholder="۱۰:۰۰"
+                    value={toPersianDigits(settingsForm.checkin_time)}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, checkin_time: e.target.value })
+                      setSettingsForm({ ...settingsForm, checkin_time: normalizeDigits(e.target.value) })
                     }
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -2460,9 +2487,12 @@ export function AdminPanel({
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.checkout_time}
+                    dir="ltr"
+                    inputMode="numeric"
+                    placeholder="۱۰:۰۰"
+                    value={toPersianDigits(settingsForm.checkout_time)}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, checkout_time: e.target.value })
+                      setSettingsForm({ ...settingsForm, checkout_time: normalizeDigits(e.target.value) })
                     }
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
