@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildStayPackageRange, stayPackageRangesOverlap } from '../src/shared/stayPackages.ts';
+import { toPersianDigits } from '../src/shared/jalali.ts';
 
 describe('Predefined stay package rules', () => {
+  it('formats Jalali years as uninterrupted Persian digits', () => {
+    assert.equal(toPersianDigits(1405), '۱۴۰۵');
+    assert.equal(toPersianDigits(1406), '۱۴۰۶');
+  });
   it('creates a fixed three-night, four-day package from Jalali dates', () => {
     const range = buildStayPackageRange('1405-01-10', '1405-01-13');
     assert.ok(range);

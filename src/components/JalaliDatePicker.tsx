@@ -9,6 +9,7 @@ import {
   jalaliMonthLength,
   jalaliToIso,
   parseJalaliString,
+  toPersianDigits,
 } from '../shared/jalali.ts';
 
 interface JalaliDatePickerProps {
@@ -73,7 +74,7 @@ export function JalaliDatePicker({ label, value, onChange }: JalaliDatePickerPro
             <button type="button" aria-label="ماه قبل" onClick={() => moveMonth(-1)} disabled={viewYear <= 1350 && viewMonth === 1} className="rounded-lg border border-[#E2E8E3] p-2 text-[#315D3D] hover:bg-[#F0F7F1] disabled:opacity-30">
               <ChevronRight className="h-4 w-4" />
             </button>
-            <strong className="text-sm text-[#174D2D]">{JALALI_MONTH_NAMES[viewMonth - 1]} {viewYear.toLocaleString('fa-IR')}</strong>
+            <strong className="text-sm text-[#174D2D]">{JALALI_MONTH_NAMES[viewMonth - 1]} {toPersianDigits(viewYear)}</strong>
             <button type="button" aria-label="ماه بعد" onClick={() => moveMonth(1)} disabled={viewYear >= 1500 && viewMonth === 12} className="rounded-lg border border-[#E2E8E3] p-2 text-[#315D3D] hover:bg-[#F0F7F1] disabled:opacity-30">
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -95,7 +96,7 @@ export function JalaliDatePicker({ label, value, onChange }: JalaliDatePickerPro
                   }}
                   className={`aspect-square rounded-lg text-sm font-semibold transition ${active ? 'bg-[#287A4B] text-white shadow-sm' : 'text-[#315D3D] hover:bg-[#E8F3E9]'}`}
                 >
-                  {day.toLocaleString('fa-IR')}
+                  {toPersianDigits(day)}
                 </button>
               );
             })}
