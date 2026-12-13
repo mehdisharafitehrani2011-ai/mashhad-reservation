@@ -1428,6 +1428,7 @@ export function AdminPanel({
                   {hasPermission('bookings.update') && (
                     <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
                   )}
+                  {!hasPermission('bookings.update') && <p className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs leading-5 text-[#92400E]">حساب شما فقط دسترسی مشاهده دارد؛ برای تأیید درخواست، قرعه‌کشی تصادفی یا انتخاب دستی باید دسترسی «ویرایش رزرو» فعال شود.</p>}
                   {lotteryDates.length > 0 ? (
                 <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
@@ -1451,7 +1452,7 @@ export function AdminPanel({
                                 onClick={() => handleDateLotteryDraw(item.checkin_iso)}
                                 className="px-4 py-2.5 text-sm font-bold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
                               >
-                                {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'بررسی و تأیید توسط مدیر'}
+                                {lotteryDrawingDate === item.checkin_iso ? 'در حال ثبت نتیجه...' : 'تأیید تنها متقاضی توسط مدیر'}
                               </button>
                             </div>
                           )}
