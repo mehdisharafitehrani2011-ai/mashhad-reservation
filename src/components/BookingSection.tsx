@@ -96,6 +96,7 @@ export function BookingSection({
   const [department, setDepartment] = useState('');
   const [guestsCount, setGuestsCount] = useState(2);
   const [companionNames, setCompanionNames] = useState('');
+  const [companionNationalIds, setCompanionNationalIds] = useState('');
   const [notes, setNotes] = useState('');
 
   const [eligibilityState, setEligibilityState] = useState<{
@@ -366,6 +367,20 @@ export function BookingSection({
       setFormError(settings.site_content.booking_error_department);
       return;
     }
+    const companionNamesList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
+    const companionIdsList = companionNationalIds.split(/[،,;؛\n\r]+/).map((value) => normalizeNationalId(value)).filter(Boolean);
+    if (settings.booking_fields.companion_national_id_required && companionNamesList.length === 0) {
+      setFormError('نام و کد ملی همراهان را وارد کنید.');
+      return;
+    }
+    if (companionIdsList.length !== companionNamesList.length && (settings.booking_fields.companion_national_id_required || companionIdsList.length > 0)) {
+      setFormError('برای هر همراه، دقیقاً یک کد ملی وارد کنید.');
+      return;
+    }
+    if (companionIdsList.some((id) => !isValidIranianNationalId(id))) {
+      setFormError('یکی از کدهای ملی همراهان معتبر نیست.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -382,6 +397,7 @@ export function BookingSection({
         department: department.trim(),
         guests_count: guestsCount,
         companion_names: companionNames.trim(),
+        companion_national_ids: companionNationalIds.trim(),
         notes: notes.trim(),
         idempotency_key: idempotencyKey,
       });
@@ -1002,6 +1018,14 @@ export function BookingSection({
                   placeholder={settings.site_content.booking_companions_placeholder}
                   className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                  کد ملی همراهان {settings.booking_fields.companion_national_id_required ? '*' : `(${settings.site_content.booking_optional_label})`}
+                </label>
+                <textarea rows={2} dir="ltr" value={companionNationalIds} onChange={(e) => setCompanionNationalIds(e.target.value)} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" required={settings.booking_fields.companion_national_id_required} />
+                <p className="mt-1 text-[11px] text-[#647067]">ترتیب کدهای ملی باید با ترتیب نام همراهان یکسان باشد.</p>
               </div>
 
               <div>
