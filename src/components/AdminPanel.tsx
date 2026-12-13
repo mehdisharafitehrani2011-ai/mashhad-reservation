@@ -1352,13 +1352,13 @@ export function AdminPanel({
                   {adminBookingMsg && <p className="rounded-lg border border-[#BBF7D0] bg-white p-3 text-xs font-semibold text-[#166534]">{adminBookingMsg}</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     <label className="text-xs font-semibold">اقامتگاه
-                      <select required value={newAdminBooking.villa_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,villa_id:Number(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                      <select required value={newAdminBooking.villa_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,villa_id:Number(normalizeDigits(e.target.value))})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
                         <option value="">انتخاب اقامتگاه</option>
                         {villas.filter((v)=>v.is_active).map((v)=><option key={v.id} value={v.id}>{v.name}</option>)}
                       </select>
                     </label>
                     <label className="text-xs font-semibold">بسته اقامتی فعال
-                      <select required value={newAdminBooking.package_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,package_id:Number(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                      <select required value={newAdminBooking.package_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,package_id:Number(normalizeDigits(e.target.value))})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
                         <option value="">انتخاب بسته</option>
                         {adminBookingPackages.map((p)=><option key={p.id} value={p.id}>{p.title} · {p.checkin_jalali} تا {p.checkout_jalali}</option>)}
                       </select>
@@ -1385,7 +1385,7 @@ export function AdminPanel({
                       <input value={newAdminBooking.department} onChange={(e)=>setNewAdminBooking({...newAdminBooking,department:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
                     </label>
                     <label className="text-xs font-semibold">تعداد نفرات
-                      <input required type="number" min={1} max={50} value={newAdminBooking.guests_count} onChange={(e)=>setNewAdminBooking({...newAdminBooking,guests_count:Number(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                      <input required type="text" inputMode="numeric" min={1} max={50} value={toPersianDigits(newAdminBooking.guests_count)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,guests_count:Number(normalizeDigits(e.target.value))})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
                     </label>
                     <label className="text-xs font-semibold sm:col-span-2">نام همراهان (با ویرگول یا خط جدید جدا کنید)
                       <input value={newAdminBooking.companion_names} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_names:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
@@ -2142,28 +2142,28 @@ export function AdminPanel({
                       <option value="whitelist_bypass">مجوز عبور از فهرست سفید</option>
                     </select>
                     <input
-                      type="number"
+                      type="text" inputMode="numeric"
                       min={1400}
                       max={1450}
-                      value={newException.jalali_year}
+                      value={toPersianDigits(newException.jalali_year)}
                       onChange={(e) =>
                         setNewException({
                           ...newException,
-                          jalali_year: Number(e.target.value),
+                          jalali_year: Number(normalizeDigits(e.target.value)),
                         })
                       }
                       className="px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
                     {newException.exception_type === 'extra_quota' && (
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={1}
                         max={5}
-                        value={newException.delta_quota}
+                        value={toPersianDigits(newException.delta_quota)}
                         onChange={(e) =>
                           setNewException({
                             ...newException,
-                            delta_quota: Number(e.target.value),
+                            delta_quota: Number(normalizeDigits(e.target.value)),
                           })
                         }
                         placeholder="تعداد سهمیه اضافه (۱ تا ۵)"
@@ -2337,12 +2337,12 @@ export function AdminPanel({
                     مدت اقامت پیش‌فرض (شب)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={30}
-                    value={settingsForm.default_nights}
+                    value={toPersianDigits(settingsForm.default_nights)}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, default_nights: Number(e.target.value) })
+                      setSettingsForm({ ...settingsForm, default_nights: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -2353,14 +2353,14 @@ export function AdminPanel({
                   </label>
                   <p className="text-[11px] text-[#647568] mb-1">برای هر همکار می‌توان سهمیه اضافه جداگانه و مخصوص یک سال شمسی تعریف کرد؛ مثلاً سهمیه پایه ۱ و یک سهمیه اضافه برای سال ۱۴۰۶ یعنی مجموعاً ۲ رزرو فعال.</p>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={12}
-                    value={settingsForm.max_bookings_per_year}
+                    value={toPersianDigits(settingsForm.max_bookings_per_year)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        max_bookings_per_year: Number(e.target.value),
+                        max_bookings_per_year: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2390,14 +2390,14 @@ export function AdminPanel({
                     بازه مجاز رزرو از امروز (روز آینده)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={7}
                     max={3140000}
-                    value={settingsForm.booking_horizon_days}
+                    value={toPersianDigits(settingsForm.booking_horizon_days)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        booking_horizon_days: Number(e.target.value),
+                        booking_horizon_days: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2409,14 +2409,14 @@ export function AdminPanel({
                     حداقل فاصله ثبت تا ورود (روز)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={0}
                     max={60}
-                    value={settingsForm.min_advance_days}
+                    value={toPersianDigits(settingsForm.min_advance_days)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        min_advance_days: Number(e.target.value),
+                        min_advance_days: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2427,14 +2427,14 @@ export function AdminPanel({
                     مهلت لغو آنلاین (روز قبل از ورود)
                   </label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={0}
                     max={30}
-                    value={settingsForm.self_cancel_deadline_days}
+                    value={toPersianDigits(settingsForm.self_cancel_deadline_days)}
                     onChange={(e) =>
                       setSettingsForm({
                         ...settingsForm,
-                        self_cancel_deadline_days: Number(e.target.value),
+                        self_cancel_deadline_days: Number(normalizeDigits(e.target.value)),
                       })
                     }
                     className="w-full px-3 py-2 text-sm tabular-nums bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2528,12 +2528,12 @@ export function AdminPanel({
                   <div>
                     <label className="block text-xs font-semibold mb-1">حداقل شب</label>
                     <input
-                      type="number"
+                      type="text" inputMode="numeric"
                       min={1}
                       max={14}
-                      value={settingsForm.min_nights}
+                      value={toPersianDigits(settingsForm.min_nights)}
                       onChange={(e) =>
-                        setSettingsForm({ ...settingsForm, min_nights: Number(e.target.value) })
+                        setSettingsForm({ ...settingsForm, min_nights: Number(normalizeDigits(e.target.value)) })
                       }
                       className="w-full px-3 py-2 text-sm bg-white border border-[#E6E0D6] rounded-lg"
                     />
@@ -2541,12 +2541,12 @@ export function AdminPanel({
                   <div>
                     <label className="block text-xs font-semibold mb-1">حداکثر شب</label>
                     <input
-                      type="number"
+                      type="text" inputMode="numeric"
                       min={1}
                       max={30}
-                      value={settingsForm.max_nights}
+                      value={toPersianDigits(settingsForm.max_nights)}
                       onChange={(e) =>
-                        setSettingsForm({ ...settingsForm, max_nights: Number(e.target.value) })
+                        setSettingsForm({ ...settingsForm, max_nights: Number(normalizeDigits(e.target.value)) })
                       }
                       className="w-full px-3 py-2 text-sm bg-white border border-[#E6E0D6] rounded-lg"
                     />
@@ -2759,7 +2759,7 @@ export function AdminPanel({
                       max={10}
                       step={1}
                       value={settingsForm.site_content.news_ticker_speed ?? 5}
-                      onChange={(e) => updateSiteContent('news_ticker_speed', Number(e.target.value))}
+                      onChange={(e) => updateSiteContent('news_ticker_speed', Number(normalizeDigits(e.target.value)))}
                       className="w-full cursor-pointer accent-[#287A4B]"
                     />
                     <div className="flex justify-between text-[11px] text-[#647568]">
@@ -3553,10 +3553,10 @@ export function AdminPanel({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
-                          <input type="number" step="any" min="-90" max="90" dir="ltr" value={newVilla.latitude} onChange={(e) => setNewVilla({ ...newVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                          <input type="text" inputMode="decimal" step="any" min="-90" max="90" dir="ltr" value={toPersianDigits(newVilla.latitude)} onChange={(e) => setNewVilla({ ...newVilla, latitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="مثلاً 36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                         </label>
                         <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
-                          <input type="number" step="any" min="-180" max="180" dir="ltr" value={newVilla.longitude} onChange={(e) => setNewVilla({ ...newVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="مثلاً 59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                          <input type="text" inputMode="decimal" step="any" min="-180" max="180" dir="ltr" value={toPersianDigits(newVilla.longitude)} onChange={(e) => setNewVilla({ ...newVilla, longitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="مثلاً 59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                         </label>
                       </div>
                       <button type="button" onClick={() => { if (!window.confirm('این گزینه مختصات محل فعلی دستگاه را ثبت می‌کند؛ فقط وقتی از آن استفاده کنید که دستگاه در محل خود اقامتگاه قرار دارد. ادامه می‌دهید؟')) return; if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setNewVilla((v) => ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) })), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت مختصات دستگاه (فقط در محل اقامتگاه)</button>
@@ -3569,12 +3569,12 @@ export function AdminPanel({
                     <div>
                       <label className="block text-xs mb-1">ظرفیت (نفر)</label>
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={1}
                         max={30}
-                        value={newVilla.capacity}
+                        value={toPersianDigits(newVilla.capacity)}
                         onChange={(e) =>
-                          setNewVilla({ ...newVilla, capacity: Number(e.target.value) })
+                          setNewVilla({ ...newVilla, capacity: Number(normalizeDigits(e.target.value)) })
                         }
                         className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                       />
@@ -3582,12 +3582,12 @@ export function AdminPanel({
                     <div>
                       <label className="block text-xs mb-1">تعداد خواب</label>
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={1}
                         max={15}
-                        value={newVilla.bedrooms}
+                        value={toPersianDigits(newVilla.bedrooms)}
                         onChange={(e) =>
-                          setNewVilla({ ...newVilla, bedrooms: Number(e.target.value) })
+                          setNewVilla({ ...newVilla, bedrooms: Number(normalizeDigits(e.target.value)) })
                         }
                         className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                       />
@@ -3595,12 +3595,12 @@ export function AdminPanel({
                     <div>
                       <label className="block text-xs mb-1">متراژ (متر)</label>
                       <input
-                        type="number"
+                        type="text" inputMode="numeric"
                         min={30}
                         max={2000}
-                        value={newVilla.area_sqm}
+                        value={toPersianDigits(newVilla.area_sqm)}
                         onChange={(e) =>
-                          setNewVilla({ ...newVilla, area_sqm: Number(e.target.value) })
+                          setNewVilla({ ...newVilla, area_sqm: Number(normalizeDigits(e.target.value)) })
                         }
                         className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                       />
@@ -4256,7 +4256,7 @@ export function AdminPanel({
                 <select
                   value={editingBooking.villa_id}
                   onChange={(e) =>
-                    setEditingBooking({ ...editingBooking, villa_id: Number(e.target.value) })
+                    setEditingBooking({ ...editingBooking, villa_id: Number(normalizeDigits(e.target.value)) })
                   }
                   className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                 >
@@ -4283,12 +4283,12 @@ export function AdminPanel({
               <div>
                 <label className="block text-xs font-semibold mb-1">مدت اقامت (شب)</label>
                 <input
-                  type="number"
+                  type="text" inputMode="numeric"
                   min={1}
                   max={30}
-                  value={editingBooking.nights}
+                  value={toPersianDigits(editingBooking.nights)}
                   onChange={(e) =>
-                    setEditingBooking({ ...editingBooking, nights: Number(e.target.value) })
+                    setEditingBooking({ ...editingBooking, nights: Number(normalizeDigits(e.target.value)) })
                   }
                   className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   required
@@ -4297,12 +4297,12 @@ export function AdminPanel({
               <div>
                 <label className="block text-xs font-semibold mb-1">تعداد نفرات</label>
                 <input
-                  type="number"
+                  type="text" inputMode="numeric"
                   min={1}
                   max={20}
-                  value={editingBooking.guests_count}
+                  value={toPersianDigits(editingBooking.guests_count)}
                   onChange={(e) =>
-                    setEditingBooking({ ...editingBooking, guests_count: Number(e.target.value) })
+                    setEditingBooking({ ...editingBooking, guests_count: Number(normalizeDigits(e.target.value)) })
                   }
                   className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   required
@@ -4407,10 +4407,10 @@ export function AdminPanel({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label className="text-xs font-semibold text-[#315D3D]">عرض جغرافیایی (Latitude)
-                    <input type="number" step="any" min="-90" max="90" dir="ltr" value={editingVilla.latitude} onChange={(e) => setEditingVilla({ ...editingVilla, latitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                    <input type="text" inputMode="decimal" step="any" min="-90" max="90" dir="ltr" value={toPersianDigits(editingVilla.latitude)} onChange={(e) => setEditingVilla({ ...editingVilla, latitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="36.2972" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                   </label>
                   <label className="text-xs font-semibold text-[#315D3D]">طول جغرافیایی (Longitude)
-                    <input type="number" step="any" min="-180" max="180" dir="ltr" value={editingVilla.longitude} onChange={(e) => setEditingVilla({ ...editingVilla, longitude: e.target.value === '' ? '' : Number(e.target.value) })} placeholder="59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                    <input type="text" inputMode="decimal" step="any" min="-180" max="180" dir="ltr" value={toPersianDigits(editingVilla.longitude)} onChange={(e) => setEditingVilla({ ...editingVilla, longitude: e.target.value === '' ? '' : Number(normalizeDigits(e.target.value)) })} placeholder="59.6067" className="mt-1 w-full px-3 py-2 text-sm font-code bg-white border border-[#D5E4D7] rounded-lg" />
                   </label>
                 </div>
                 <button type="button" onClick={() => { if (!window.confirm('این گزینه مختصات محل فعلی دستگاه را ثبت می‌کند؛ فقط وقتی از آن استفاده کنید که دستگاه در محل خود اقامتگاه قرار دارد. ادامه می‌دهید؟')) return; if (!navigator.geolocation) { setActionError('مرورگر امکان دریافت موقعیت را ندارد. مختصات را دستی وارد کنید.'); return; } navigator.geolocation.getCurrentPosition((p) => setEditingVilla((v) => v ? ({ ...v, latitude: Number(p.coords.latitude.toFixed(7)), longitude: Number(p.coords.longitude.toFixed(7)) }) : v), () => setActionError('دریافت موقعیت انجام نشد؛ دسترسی مکان‌یابی را بررسی یا مختصات را دستی وارد کنید.'), { enableHighAccuracy: true, timeout: 12000 }); }} className="rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] hover:bg-[#EAF4EB]">ثبت مختصات دستگاه (فقط در محل اقامتگاه)</button>
@@ -4422,12 +4422,12 @@ export function AdminPanel({
                 <div>
                   <label className="block text-xs mb-1">ظرفیت</label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={50}
-                    value={editingVilla.capacity}
+                    value={toPersianDigits(editingVilla.capacity)}
                     onChange={(e) =>
-                      setEditingVilla({ ...editingVilla, capacity: Number(e.target.value) })
+                      setEditingVilla({ ...editingVilla, capacity: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -4435,12 +4435,12 @@ export function AdminPanel({
                 <div>
                   <label className="block text-xs mb-1">خواب</label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={1}
                     max={20}
-                    value={editingVilla.bedrooms}
+                    value={toPersianDigits(editingVilla.bedrooms)}
                     onChange={(e) =>
-                      setEditingVilla({ ...editingVilla, bedrooms: Number(e.target.value) })
+                      setEditingVilla({ ...editingVilla, bedrooms: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -4448,12 +4448,12 @@ export function AdminPanel({
                 <div>
                   <label className="block text-xs mb-1">متراژ (متر)</label>
                   <input
-                    type="number"
+                    type="text" inputMode="numeric"
                     min={20}
                     max={5000}
-                    value={editingVilla.area_sqm}
+                    value={toPersianDigits(editingVilla.area_sqm)}
                     onChange={(e) =>
-                      setEditingVilla({ ...editingVilla, area_sqm: Number(e.target.value) })
+                      setEditingVilla({ ...editingVilla, area_sqm: Number(normalizeDigits(e.target.value)) })
                     }
                     className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
