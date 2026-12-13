@@ -295,10 +295,12 @@ app.get('/api/stay-packages', (req, res) => {
   const earliest = addDaysIso(today.iso, settings.min_advance_days);
   const latest = addDaysIso(today.iso, settings.booking_horizon_days);
   const packages = db.prepare(
-    `SELECT id, jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights
-     FROM stay_packages
-     WHERE jalali_year = ? AND status = 'open' AND checkin_iso >= ? AND checkin_iso <= ?
-     ORDER BY checkin_iso ASC, id ASC`,
+    `SELECT p.id, p.jalali_year, p.title, p.checkin_jalali, p.checkout_jalali, p.checkin_iso, p.checkout_iso, p.nights,
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status = 'lottery_pending') AS applicant_count,
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status IN ('confirmed', 'checked_in', 'completed')) AS confirmed_count
+     FROM stay_packages p
+     WHERE p.jalali_year = ? AND p.status = 'open' AND p.checkin_iso >= ? AND p.checkin_iso <= ?
+     ORDER BY p.checkin_iso ASC, p.id ASC`,
   ).all(year, earliest, latest);
   res.json({ packages });
 });
