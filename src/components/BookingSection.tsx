@@ -761,7 +761,7 @@ export function BookingSection({
                   let subLabel = pkg ? (pkg.checkin_iso === cell.iso ? 'ورود' : 'اقامت') : '—';
                   let cellStyle = 'bg-[#FAF8F5]/60 border-[#E6E0D6] text-[#A8A29E] cursor-not-allowed';
                   if (pkg && isFull) { cellStyle = 'border-[#DC2626] text-[#991B1B] cursor-not-allowed'; subLabel = 'تکمیل ظرفیت'; }
-                  else if (pkg && blocked) { cellStyle = 'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B] cursor-not-allowed'; subLabel = cell.status === 'blackout' ? 'مسدود' : 'اشغال'; }
+                  else if (pkg && blocked) { cellStyle = 'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B] cursor-not-allowed'; subLabel = cell.status === 'blackout' ? settings.site_content.calendar_day_blackout_label : 'اشغال'; }
                   else if (pkg && hasApplicants) { cellStyle = 'border-[#D97706] text-[#92400E] hover:border-[#B45309] cursor-pointer'; subLabel = 'در انتظار قرعه‌کشی'; }
                   else if (pkg) { cellStyle = 'bg-[#EAF5EC] border-[#8FBC98] text-[#244F35] hover:border-[#287A4B] cursor-pointer'; }
                   const hatch = isFull || cell.status === 'occupied'

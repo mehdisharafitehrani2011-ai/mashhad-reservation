@@ -2186,14 +2186,16 @@ export function AdminPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    شماره پشتیبانی
+                    شماره پشتیبانی (با ارقام فارسی)
                   </label>
                   <input
                     type="text"
-                    dir="ltr"
+                    dir="rtl"
+                    lang="fa"
+                    inputMode="tel"
                     value={settingsForm.support_phone}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, support_phone: e.target.value })
+                      setSettingsForm({ ...settingsForm, support_phone: toPersianDigits(e.target.value) })
                     }
                     placeholder="۰۵۱-۳۲۲۰۰۰۰۰"
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -3208,12 +3210,34 @@ export function AdminPanel({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">
+                      عنوان مستقل سطر سربرگ پایانی (کنار سال جاری)
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsForm.site_content.footer_heading_title}
+                      onChange={(e) => updateSiteContent('footer_heading_title', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">
                       پیشوند شماره پشتیبانی در پاورقی
                     </label>
                     <input
                       type="text"
                       value={settingsForm.site_content.footer_support_prefix}
                       onChange={(e) => updateSiteContent('footer_support_prefix', e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">
+                      نام مسئول پشتیبانی
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsForm.site_content.footer_support_name}
+                      onChange={(e) => updateSiteContent('footer_support_name', e.target.value)}
                       className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                     />
                   </div>

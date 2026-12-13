@@ -175,8 +175,10 @@ export interface SiteContent {
   rules_section_title: string;
   rules_items: RuleItem[];
 
+  footer_heading_title: string;
   footer_legal_text: string;
   footer_support_prefix: string;
+  footer_support_name: string;
 
   navbar_admin_mode_label: string;
   navbar_menu_aria_label: string;
