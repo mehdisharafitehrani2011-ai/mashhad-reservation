@@ -106,6 +106,7 @@ export const publicApi = {
     department: string;
     guests_count: number;
     companion_names: string;
+    companion_national_ids: string;
     notes: string;
     idempotency_key?: string;
   }) =>
