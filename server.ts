@@ -540,11 +540,12 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  if (settings.booking_fields.companion_national_id_required && companionNameList.length === 0) {
-    res.status(400).json({ error: 'نام و کد ملی همراهان را وارد کنید.' });
+  const expectedCompanions = Math.max(0, guestsCount - 1);
+  if (settings.booking_fields.companion_national_id_required && expectedCompanions > 0 && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
+    res.status(400).json({ error: `برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.` });
     return;
   }
-  if (companionNationalIds.length !== companionNameList.length && (settings.booking_fields.companion_national_id_required || companionNationalIds.length > 0)) {
+  if (!settings.booking_fields.companion_national_id_required && companionNationalIds.length !== companionNameList.length && companionNationalIds.length > 0) {
     res.status(400).json({ error: 'تعداد کدهای ملی همراهان باید با تعداد نام همراهان برابر باشد.' });
     return;
   }
@@ -1483,6 +1484,40 @@ app.get('/api/admin/bookings', requireAdmin, requireAnyPermission('bookings.view
   res.json({ bookings: rows });
 });
 
+app.delete('/api/admin/bookings/:id', requireAdmin, requirePermission('bookings.delete'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'شناسه رزرو نامعتبر است.' });
+    return;
+  }
+  const actor = req.adminUser!;
+  const ip = getClientIp(req);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const booking = db.prepare(`SELECT id, tracking_code, full_name, national_id, status, checkin_jalali, checkout_jalali FROM bookings WHERE id = ?`).get(id) as Record<string, any> | undefined;
+    if (!booking) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'رزرو موردنظر پیدا نشد؛ فهرست را تازه‌سازی کنید.' });
+      return;
+    }
+    db.prepare(`DELETE FROM bookings WHERE id = ?`).run(id);
+    writeAuditLog({
+      event_type: 'ADMIN_BOOKING_DELETED',
+      actor_type: 'admin',
+      actor_ref: `${actor.username} (${actor.role})`,
+      national_id_masked: maskNationalId(String(booking.national_id)),
+      ip_address: ip,
+      details: `رزرو ${booking.tracking_code} متعلق به ${booking.full_name} با وضعیت ${booking.status} و بازه ${booking.checkin_jalali} تا ${booking.checkout_jalali} به درخواست مدیر حذف شد.`,
+    });
+    db.exec('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Admin booking delete error:', err);
+    res.status(500).json({ error: 'حذف رزرو با خطا مواجه شد؛ هیچ تغییری ثبت نشد.' });
+  }
+});
+
 app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create'), (req, res) => {
   const actor = req.adminUser!;
   const ip = getClientIp(req);
@@ -1542,7 +1577,12 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
     res.status(400).json({ error: 'واحد / اداره کل را وارد کنید.' });
     return;
   }
-  if (companionNationalIds.length !== companionNameList.length && (settings.booking_fields.companion_national_id_required || companionNationalIds.length > 0)) {
+  const expectedCompanions = Math.max(0, guestsCount - 1);
+  if (settings.booking_fields.companion_national_id_required && expectedCompanions > 0 && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
+    res.status(400).json({ error: `برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.` });
+    return;
+  }
+  if (!settings.booking_fields.companion_national_id_required && companionNationalIds.length !== companionNameList.length && companionNationalIds.length > 0) {
     res.status(400).json({ error: 'برای هر همراه، دقیقاً یک کد ملی معتبر وارد کنید.' });
     return;
   }
