@@ -264,7 +264,6 @@ export interface StayPackageRecord {
   checkout_iso: string;
   nights: number;
   status: 'open' | 'closed';
-  applicant_count?: number;
   confirmed_count?: number;
   booking_count?: number;
   created_at?: string;
