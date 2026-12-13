@@ -32,7 +32,7 @@ export function RulesSection({ settings }: RulesSectionProps) {
               <p className="text-sm font-bold text-[#0E6B74] mb-1.5 tabular-nums">
                 {r.num}. {r.title}
               </p>
-              <p className="text-sm text-[#57534E] leading-relaxed">{r.desc}</p>
+              <p className="text-sm text-[#57534E] leading-relaxed whitespace-pre-line">{r.desc}</p>
             </div>
           ))}
         </div>

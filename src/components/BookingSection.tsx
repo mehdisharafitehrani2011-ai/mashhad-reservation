@@ -95,7 +95,7 @@ export function BookingSection({
   const [mobile, setMobile] = useState('');
   const [province, setProvince] = useState(provinces[0] ?? 'تهران');
   const [department, setDepartment] = useState('');
-  const [guestsCount, setGuestsCount] = useState(2);
+  const [companionsCount, setCompanionsCount] = useState(1);
   const [companionNames, setCompanionNames] = useState('');
   const [companionNationalIds, setCompanionNationalIds] = useState('');
   const [notes, setNotes] = useState('');
@@ -370,7 +370,7 @@ export function BookingSection({
     }
     const companionNamesList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
     const companionIdsList = companionNationalIds.split(/[،,;؛\n\r]+/).map((value) => normalizeNationalId(value)).filter(Boolean);
-    const expectedCompanions = Math.max(0, guestsCount - 1);
+    const expectedCompanions = companionsCount;
     if (settings.booking_fields.companion_name_required && companionNamesList.length !== expectedCompanions) {
       setFormError(`نام و نام خانوادگی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.`);
       return;
@@ -409,7 +409,7 @@ export function BookingSection({
         mobile: normalizeDigits(mobile),
         province,
         department: department.trim(),
-        guests_count: guestsCount,
+        guests_count: companionsCount + 1,
         companion_names: companionNames.trim(),
         companion_national_ids: companionNationalIds.trim(),
         notes: notes.trim(),
@@ -987,17 +987,17 @@ export function BookingSection({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                    {settings.site_content.booking_guest_count_label} ({fillSiteTemplate(settings.site_content.booking_max_guests_template, { capacity: toPersianDigits(activeVilla?.capacity ?? 6) })} {settings.site_content.booking_guest_unit}) *
+                    تعداد همراهان (به‌جز همکار اصلی؛ حداکثر {toPersianDigits(Math.max(0, (activeVilla?.capacity ?? 6) - 1))}) *
                   </label>
                   <select
-                    value={guestsCount}
-                    onChange={(e) => setGuestsCount(Number(e.target.value))}
+                    value={companionsCount}
+                    onChange={(e) => setCompanionsCount(Number(e.target.value))}
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                   >
-                    {Array.from({ length: activeVilla?.capacity ?? 6 }, (_, i) => i + 1).map(
+                    {Array.from({ length: Math.max(0, (activeVilla?.capacity ?? 6) - 1) + 1 }, (_, i) => i).map(
                       (n) => (
                         <option key={n} value={n}>
-                          {toPersianDigits(n)} {settings.site_content.booking_guest_unit}
+                          {n === 0 ? 'بدون همراه' : `${toPersianDigits(n)} همراه`}
                         </option>
                       ),
                     )}
@@ -1026,7 +1026,7 @@ export function BookingSection({
                   </label>
                   <p className="text-[11px] text-[#647067]">برای هر نفر، نام و نام خانوادگی و کد ملی در یک ردیف وارد می‌شود.</p>
                 </div>
-                {Array.from({ length: Math.max(0, guestsCount - 1) }, (_, index) => {
+                {Array.from({ length: companionsCount }, (_, index) => {
                   const names = companionNames.split(/[،,;؛\n\r]+/);
                   const ids = companionNationalIds.split(/[،,;؛\n\r]+/);
                   return (
@@ -1034,19 +1034,19 @@ export function BookingSection({
                       <div>
                         <label className="block text-xs font-semibold text-[#315D3D] mb-1">نام و نام خانوادگی همراه {toPersianDigits(index + 1)} {settings.booking_fields.companion_name_required ? '*' : ''}</label>
                         <input type="text" value={names[index] ?? ''} required={settings.booking_fields.companion_name_required}
-                          onChange={(e) => { const next = [...names]; next[index] = e.target.value; setCompanionNames(next.slice(0, guestsCount - 1).join('،')); }}
+                          onChange={(e) => { const next = [...names]; next[index] = e.target.value; setCompanionNames(next.slice(0, companionsCount).join('،')); }}
                           placeholder="نام و نام خانوادگی" className="w-full px-3 py-2 text-sm bg-white border border-[#DCE9DE] rounded-lg focus:outline-none focus:border-[#287A4B]" />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-[#315D3D] mb-1">کد ملی همراه {toPersianDigits(index + 1)} {settings.booking_fields.companion_national_id_required ? '*' : ''}</label>
                         <input type="text" inputMode="numeric" dir="ltr" value={ids[index] ?? ''} required={settings.booking_fields.companion_national_id_required}
-                          onChange={(e) => { const next = [...ids]; next[index] = normalizeNationalId(e.target.value); setCompanionNationalIds(next.slice(0, guestsCount - 1).join('،')); }}
+                          onChange={(e) => { const next = [...ids]; next[index] = normalizeNationalId(e.target.value); setCompanionNationalIds(next.slice(0, companionsCount).join('،')); }}
                           placeholder="۱۰ رقم" maxLength={10} className="w-full px-3 py-2 text-sm font-code bg-white border border-[#DCE9DE] rounded-lg focus:outline-none focus:border-[#287A4B]" />
                       </div>
                     </div>
                   );
                 })}
-                {guestsCount <= 1 && <p className="text-xs text-[#647067]">برای این رزرو همراهی انتخاب نشده است.</p>}
+                {companionsCount === 0 && <p className="text-xs text-[#647067]">برای این رزرو همراهی انتخاب نشده است.</p>}
               </div>
 
               <div>

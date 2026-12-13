@@ -1513,7 +1513,7 @@ export function AdminPanel({
                             <div key={applicant.id} className="rounded-md border border-[#E7E5E4] bg-[#FAFAF9] p-2 text-xs text-[#44403C] space-y-1">
                               <div className="font-bold text-[#1C1917]">{applicant.full_name} <span className="font-normal text-[#78716C]">({applicant.province})</span></div>
                               <div>کد پرسنلی: {applicant.personnel_code || 'ثبت نشده'} | اقامتگاه: {applicant.villa_name}</div>
-                              <div>واحد: {applicant.department || 'ثبت نشده'} | تعداد همراهان: {toPersianDigits(applicant.guests_count)}</div>
+                              <div>واحد: {applicant.department || 'ثبت نشده'} | تعداد همراهان: {toPersianDigits(Math.max(0, applicant.guests_count - 1))}</div>
                               {applicant.companion_names && <div>اسامی همراهان: {applicant.companion_names}</div>}
                               {applicant.companion_national_ids && <div>کد ملی همراهان: {applicant.companion_national_ids.split(',').map((id) => toPersianDigits(id)).join('، ')}</div>}
                               {applicant.notes && <div className="text-[#92400E]">توضیحات متقاضی: {applicant.notes}</div>}
@@ -3258,10 +3258,10 @@ export function AdminPanel({
                         { num: numStr, title: 'بند جدید مقررات', desc: 'توضیحات بند جدید...' },
                       ]);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#0E6B74] bg-[#FAF8F5] border border-[#0E6B74]/40 rounded-lg hover:bg-[#0E6B74]/10 cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#287A4B] bg-[#E4F3E7] px-4 py-2.5 text-sm font-extrabold text-[#174D2D] hover:bg-[#D5EBD9] cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>افزودن بند جدید</span>
+                    <Plus className="h-4 w-4" />
+                    <span>افزودن بند جدید به ضوابط و مقررات</span>
                   </button>
                 </div>
 
@@ -3299,7 +3299,7 @@ export function AdminPanel({
                             value={rule.num}
                             onChange={(e) => {
                               const next = [...settingsForm.site_content.rules_items];
-                              next[idx] = { ...next[idx], num: e.target.value };
+                              next[idx] = { ...next[idx], num: toPersianDigits(e.target.value) };
                               updateSiteContent('rules_items', next);
                             }}
                             className="w-16 px-2.5 py-1.5 text-xs font-bold text-center bg-white border border-[#E6E0D6] rounded-lg"
@@ -3310,7 +3310,7 @@ export function AdminPanel({
                             value={rule.title}
                             onChange={(e) => {
                               const next = [...settingsForm.site_content.rules_items];
-                              next[idx] = { ...next[idx], title: e.target.value };
+                              next[idx] = { ...next[idx], title: toPersianDigits(e.target.value) };
                               updateSiteContent('rules_items', next);
                             }}
                             className="flex-1 px-3 py-1.5 text-sm font-semibold bg-white border border-[#E6E0D6] rounded-lg"
@@ -3336,11 +3336,11 @@ export function AdminPanel({
                         value={rule.desc}
                         onChange={(e) => {
                           const next = [...settingsForm.site_content.rules_items];
-                          next[idx] = { ...next[idx], desc: e.target.value };
+                          next[idx] = { ...next[idx], desc: toPersianDigits(e.target.value) };
                           updateSiteContent('rules_items', next);
                         }}
-                        className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-[#E6E0D6] rounded-lg"
-                        placeholder="متن کامل بند مقررات"
+                        className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-[#E6E0D6] rounded-lg whitespace-pre-wrap"
+                        placeholder="متن کامل بند مقررات؛ با Enter خط جدید ایجاد کنید"
                       />
                     </div>
                   ))}
