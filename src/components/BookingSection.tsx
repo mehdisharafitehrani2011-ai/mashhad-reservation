@@ -944,7 +944,7 @@ export function BookingSection({
                     dir="ltr"
                     maxLength={13}
                     value={mobile}
-                    onChange={(e) => setMobile(normalizeDigits(e.target.value))}
+                    onChange={(e) => setMobile(e.target.value)}
                     placeholder={settings.site_content.booking_mobile_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required
