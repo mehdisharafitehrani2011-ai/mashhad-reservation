@@ -2370,6 +2370,7 @@ export function AdminPanel({
                     ['personnel_code_required', 'کد پرسنلی اجباری باشد'],
                     ['province_required', 'استان محل خدمت اجباری باشد'],
                     ['department_required', 'واحد / اداره کل اجباری باشد'],
+                    ['companion_national_id_required', 'کد ملی مستقل برای هر همراه اجباری باشد'],
                   ] as const).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-2 p-3 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] cursor-pointer">
                       <input type="checkbox" checked={settingsForm.booking_fields[key]}
