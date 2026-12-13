@@ -2266,6 +2266,37 @@ app.post('/api/admin/upload-image', requireAdmin, (req, res) => {
   res.status(201).json({ url: publicUrl });
 });
 
+app.post('/api/admin/upload-video', requireAdmin, express.raw({ type: ['video/mp4', 'video/webm'], limit: '50mb' }), (req, res) => {
+  const canUpload = Boolean(req.adminUser?.isOwner || req.adminUser?.permissions?.includes('*') || req.adminUser?.permissions?.includes('villas.update'));
+  if (!canUpload) {
+    res.status(403).json({ error: 'برای بارگذاری ویدئوی اقامتگاه مجوز مدیریت اقامتگاه‌ها لازم است.' });
+    return;
+  }
+  const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (buf.length < 16 || buf.length > 50 * 1024 * 1024) {
+    res.status(400).json({ error: 'حجم ویدئو باید کمتر از ۵۰ مگابایت باشد.' });
+    return;
+  }
+  const isMp4 = buf.subarray(4, 8).toString('ascii') === 'ftyp';
+  const isWebm = buf.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  if (!isMp4 && !isWebm) {
+    res.status(400).json({ error: 'ساختار فایل ویدئویی معتبر نیست؛ فقط MP4 یا WebM مجاز است.' });
+    return;
+  }
+  const ext = isMp4 ? 'mp4' : 'webm';
+  const fileName = `villa-${crypto.randomUUID()}.${ext}`;
+  const targetPath = path.resolve(UPLOADS_DIR, fileName);
+  if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+    res.status(400).json({ error: 'مسیر ذخیره‌سازی نامعتبر است.' });
+    return;
+  }
+  fs.writeFileSync(targetPath, buf);
+  const publicUrl = `/uploads/${fileName}`;
+  const actor = req.adminUser!;
+  writeAuditLog({ event_type: 'ADMIN_VILLA_VIDEO_UPLOADED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, ip_address: getClientIp(req), details: `ویدئوی اقامتگاه بارگذاری شد (${publicUrl}).` });
+  res.status(201).json({ url: publicUrl });
+});
+
 // Quota exceptions management with mandatory reason & audit history
 app.get('/api/admin/exceptions', requireAdmin, requireAnyPermission('exceptions.view', 'exceptions.update'), (req, res) => {
   const year = req.query.year ? Number(req.query.year) : null;
@@ -2949,6 +2980,7 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
   const subtitle = String(req.body?.subtitle ?? '').trim().slice(0, 200);
   const address = String(req.body?.address ?? '').trim().slice(0, 300);
   const distanceToHaram = String(req.body?.distance_to_haram ?? '').trim().slice(0, 100);
+  const videoUrl = isSafeAssetUrl(req.body?.video_url) ? String(req.body.video_url).trim() : '';
   const locationUrl = isSafeAssetUrl(req.body?.location_url) ? String(req.body.location_url).trim() : '';
   const latitude = req.body?.latitude === '' || req.body?.latitude === null || req.body?.latitude === undefined ? null : Number(req.body.latitude);
   const longitude = req.body?.longitude === '' || req.body?.longitude === null || req.body?.longitude === undefined ? null : Number(req.body.longitude);
@@ -3005,8 +3037,8 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
     .prepare(
       `INSERT INTO villas (
         slug, name, subtitle, address, distance_to_haram, location_url, latitude, longitude,
-        capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, video_url, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     )
     .run(
       slug,
@@ -3023,6 +3055,7 @@ app.post('/api/admin/villas', requireAdmin, requirePermission('villas.update'), 
       JSON.stringify(amenities),
       defaultImg,
       JSON.stringify(defaultGallery),
+      videoUrl,
     );
 
   writeAuditLog({
@@ -3058,6 +3091,9 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
   const distanceToHaram = String(req.body?.distance_to_haram ?? existing.distance_to_haram)
     .trim()
     .slice(0, 100);
+  const videoUrl = req.body?.video_url !== undefined
+    ? (isSafeAssetUrl(req.body.video_url) ? String(req.body.video_url).trim() : '')
+    : String(existing.video_url ?? '');
   const locationUrl = req.body?.location_url !== undefined
     ? (isSafeAssetUrl(req.body.location_url) ? String(req.body.location_url).trim() : '')
     : String(existing.location_url ?? '');
@@ -3112,7 +3148,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
     `UPDATE villas
      SET name = ?, subtitle = ?, address = ?, distance_to_haram = ?, location_url = ?, latitude = ?, longitude = ?,
          capacity = ?, bedrooms = ?, area_sqm = ?, amenities_json = ?,
-         image_url = ?, gallery_json = ?, is_active = ?
+         image_url = ?, gallery_json = ?, video_url = ?, is_active = ?
      WHERE id = ?`,
   ).run(
     name,
@@ -3128,6 +3164,7 @@ app.put('/api/admin/villas/:id', requireAdmin, requirePermission('villas.update'
     amenitiesJson,
     imageUrl,
     galleryJson,
+    videoUrl,
     isActive,
     id,
   );
