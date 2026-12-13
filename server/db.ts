@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     personnel_code_required: true,
     province_required: true,
     department_required: false,
+    companion_national_id_required: false,
   },
 };
 
@@ -186,6 +187,11 @@ export function initDatabase(): void {
     } finally {
       db.exec(`PRAGMA foreign_keys = ON;`);
     }
+  }
+
+  const bookingColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
+  if (!bookingColumns.some((column) => column.name === 'companion_national_ids')) {
+    db.exec(`ALTER TABLE bookings ADD COLUMN companion_national_ids TEXT NOT NULL DEFAULT ''`);
   }
 
   db.exec(`
