@@ -381,6 +381,7 @@ export function createAdminApi(token: string | null) {
       amenities: string[];
       image_url?: string;
       gallery?: string[];
+      video_url?: string;
     }) =>
       requestJson<{ id: number }>('/api/admin/villas', {
         method: 'POST',
@@ -403,6 +404,7 @@ export function createAdminApi(token: string | null) {
         amenities: string[];
         image_url: string;
         gallery: string[];
+        video_url: string;
         is_active: boolean;
       }>,
     ) =>
@@ -411,6 +413,12 @@ export function createAdminApi(token: string | null) {
         headers: authHeader,
         body: JSON.stringify(payload),
       }),
+    uploadVideo: async (file: File): Promise<{ url: string }> => {
+      const res = await fetch(appPath('/api/admin/upload-video'), { method: 'POST', headers: { ...authHeader, 'Content-Type': file.type }, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'خطا در بارگذاری ویدئو');
+      return data as { url: string };
+    },
     uploadImage: async (file: File, scope: 'content' | 'villa' = 'content'): Promise<{ url: string }> => {
       const dataBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
