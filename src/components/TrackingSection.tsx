@@ -265,13 +265,13 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                       <div>
                         <span>{settings.site_content.tracking_checkin_label} </span>
                         <strong className="text-[#1C1917] tabular-nums">
-                          {formatJalaliReadable(b.checkin_jalali, true)} ({b.checkin_time})
+                          {formatJalaliReadable(b.checkin_jalali, true)} ({toPersianDigits(b.checkin_time)})
                         </strong>
                       </div>
                       <div>
                         <span>{settings.site_content.tracking_checkout_label} </span>
                         <strong className="text-[#1C1917] tabular-nums">
-                          {formatJalaliReadable(b.checkout_jalali, true)} ({b.checkout_time})
+                          {formatJalaliReadable(b.checkout_jalali, true)} ({toPersianDigits(b.checkout_time)})
                         </strong>
                       </div>
                       <div>

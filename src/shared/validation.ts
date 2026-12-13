@@ -37,11 +37,12 @@ export function normalizeDigits(input: string): string {
   return input
     .replace(/[۰-۹]/g, (ch) => String(ch.charCodeAt(0) - 1776))
     .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 1632))
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 65248))
     .trim();
 }
 
 export function normalizeNationalId(input: string): string {
-  return normalizeDigits(input).replace(/[\s\-_]/g, '');
+  return normalizeDigits(input).replace(/[\s\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\-_]/g, '');
 }
 
 export function isValidIranianNationalId(raw: string): boolean {
