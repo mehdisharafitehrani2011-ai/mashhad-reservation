@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Lock, Plus, Trash2, Unlock } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Lock, Pencil, Plus, Save, Trash2, Unlock, X } from 'lucide-react';
 import { createAdminApi } from '../lib/api.ts';
 import { normalizeDigits } from '../shared/validation.ts';
 import { JalaliDatePicker } from './JalaliDatePicker.tsx';
@@ -32,6 +32,10 @@ export function StayPackageManager({ token, year, refreshSignal }: StayPackageMa
   const [seriesCount, setSeriesCount] = useState(10);
   const [calendarMonth, setCalendarMonth] = useState(1);
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  const [editingPackage, setEditingPackage] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCheckin, setEditCheckin] = useState('');
+  const [editCheckout, setEditCheckout] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +120,33 @@ export function StayPackageManager({ token, year, refreshSignal }: StayPackageMa
       await refresh();
     } catch (err: any) {
       setError(err?.message || 'خطا در تغییر وضعیت بسته');
+    } finally { setBusy(false); }
+  }
+
+  function startEditPackage(item: StayPackageRecord) {
+    setEditTitle(item.title);
+    setEditCheckin(item.checkin_jalali);
+    setEditCheckout(item.checkout_jalali);
+    setEditingPackage(true);
+    setError(null);
+    setMessage(null);
+  }
+
+  async function savePackageEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedPackage) return;
+    setBusy(true); setError(null); setMessage(null);
+    try {
+      await api.updateStayPackage(selectedPackage.id, {
+        title: editTitle.trim(),
+        checkin_jalali: editCheckin,
+        checkout_jalali: editCheckout,
+      });
+      setEditingPackage(false);
+      setMessage('تغییرات بسته با موفقیت ذخیره شد.');
+      await refresh();
+    } catch (err: any) {
+      setError(err?.message || 'خطا در ویرایش بسته');
     } finally { setBusy(false); }
   }
 
@@ -225,9 +256,22 @@ export function StayPackageManager({ token, year, refreshSignal }: StayPackageMa
           </div>
           <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${selectedPackage.status === 'open' ? 'bg-green-100 text-green-800' : 'bg-stone-100 text-stone-600'}`}>{selectedPackage.status === 'open' ? 'ثبت‌نام باز' : 'بسته'}</span>
         </div>
+        {editingPackage && <form onSubmit={savePackageEdit} className="grid grid-cols-1 gap-3 rounded-lg border border-[#DCE9DE] bg-[#F8FBF7] p-3 sm:grid-cols-4">
+          <label className="text-xs font-semibold text-[#475569] sm:col-span-2">عنوان بسته
+            <input required maxLength={100} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm" />
+          </label>
+          <JalaliDatePicker label="تاریخ ورود (شمسی)" value={editCheckin} onChange={setEditCheckin} />
+          <JalaliDatePicker label="تاریخ خروج (شمسی)" value={editCheckout} onChange={setEditCheckout} />
+          <div className="sm:col-span-4 flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={busy} onClick={() => setEditingPackage(false)} className="inline-flex items-center gap-1 rounded-lg border border-[#DCE9DE] px-3 py-2 text-xs text-[#647067]"><X className="h-3.5 w-3.5" /> انصراف</button>
+            <button type="submit" disabled={busy || !editTitle.trim()} className="inline-flex items-center gap-1 rounded-lg bg-[#287A4B] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Save className="h-3.5 w-3.5" /> ذخیره تغییرات</button>
+          </div>
+          {(selectedPackage.booking_count ?? 0) > 0 && <p className="sm:col-span-4 text-[11px] text-amber-700">این بسته سابقه رزرو دارد؛ ویرایش تاریخ‌ها به دلیل حفظ سوابق مجاز نیست. برای اصلاح فقط عنوان، تاریخ‌ها را بدون تغییر نگه دارید.</p>}
+        </form>}
         <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy || editingPackage} onClick={() => startEditPackage(selectedPackage)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFE2D2] px-3 py-2 text-xs font-semibold text-[#315D3D] hover:bg-[#F4F8F3] disabled:opacity-50"><Pencil className="h-3.5 w-3.5" /> ویرایش</button>
           <button type="button" disabled={busy} onClick={() => changeStatus(selectedPackage)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#CFE2D2] px-3 py-2 text-xs font-semibold text-[#315D3D] hover:bg-[#F4F8F3] disabled:opacity-50">{selectedPackage.status === 'open' ? <><Lock className="h-3.5 w-3.5" /> بستن ثبت‌نام</> : <><Unlock className="h-3.5 w-3.5" /> بازگشایی</>}</button>
-          <button type="button" disabled={busy || (selectedPackage.booking_count ?? 0) > 0} onClick={() => deletePackage(selectedPackage)} title="حذف فقط در صورت نداشتن سابقه درخواست یا رزرو" className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
+          <button type="button" disabled={busy || editingPackage || (selectedPackage.booking_count ?? 0) > 0} onClick={() => deletePackage(selectedPackage)} title="حذف فقط در صورت نداشتن سابقه درخواست یا رزرو" className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /> حذف</button>
           <button type="button" onClick={() => setSelectedPackageId(null)} className="rounded-lg px-3 py-2 text-xs text-[#647067] hover:bg-[#F8FBF7]">بستن جزئیات</button>
         </div>
       </div>}
