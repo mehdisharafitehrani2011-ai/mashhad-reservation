@@ -2447,7 +2447,6 @@ app.put(
 
     if (Array.isArray(incoming.rules_items)) {
       const cleanedRules = incoming.rules_items
-        .slice(0, 100)
         .map((r: any, idx: number) => ({
           num: String(r?.num ?? toPersianDigits(String(idx + 1).padStart(2, '0'))).trim().slice(0, 10),
           title: String(r?.title ?? '').trim().slice(0, 160),
