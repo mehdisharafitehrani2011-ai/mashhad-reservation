@@ -286,6 +286,7 @@ export interface Villa {
   amenities: string[];
   image_url: string;
   gallery: string[];
+  video_url: string;
   is_active: boolean;
   created_at: string;
 }
