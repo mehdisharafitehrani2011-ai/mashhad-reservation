@@ -421,14 +421,31 @@ export function BookingSection({
 
   function handleDayClick(cell: { jd: number; iso: string; status: string }) {
     setCalendarFeedback(null);
-    const check = canBookSpanFrom(cell.iso, nights);
+    const pkg = stayPackages.find((item) => cell.iso >= item.checkin_iso && cell.iso < item.checkout_iso);
+    if (!pkg) {
+      setSelectedPackageId(null);
+      setSelectedCheckinIso(null);
+      setCalendarFeedback('برای این تاریخ نوبت اقامت تعریف نشده است.');
+      return;
+    }
+    if ((pkg.confirmed_count ?? 0) > 0) {
+      setSelectedPackageId(null);
+      setSelectedCheckinIso(null);
+      setCalendarFeedback('ظرفیت این نوبت تکمیل شده و امکان ثبت درخواست جدید وجود ندارد.');
+      return;
+    }
+    const check = canBookSpanFrom(pkg.checkin_iso, pkg.nights);
     if (!check.ok) {
+      setSelectedPackageId(null);
       setSelectedCheckinIso(null);
       setCalendarFeedback(check.reason || settings.site_content.booking_error_generic);
       return;
     }
-    setSelectedCheckinIso(cell.iso);
+    setSelectedPackageId(pkg.id);
+    setSelectedCheckinIso(pkg.checkin_iso);
+    setNights(pkg.nights);
     setEligibilityState(null);
+    setFormError(null);
     setIdempotencyKey(generateAttemptKey());
   }
 
@@ -661,42 +678,13 @@ export function BookingSection({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Predefined stay packages: colleagues cannot choose arbitrary dates. */}
             <div className="lg:col-span-7 bg-white/95 border border-[#DCE9DE] rounded-2xl p-5 sm:p-6 shadow-[0_16px_45px_rgba(27,74,43,0.08)]">
-              <div className="mb-4">
-                <h3 className="text-base font-bold text-[#1C1917]">انتخاب نوبت اقامت</h3>
-                <p className="mt-1 text-xs leading-6 text-[#647067]">تاریخ‌ها و مدت اقامت از پیش توسط مدیریت تعیین شده‌اند. لطفاً یکی از بسته‌های فعال را انتخاب کنید.</p>
+              <div className="mb-3">
+                <h3 className="text-base font-bold text-[#1C1917]">تقویم نوبت‌های اقامت</h3>
+                <p className="mt-1 text-xs leading-6 text-[#647067]">نوبت‌های تعریف‌شده توسط مدیریت روی تقویم مشخص هستند. برای انتخاب، روی یکی از روزهای رنگی نوبت کلیک کنید.</p>
+                {loadingPackages && <p className="mt-2 text-xs text-[#647067]">در حال دریافت نوبت‌های اقامت...</p>}
+                {!loadingPackages && stayPackages.length === 0 && <p className="mt-2 rounded-lg border border-dashed border-[#BFD9C4] bg-[#F8FBF7] p-3 text-xs text-[#647067]">برای این سال هنوز نوبت اقامت فعالی تعریف نشده است.</p>}
               </div>
-              {loadingPackages ? (
-                <p className="rounded-lg bg-[#F4F8F3] p-4 text-sm text-[#647067]">در حال دریافت نوبت‌های اقامت...</p>
-              ) : stayPackages.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#BFD9C4] bg-[#F8FBF7] p-6 text-center">
-                  <CalendarIcon className="mx-auto mb-2 h-8 w-8 text-[#7B9C80]" />
-                  <p className="text-sm font-bold text-[#315D3D]">در حال حاضر نوبت اقامت فعالی برای این سال تعریف نشده است.</p>
-                  <p className="mt-1 text-xs text-[#647067]">پس از برنامه‌ریزی و باز کردن نوبت‌ها توسط مدیریت، فهرست در همین بخش نمایش داده می‌شود.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {stayPackages.map((pkg) => (
-                    <button key={pkg.id} type="button" onClick={() => {
-                      setSelectedPackageId(pkg.id);
-                      setSelectedCheckinIso(pkg.checkin_iso);
-                      setNights(pkg.nights);
-                      setEligibilityState(null);
-                      setFormError(null);
-                      setIdempotencyKey(generateAttemptKey());
-                    }} className={`rounded-xl border p-4 text-right transition-all cursor-pointer ${selectedPackageId === pkg.id ? 'border-[#287A4B] bg-[#EAF5EC] ring-2 ring-[#287A4B]/15 shadow-sm' : 'border-[#DCE9DE] bg-white hover:border-[#8FBC98] hover:bg-[#F8FBF7]'}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#244F35]">{pkg.title}</span>
-                        <span className="rounded-full bg-[#EAF5EC] px-2 py-1 text-[11px] font-bold text-[#287A4B]">{toPersianDigits(pkg.nights)} شب</span>
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-[#1C1917]">{formatJalaliReadable(pkg.checkin_jalali, true)} تا {formatJalaliReadable(pkg.checkout_jalali, true)}</p>
-                      <p className="mt-1 text-[11px] text-[#647067]">{toPersianDigits(pkg.nights + 1)} روز اقامت</p>
-                      {selectedPackageId === pkg.id && <p className="mt-3 text-xs font-bold text-[#287A4B]">این نوبت انتخاب شده است</p>}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {selectedPackage && <div className="mt-4 rounded-lg border border-[#BFD9C4] bg-[#F4F8F3] p-3 text-xs leading-6 text-[#315D3D]">نوبت انتخاب‌شده: <strong>{selectedPackage.title}</strong> · {formatJalaliReadable(selectedPackage.checkin_jalali, true)} تا {formatJalaliReadable(selectedPackage.checkout_jalali, true)} · {toPersianDigits(selectedPackage.nights)} شب</div>}
-              <div className="hidden">
+              <div>
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mb-5">
                 {JALALI_MONTH_NAMES.map((mName, idx) => {
                   const mNum = idx + 1;
@@ -759,73 +747,49 @@ export function BookingSection({
                 ))}
               </div>
 
-              {/* Days Grid */}
+              {/* Days Grid: only manager-defined packages are selectable. */}
               <div className="grid grid-cols-7 gap-1.5">
                 {monthDays.map((cell, idx) => {
-                  if (!cell) {
-                    return <div key={`empty-${idx}`} className="h-12 sm:h-14" />;
-                  }
-
-                  const isCheckin = selectedCheckinIso === cell.iso;
-                  const isCheckout = selectedCheckoutIso === cell.iso;
-                  const isInStayRange =
-                    selectedCheckinIso &&
-                    selectedCheckoutIso &&
-                    cell.iso > selectedCheckinIso &&
-                    cell.iso < selectedCheckoutIso;
-
+                  if (!cell) return <div key={`empty-${idx}`} className="h-12 sm:h-14" />;
+                  const pkg = stayPackages.find((item) => cell.iso >= item.checkin_iso && cell.iso < item.checkout_iso);
+                  const isSelected = Boolean(pkg && pkg.id === selectedPackageId);
                   const isToday = cell.iso === today.iso;
-
-                  let cellStyle =
-                    'bg-[#FAF8F5] border-[#E6E0D6] text-[#1C1917] hover:border-[#287A4B] hover:bg-[#287A4B]/5 cursor-pointer';
-                  let subLabel = settings.site_content.calendar_day_available_label;
-
-                  if (cell.status === 'past' || cell.status === 'beyond') {
-                    cellStyle =
-                      'bg-[#FAF8F5]/50 border-transparent text-[#A8A29E] cursor-not-allowed';
-                    subLabel = '—';
-                  } else if (cell.status === 'blackout') {
-                    cellStyle =
-                      'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B] cursor-not-allowed';
-                    subLabel = settings.site_content.calendar_day_blackout_label;
-                  } else if (cell.status === 'occupied') {
-                    cellStyle =
-                      'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B] cursor-not-allowed';
-                    subLabel = settings.site_content.calendar_day_occupied_label;
+                  const isFull = Boolean(pkg && (pkg.confirmed_count ?? 0) > 0);
+                  const hasApplicants = Boolean(pkg && (pkg.applicant_count ?? 0) > 0);
+                  const blockedByCalendar = cell.status === 'past' || cell.status === 'beyond' || cell.status === 'blackout' || cell.status === 'occupied';
+                  const disabled = !pkg || isFull || blockedByCalendar;
+                  let subLabel = pkg ? (pkg.checkin_iso === cell.iso ? 'ورود' : 'اقامت') : '—';
+                  let cellStyle = 'bg-[#FAF8F5]/60 border-[#E6E0D6] text-[#A8A29E] cursor-not-allowed';
+                  if (pkg && isFull) {
+                    cellStyle = 'border-[#DC2626] text-[#991B1B] cursor-not-allowed';
+                    subLabel = 'تکمیل ظرفیت';
+                  } else if (pkg && blockedByCalendar) {
+                    cellStyle = 'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B] cursor-not-allowed';
+                    subLabel = cell.status === 'blackout' ? 'مسدود' : 'اشغال';
+                  } else if (pkg && hasApplicants) {
+                    cellStyle = 'border-[#D97706] text-[#92400E] hover:border-[#B45309] cursor-pointer';
+                    subLabel = 'در انتظار قرعه‌کشی';
+                  } else if (pkg) {
+                    cellStyle = 'bg-[#EAF5EC] border-[#8FBC98] text-[#244F35] hover:border-[#287A4B] cursor-pointer';
                   }
-
-                  if (isCheckin) {
-                    cellStyle =
-                      'bg-[#287A4B] border-[#287A4B] text-white cursor-pointer';
-                    subLabel = settings.site_content.calendar_day_checkin_label;
-                  } else if (isInStayRange) {
-                    cellStyle =
-                      'bg-[#287A4B]/15 border-[#287A4B]/40 text-[#1D6039] cursor-pointer';
-                    subLabel = settings.site_content.calendar_day_stay_label;
-                  } else if (isCheckout) {
-                    cellStyle =
-                      'bg-[#C59B27]/20 border-[#B8860B] text-[#1C1917] cursor-pointer';
-                    subLabel = settings.site_content.calendar_day_checkout_label;
-                  }
-
+                  const hatch = isFull || cell.status === 'occupied'
+                    ? { backgroundImage: 'repeating-linear-gradient(135deg, rgba(185,28,28,.28) 0px, rgba(185,28,28,.28) 4px, rgba(254,226,226,.7) 4px, rgba(254,226,226,.7) 8px)' }
+                    : hasApplicants
+                      ? { backgroundImage: 'repeating-linear-gradient(135deg, rgba(217,119,6,.2) 0px, rgba(217,119,6,.2) 4px, rgba(255,251,235,.8) 4px, rgba(255,251,235,.8) 8px)' }
+                      : undefined;
                   return (
                     <button
                       key={cell.iso}
                       type="button"
-                      disabled={cell.status === 'past' || cell.status === 'beyond'}
+                      disabled={disabled}
                       onClick={() => handleDayClick(cell)}
-                      style={cell.status === 'occupied' ? { backgroundImage: 'repeating-linear-gradient(135deg, rgba(185,28,28,.18) 0px, rgba(185,28,28,.18) 5px, transparent 5px, transparent 10px)' } : undefined}
-                      className={`h-12 sm:h-14 rounded-lg border flex flex-col items-center justify-center transition-colors relative ${cellStyle}`}
+                      style={hatch}
+                      title={pkg ? `${pkg.title} · ${formatJalaliReadable(pkg.checkin_jalali, true)} تا ${formatJalaliReadable(pkg.checkout_jalali, true)}` : undefined}
+                      className={`h-12 sm:h-14 rounded-lg border flex flex-col items-center justify-center transition-colors relative ${cellStyle} ${isSelected ? 'ring-2 ring-[#287A4B] ring-offset-1' : ''}`}
                     >
-                      <span className="text-sm font-bold tabular-nums leading-none">
-                        {toPersianDigits(cell.jd)}
-                      </span>
-                      <span className="text-[10px] mt-1 leading-none opacity-85">
-                        {subLabel}
-                      </span>
-                      {isToday && !isCheckin && (
-                        <span className="sr-only">{settings.site_content.booking_calendar_today_label}</span>
-                      )}
+                      <span className="text-sm font-bold tabular-nums leading-none">{toPersianDigits(cell.jd)}</span>
+                      <span className="text-[9px] mt-1 leading-none opacity-90">{subLabel}</span>
+                      {isToday && <span className="sr-only">{settings.site_content.booking_calendar_today_label}</span>}
                     </button>
                   );
                 })}
