@@ -1933,8 +1933,8 @@ export function AdminPanel({
                   <input
                     type="tel"
                     dir="ltr"
-                    value={newEmp.mobile}
-                    onChange={(e) => setNewEmp({ ...newEmp, mobile: e.target.value })}
+                    value={toPersianDigits(newEmp.mobile)}
+                    onChange={(e) => setNewEmp({ ...newEmp, mobile: normalizeDigits(e.target.value) })}
                     placeholder="شماره همراه"
                     className="px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
