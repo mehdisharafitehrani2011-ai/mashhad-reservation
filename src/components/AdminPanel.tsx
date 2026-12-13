@@ -200,6 +200,10 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
+  const [adminBookingPackages, setAdminBookingPackages] = useState<Array<{ id: number; title: string; checkin_jalali: string; checkout_jalali: string; status: 'open' | 'closed' }>>([]);
+  const [creatingAdminBooking, setCreatingAdminBooking] = useState(false);
+  const [adminBookingMsg, setAdminBookingMsg] = useState<string | null>(null);
+  const [newAdminBooking, setNewAdminBooking] = useState({ villa_id: 0, package_id: 0, full_name: '', national_id: '', personnel_code: '', mobile: '', province: provinces[0] ?? '', department: '', guests_count: 1, companion_names: '', companion_national_ids: '', notes: '' });
   const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; companion_national_ids: string; notes: string; villa_name: string }> }>>([]);
   const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
   const [lotterySelectionModes, setLotterySelectionModes] = useState<Record<string, 'random' | 'manual'>>({});
@@ -412,7 +416,7 @@ export function AdminPanel({
         const data = await api.overview(selectedYear);
         setStats(data);
       } else if (activeTab === 'bookings') {
-        const [bRes, vRes, lRes] = await Promise.all([
+        const [bRes, vRes, lRes, pRes] = await Promise.all([
           api.listBookings({
             year: selectedYear,
             status: bookingStatusFilter,
@@ -424,9 +428,11 @@ export function AdminPanel({
             ? api.listVillas()
             : Promise.resolve({ villas: [] as Villa[] }),
           api.listDateLotteries(selectedYear),
+          hasPermission('bookings.create') ? api.listStayPackages(selectedYear) : Promise.resolve({ packages: [] }),
         ]);
         setBookings(bRes.bookings);
         setVillas(vRes.villas);
+        setAdminBookingPackages(pRes.packages.filter((item) => item.status === 'open'));
         setLotteryDates(lRes.dates);
         setLotteryWinnerSelections((previous) => Object.fromEntries(
           lRes.dates.map((item) => [
