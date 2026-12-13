@@ -409,6 +409,17 @@ export function getSettings(): SystemSettings {
       const parsed = JSON.parse(row.value_json);
       if (row.key === 'site_content' && parsed && typeof parsed === 'object') {
         const savedContent = { ...(parsed as Partial<SiteContent>) };
+        // Preserve an administrator's existing organization heading when introducing
+        // the independently editable footer heading for the first time.
+        if (typeof savedContent.footer_heading_title !== 'string') {
+          savedContent.footer_heading_title =
+            typeof savedContent.organization_header_title === 'string'
+              ? savedContent.organization_header_title
+              : DEFAULT_SITE_CONTENT.organization_header_title;
+        }
+        if (typeof savedContent.footer_support_name !== 'string') {
+          savedContent.footer_support_name = DEFAULT_SITE_CONTENT.footer_support_name;
+        }
         const legacyTextDefaults: Partial<Record<keyof SiteContent, string>> = {
           brand_title: 'اقامتگاه رضوی مشهد',
           hero_title: 'رزرو سراسری اقامتگاه همکاران در جوار حرم مطهر رضوی',
