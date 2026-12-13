@@ -1591,6 +1591,10 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
     res.status(400).json({ error: 'برای هر همراه، دقیقاً یک کد ملی معتبر وارد کنید.' });
     return;
   }
+  if (hasDuplicateNationalIds(companionNationalIds, nationalId)) {
+    res.status(400).json({ error: 'کد ملی همراهان تکراری است یا با کد ملی متقاضی یکسان است.' });
+    return;
+  }
   if (companionNationalIds.some((id) => !isValidIranianNationalId(id))) {
     res.status(400).json({ error: 'یکی از کدهای ملی همراهان معتبر نیست.' });
     return;
