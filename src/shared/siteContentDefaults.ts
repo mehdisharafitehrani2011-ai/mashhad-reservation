@@ -138,9 +138,11 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     },
   ],
 
+  footer_heading_title: 'سازمان امور عشایر ایران',
   footer_legal_text:
     'مدیریت راهبری و پشتیبانی این سامانه متعلق به دفتر فناوری اطلاعات، ارتباطات و تحول اداری سازمان امور عشایر ایران می‌باشد.',
   footer_support_prefix: 'پشتیبانی سراسری همکاران:',
+  footer_support_name: '',
 
   navbar_admin_mode_label: 'پنل مدیریت و راهبری سامانه',
   navbar_menu_aria_label: 'منوی ناوبری',
