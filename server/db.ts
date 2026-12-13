@@ -324,7 +324,7 @@ export function initDatabase(): void {
   if (!villaColumns.some((column) => column.name === 'longitude')) {
     db.exec(`ALTER TABLE villas ADD COLUMN longitude REAL`);
   }
-  const bookingColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
+  const companionColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
   if (!bookingColumns.some((column) => column.name === 'package_id')) {
     db.exec(`ALTER TABLE bookings ADD COLUMN package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL`);
   }
