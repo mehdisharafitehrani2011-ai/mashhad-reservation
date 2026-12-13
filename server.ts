@@ -356,7 +356,7 @@ app.post('/api/bookings/check-eligibility', lookupLimiter, (req, res) => {
   const year = Number(req.body?.jalali_year || getTodayTehranJalali().jy);
 
   if (!isValidIranianNationalId(nationalId)) {
-    res.status(400).json({ eligible: false, error: 'کد ملی وارد شده معتبر نیست.' });
+    res.status(400).json({ eligible: false, error: 'کد ملی باید دقیقاً ۱۰ رقم باشد.' });
     return;
   }
 
@@ -568,7 +568,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
       ip_address: ip,
       details: 'تلاش با کد ملی نامعتبر رد شد.',
     });
-    res.status(400).json({ error: 'کد ملی وارد شده معتبر نیست (الگوریتم ۱۰ رقمی صحیح نمی‌باشد).' });
+    res.status(400).json({ error: 'کد ملی باید دقیقاً ۱۰ رقم باشد.' });
     return;
   }
 
@@ -923,7 +923,7 @@ app.post('/api/bookings/lookup', lookupLimiter, (req, res) => {
   const mobile = normalizeMobile(String(req.body?.mobile ?? ''));
 
   if (!isValidIranianNationalId(nationalId)) {
-    res.status(400).json({ error: 'کد ملی وارد شده معتبر نیست.' });
+    res.status(400).json({ error: 'کد ملی باید دقیقاً ۱۰ رقم باشد.' });
     return;
   }
 
@@ -1559,7 +1559,7 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
     return;
   }
   if (!isValidIranianNationalId(nationalId)) {
-    res.status(400).json({ error: 'کد ملی همکار معتبر نیست.' });
+    res.status(400).json({ error: 'کد ملی باید دقیقاً ۱۰ رقم باشد.' });
     return;
   }
   if ((settings.booking_fields.personnel_code_required || settings.enforce_whitelist) && personnelCode.length < 2) {
@@ -2569,7 +2569,7 @@ app.post(
     const reason = String(req.body?.reason ?? '').trim().slice(0, 300);
 
     if (!isValidIranianNationalId(nationalId)) {
-      res.status(400).json({ error: 'کد ملی واردشده معتبر نیست.' });
+      res.status(400).json({ error: 'کد ملی باید دقیقاً ۱۰ رقم باشد.' });
       return;
     }
     if (!Number.isInteger(jalaliYear) || jalaliYear < 1400 || jalaliYear > 1450) {
@@ -2952,7 +2952,7 @@ app.post('/api/admin/employees', requireAdmin, requirePermission('employees.upda
   const blockReason = String(req.body?.block_reason ?? '').trim().slice(0, 200);
 
   if (!isValidIranianNationalId(nationalId)) {
-    res.status(400).json({ error: 'کد ملی معتبر نیست.' });
+    res.status(400).json({ error: 'کد ملی باید دقیقاً ۱۰ رقم باشد.' });
     return;
   }
   if (!personnelCode || !fullName) {
@@ -3100,7 +3100,7 @@ app.post('/api/admin/employees/bulk', requireAdmin, requirePermission('employees
         errors.push({
           row: rowNum,
           national_id: nationalId || 'خالی',
-          reason: 'کد ملی نامعتبر است (۱۰ رقم با رقم کنترلی صحیح لازم است).',
+          reason: 'کد ملی باید دقیقاً ۱۰ رقم باشد.',
         });
         skipped += 1;
         continue;
