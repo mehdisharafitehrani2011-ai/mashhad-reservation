@@ -250,6 +250,7 @@ export function createAdminApi(token: string | null) {
             department: string;
             guests_count: number;
             companion_names: string;
+            companion_national_ids: string;
             notes: string;
             villa_name: string;
           }>;
