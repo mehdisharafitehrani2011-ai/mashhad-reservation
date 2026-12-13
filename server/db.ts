@@ -369,9 +369,15 @@ export function initDatabase(): void {
     insertSettingStmt.run(k, JSON.stringify(v));
   }
 
-  // Apply the requested seven-person limit to the original default Mashhad villa only
-  // when it still has the untouched legacy default capacity of six.
-  db.prepare(`UPDATE villas SET capacity = 7 WHERE slug = 'mashhad-firoozeh-villa' AND capacity = 6`).run();
+  // One-time migration: update only the original villa's untouched legacy default.
+  // The marker prevents a manager's later capacity choice from being overwritten on restart.
+  const capacityMigration = db
+    .prepare(`SELECT value_json FROM settings WHERE key = 'migration_default_villa_capacity_7'`)
+    .get() as { value_json: string } | undefined;
+  if (!capacityMigration) {
+    db.prepare(`UPDATE villas SET capacity = 7 WHERE slug = 'mashhad-firoozeh-villa' AND capacity = 6`).run();
+    insertSettingStmt.run('migration_default_villa_capacity_7', JSON.stringify(true));
+  }
 
   const villaCountRow = db.prepare(`SELECT COUNT(*) AS cnt FROM villas`).get() as { cnt: number };
   if (villaCountRow.cnt === 0) {
