@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     personnel_code_required: true,
     province_required: true,
     department_required: false,
+    companion_name_required: false,
     companion_national_id_required: false,
   },
 };
@@ -82,7 +83,7 @@ export function initDatabase(): void {
       location_url TEXT NOT NULL DEFAULT '',
       latitude REAL,
       longitude REAL,
-      capacity INTEGER NOT NULL DEFAULT 6,
+      capacity INTEGER NOT NULL DEFAULT 7,
       bedrooms INTEGER NOT NULL DEFAULT 2,
       area_sqm INTEGER NOT NULL DEFAULT 165,
       amenities_json TEXT NOT NULL DEFAULT '[]',
