@@ -393,7 +393,7 @@ export function AdminPanel({
     if (!adminUser) return;
     const available: Array<[AdminTab, string[]]> = [
       ['overview', ['overview.view']],
-      ['bookings', ['bookings.view', 'bookings.update']],
+      ['bookings', ['bookings.view', 'bookings.update', 'bookings.create']],
       ['employees', ['employees.view', 'employees.update']],
       ['exceptions', ['exceptions.view', 'exceptions.update']],
       ['cms', ['content.view', 'content.update']],
@@ -836,6 +836,27 @@ export function AdminPanel({
       await onGlobalDataRefresh();
     } catch (err: any) {
       setActionError(err?.message || 'خطا در ویرایش اقامتگاه');
+    }
+  }
+
+  async function handleCreateAdminBooking(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newAdminBooking.villa_id || !newAdminBooking.package_id) {
+      setActionError('اقامتگاه و بسته اقامتی را انتخاب کنید.');
+      return;
+    }
+    setCreatingAdminBooking(true);
+    setActionError(null);
+    setAdminBookingMsg(null);
+    try {
+      const result = await api.createAdminBooking(newAdminBooking);
+      setAdminBookingMsg('درخواست رزرو با کد رهگیری ' + result.booking.tracking_code + ' ثبت شد و برای تعیین تکلیف در فهرست قرعه‌کشی قرار گرفت.');
+      setNewAdminBooking((previous) => ({ ...previous, full_name: '', national_id: '', personnel_code: '', mobile: '', companion_names: '', companion_national_ids: '', notes: '' }));
+      await loadTabData();
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در ثبت رزرو توسط مدیر');
+    } finally {
+      setCreatingAdminBooking(false);
     }
   }
 
@@ -1321,6 +1342,68 @@ export function AdminPanel({
                 </button>
               </div>
 
+              {token && hasPermission('bookings.create') && (
+                <form onSubmit={handleCreateAdminBooking} className="rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-4 space-y-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#174D2D]">ثبت رزرو توسط مدیر</h3>
+                    <p className="mt-1 text-xs leading-5 text-[#526B58]">رزرو به نام همکار ثبت می‌شود، سهمیه و تداخل تقویم کنترل می‌شود و درخواست برای تعیین تکلیف در قرعه‌کشی قرار می‌گیرد.</p>
+                  </div>
+                  {adminBookingMsg && <p className="rounded-lg border border-[#BBF7D0] bg-white p-3 text-xs font-semibold text-[#166534]">{adminBookingMsg}</p>}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <label className="text-xs font-semibold">اقامتگاه
+                      <select required value={newAdminBooking.villa_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,villa_id:Number(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                        <option value="">انتخاب اقامتگاه</option>
+                        {villas.filter((v)=>v.is_active).map((v)=><option key={v.id} value={v.id}>{v.name}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold">بسته اقامتی فعال
+                      <select required value={newAdminBooking.package_id || ''} onChange={(e) => setNewAdminBooking({...newAdminBooking,package_id:Number(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                        <option value="">انتخاب بسته</option>
+                        {adminBookingPackages.map((p)=><option key={p.id} value={p.id}>{p.title} · {p.checkin_jalali} تا {p.checkout_jalali}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold">نام و نام خانوادگی
+                      <input required value={newAdminBooking.full_name} onChange={(e)=>setNewAdminBooking({...newAdminBooking,full_name:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold">کد ملی همکار
+                      <input required dir="ltr" maxLength={10} value={newAdminBooking.national_id} onChange={(e)=>setNewAdminBooking({...newAdminBooking,national_id:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold">کد پرسنلی
+                      <input dir="ltr" value={newAdminBooking.personnel_code} onChange={(e)=>setNewAdminBooking({...newAdminBooking,personnel_code:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold">شماره همراه
+                      <input required dir="ltr" value={newAdminBooking.mobile} onChange={(e)=>setNewAdminBooking({...newAdminBooking,mobile:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold">استان محل خدمت
+                      <select value={newAdminBooking.province} onChange={(e)=>setNewAdminBooking({...newAdminBooking,province:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
+                        <option value="">انتخاب استان</option>
+                        {provinces.map((p)=><option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold">واحد / اداره کل
+                      <input value={newAdminBooking.department} onChange={(e)=>setNewAdminBooking({...newAdminBooking,department:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold">تعداد نفرات
+                      <input required type="number" min={1} max={50} value={newAdminBooking.guests_count} onChange={(e)=>setNewAdminBooking({...newAdminBooking,guests_count:Number(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold sm:col-span-2">نام همراهان (با ویرگول یا خط جدید جدا کنید)
+                      <input value={newAdminBooking.companion_names} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_names:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                    <label className="text-xs font-semibold sm:col-span-2">کد ملی همراهان (به همان ترتیب)
+                      <input dir="ltr" value={newAdminBooking.companion_national_ids} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_national_ids:e.target.value})} placeholder="کدها را با ویرگول یا خط جدید جدا کنید" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                    </label>
+                    <label className="text-xs font-semibold lg:col-span-3">توضیحات
+                      <textarea rows={2} value={newAdminBooking.notes} onChange={(e)=>setNewAdminBooking({...newAdminBooking,notes:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
+                    </label>
+                  </div>
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={creatingAdminBooking || !adminBookingPackages.length || !villas.some((v)=>v.is_active)} className="rounded-lg bg-[#166534] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                      {creatingAdminBooking ? 'در حال ثبت...' : 'ثبت درخواست رزرو'}
+                    </button>
+                  </div>
+                  {!adminBookingPackages.length && <p className="text-xs text-[#92400E]">برای ثبت رزرو مدیریتی ابتدا باید بسته اقامتی فعال تعریف شده باشد.</p>}
+                </form>
+              )}
               {token && (hasPermission('bookings.view') || hasPermission('bookings.update')) && (
                 <div className="space-y-4 rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-3 sm:p-5">
                   <div className="border-b border-[#D7E7D9] pb-3">
