@@ -1296,13 +1296,15 @@ export function AdminPanel({
                 </button>
               </div>
 
-              {token && hasPermission('bookings.update') && (
+              {token && (hasPermission('bookings.view') || hasPermission('bookings.update')) && (
                 <div className="space-y-4 rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-3 sm:p-5">
                   <div className="border-b border-[#D7E7D9] pb-3">
-                    <h3 className="text-base font-extrabold text-[#174D2D]">مدیریت بسته‌های اقامتی و تعیین برنده</h3>
-                    <p className="mt-1 text-xs leading-6 text-[#526B58]">تعریف تاریخ‌ها، مشاهده متقاضیان، انتخاب روش قرعه‌کشی یا انتخاب دستی و نهایی‌کردن نتیجه، همگی از همین بخش انجام می‌شود.</p>
+                    <h3 className="text-base font-extrabold text-[#174D2D]">بسته‌های اقامتی و قرعه‌کشی</h3>
+                    <p className="mt-1 text-xs leading-6 text-[#526B58]">فهرست بسته‌ها و متقاضیان این بخش برای مدیران دارای مجوز مشاهده رزروها قابل مشاهده است؛ ایجاد بسته و تعیین برنده فقط برای مدیر دارای مجوز ویرایش رزرو فعال است.</p>
                   </div>
-                  <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
+                  {hasPermission('bookings.update') && (
+                    <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
+                  )}
                   {lotteryDates.length > 0 ? (
                 <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
                   <div>
