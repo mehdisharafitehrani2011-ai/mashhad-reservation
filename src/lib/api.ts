@@ -273,6 +273,11 @@ export function createAdminApi(token: string | null) {
         headers: authHeader,
         body: JSON.stringify({ status, cancel_reason }),
       }),
+    deleteBooking: (id: number) =>
+      requestJson<{ ok: boolean }>(`/api/admin/bookings/${id}`, {
+        method: 'DELETE',
+        headers: authHeader,
+      }),
     rescheduleBooking: (
       id: number,
       payload: {
