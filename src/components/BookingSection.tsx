@@ -1027,8 +1027,8 @@ export function BookingSection({
                   <p className="text-[11px] text-[#647067]">برای هر نفر، نام و نام خانوادگی و کد ملی در یک ردیف وارد می‌شود.</p>
                 </div>
                 {Array.from({ length: Math.max(0, guestsCount - 1) }, (_, index) => {
-                  const names = companionNames.split(/[،,;؛\\n\\r]+/);
-                  const ids = companionNationalIds.split(/[،,;؛\\n\\r]+/);
+                  const names = companionNames.split(/[،,;؛\n\r]+/);
+                  const ids = companionNationalIds.split(/[،,;؛\n\r]+/);
                   return (
                     <div key={index} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[#DCE9DE] bg-[#F8FBF8] p-3">
                       <div>
