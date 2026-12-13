@@ -2834,6 +2834,52 @@ app.patch('/api/admin/stay-packages/:id/status', requireAdmin, requirePermission
   }
 });
 
+app.put('/api/admin/stay-packages/:id', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const id = Number(req.params.id);
+  const title = String(req.body?.title ?? '').trim().slice(0, 100);
+  const startJalali = normalizeDigits(String(req.body?.checkin_jalali ?? '')).trim();
+  const endJalali = normalizeDigits(String(req.body?.checkout_jalali ?? '')).trim();
+  const range = buildStayPackageRange(startJalali, endJalali);
+  if (!Number.isInteger(id) || id <= 0 || !title || !range) {
+    res.status(400).json({ error: 'شناسه، عنوان و بازه معتبر یک تا ۳۰ شب الزامی است.' });
+    return;
+  }
+  const actor = req.adminUser!;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
+    if (!row) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
+      return;
+    }
+    const bookingCount = db.prepare(`SELECT COUNT(*) AS count FROM bookings WHERE package_id = ?`).get(id) as { count: number };
+    if (bookingCount.count > 0 && (range.checkin_iso !== row.checkin_iso || range.checkout_iso !== row.checkout_iso)) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'این بسته سابقه درخواست یا رزرو دارد؛ تغییر تاریخ برای حفظ سوابق مجاز نیست. فقط عنوان را ویرایش کنید.' });
+      return;
+    }
+    const allPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages WHERE id != ?`).all(id) as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
+    const overlap = allPackages.find((item) => stayPackageRangesOverlap(range, item));
+    if (overlap) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `این بازه با بسته «${overlap.title}» تداخل دارد.` });
+      return;
+    }
+    db.prepare(`UPDATE stay_packages
+      SET jalali_year = ?, title = ?, checkin_jalali = ?, checkout_jalali = ?,
+          checkin_iso = ?, checkout_iso = ?, nights = ?, updated_at = datetime('now')
+      WHERE id = ?`).run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, id);
+    writeAuditLog({ event_type: 'STAY_PACKAGE_UPDATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${row.title}» ویرایش شد؛ عنوان جدید: «${title}»، بازه: ${range.checkin_jalali} تا ${range.checkout_jalali}.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package update error:', err);
+    res.status(500).json({ error: 'ویرایش بسته با خطا مواجه شد؛ هیچ تغییری ثبت نشد.' });
+  }
+});
+
 app.delete('/api/admin/stay-packages/:id', requireAdmin, requirePermission('bookings.update'), (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
