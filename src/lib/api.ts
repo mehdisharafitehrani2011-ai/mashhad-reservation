@@ -210,6 +210,8 @@ export function createAdminApi(token: string | null) {
       }),
     overview: (year: number) =>
       requestJson<AdminStats>(`/api/admin/overview?year=${year}`, { headers: authHeader }),
+    createAdminBooking: (payload: { villa_id: number; package_id: number; full_name: string; national_id: string; personnel_code: string; mobile: string; province: string; department: string; guests_count: number; companion_names: string; companion_national_ids: string; notes: string }) =>
+      requestJson<{ booking: BookingPublicReceipt }>('/api/admin/bookings', { method: 'POST', headers: authHeader, body: JSON.stringify(payload) }),
     listBookings: (params: {
       year?: number;
       status?: string;
