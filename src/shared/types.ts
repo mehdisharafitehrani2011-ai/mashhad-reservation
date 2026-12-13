@@ -62,6 +62,7 @@ export interface BookingFieldRules {
   personnel_code_required: boolean;
   province_required: boolean;
   department_required: boolean;
+  companion_name_required: boolean;
   companion_national_id_required: boolean;
 }
 

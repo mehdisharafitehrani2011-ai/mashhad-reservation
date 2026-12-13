@@ -805,7 +805,7 @@ export function AdminPanel({
         location_url: '',
         latitude: '',
         longitude: '',
-        capacity: 6,
+        capacity: 7,
         bedrooms: 2,
         area_sqm: 160,
         amenitiesText: '۲ خواب مستر، آشپزخانه کامل، پارکینگ مسقف، اینترنت پرسرعت',
@@ -2475,9 +2475,9 @@ export function AdminPanel({
                     dir="ltr"
                     inputMode="numeric"
                     placeholder="۱۰:۰۰"
-                    value={toPersianDigits(settingsForm.checkin_time)}
+                    value={settingsForm.checkin_time}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, checkin_time: normalizeDigits(e.target.value) })
+                      setSettingsForm({ ...settingsForm, checkin_time: e.target.value })
                     }
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -2491,9 +2491,9 @@ export function AdminPanel({
                     dir="ltr"
                     inputMode="numeric"
                     placeholder="۱۰:۰۰"
-                    value={toPersianDigits(settingsForm.checkout_time)}
+                    value={settingsForm.checkout_time}
                     onChange={(e) =>
-                      setSettingsForm({ ...settingsForm, checkout_time: normalizeDigits(e.target.value) })
+                      setSettingsForm({ ...settingsForm, checkout_time: e.target.value })
                     }
                     className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
@@ -2511,6 +2511,7 @@ export function AdminPanel({
                     ['personnel_code_required', 'کد پرسنلی اجباری باشد'],
                     ['province_required', 'استان محل خدمت اجباری باشد'],
                     ['department_required', 'واحد / اداره کل اجباری باشد'],
+                    ['companion_name_required', 'نام و نام خانوادگی هر همراه اجباری باشد'],
                     ['companion_national_id_required', 'کد ملی مستقل برای هر همراه اجباری باشد'],
                   ] as const).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-2 p-3 rounded-lg border border-[#DCE8DF] bg-[#F5FAF6] cursor-pointer">

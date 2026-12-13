@@ -299,7 +299,6 @@ app.get('/api/stay-packages', (req, res) => {
   const latest = addDaysIso(today.iso, settings.booking_horizon_days);
   const packages = db.prepare(
     `SELECT p.id, p.jalali_year, p.title, p.checkin_jalali, p.checkout_jalali, p.checkin_iso, p.checkout_iso, p.nights,
-       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status = 'lottery_pending') AS applicant_count,
        (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status IN ('confirmed', 'checked_in', 'completed')) AS confirmed_count
      FROM stay_packages p
      WHERE p.jalali_year = ? AND p.status = 'open' AND p.checkin_iso >= ? AND p.checkin_iso <= ?
@@ -542,12 +541,20 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   }
 
   const expectedCompanions = Math.max(0, guestsCount - 1);
-  if (settings.booking_fields.companion_national_id_required && (expectedCompanions > 0 || companionNameList.length > 0 || companionNationalIds.length > 0) && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
-    res.status(400).json({ error: `برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.` });
+  if (settings.booking_fields.companion_name_required && companionNameList.length !== expectedCompanions) {
+    res.status(400).json({ error: `نام و نام خانوادگی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.` });
     return;
   }
-  if (!settings.booking_fields.companion_national_id_required && companionNationalIds.length !== companionNameList.length && companionNationalIds.length > 0) {
-    res.status(400).json({ error: 'تعداد کدهای ملی همراهان باید با تعداد نام همراهان برابر باشد.' });
+  if (settings.booking_fields.companion_national_id_required && companionNationalIds.length !== expectedCompanions) {
+    res.status(400).json({ error: `کد ملی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.` });
+    return;
+  }
+  if (companionNationalIds.length > 0 && companionNationalIds.length !== expectedCompanions) {
+    res.status(400).json({ error: 'برای هر همراه دقیقاً یک کد ملی وارد کنید یا همه کدهای ملی را خالی بگذارید.' });
+    return;
+  }
+  if (companionNameList.length > 0 && companionNameList.length !== expectedCompanions) {
+    res.status(400).json({ error: 'تعداد نام همراهان باید با تعداد همراهان انتخاب‌شده مطابقت داشته باشد.' });
     return;
   }
   if (hasDuplicateNationalIds(companionNationalIds, nationalId)) {
@@ -1583,12 +1590,20 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
     return;
   }
   const expectedCompanions = Math.max(0, guestsCount - 1);
-  if (settings.booking_fields.companion_national_id_required && (expectedCompanions > 0 || companionNameList.length > 0 || companionNationalIds.length > 0) && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
-    res.status(400).json({ error: `برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.` });
+  if (settings.booking_fields.companion_name_required && companionNameList.length !== expectedCompanions) {
+    res.status(400).json({ error: `نام و نام خانوادگی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.` });
     return;
   }
-  if (!settings.booking_fields.companion_national_id_required && companionNationalIds.length !== companionNameList.length && companionNationalIds.length > 0) {
-    res.status(400).json({ error: 'برای هر همراه، دقیقاً یک کد ملی معتبر وارد کنید.' });
+  if (settings.booking_fields.companion_national_id_required && companionNationalIds.length !== expectedCompanions) {
+    res.status(400).json({ error: `کد ملی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.` });
+    return;
+  }
+  if (companionNationalIds.length > 0 && companionNationalIds.length !== expectedCompanions) {
+    res.status(400).json({ error: 'برای هر همراه دقیقاً یک کد ملی وارد کنید یا همه کدهای ملی را خالی بگذارید.' });
+    return;
+  }
+  if (companionNameList.length > 0 && companionNameList.length !== expectedCompanions) {
+    res.status(400).json({ error: 'تعداد نام همراهان باید با تعداد همراهان انتخاب‌شده مطابقت داشته باشد.' });
     return;
   }
   if (hasDuplicateNationalIds(companionNationalIds, nationalId)) {
@@ -2390,6 +2405,10 @@ app.put(
         typeof incomingFields.department_required === 'boolean'
           ? incomingFields.department_required
           : currentFields.department_required,
+      companion_name_required:
+        typeof incomingFields.companion_name_required === 'boolean'
+          ? incomingFields.companion_name_required
+          : currentFields.companion_name_required,
       companion_national_id_required:
         typeof incomingFields.companion_national_id_required === 'boolean'
           ? incomingFields.companion_national_id_required

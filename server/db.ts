@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     personnel_code_required: true,
     province_required: true,
     department_required: false,
+    companion_name_required: false,
     companion_national_id_required: false,
   },
 };
@@ -82,7 +83,7 @@ export function initDatabase(): void {
       location_url TEXT NOT NULL DEFAULT '',
       latitude REAL,
       longitude REAL,
-      capacity INTEGER NOT NULL DEFAULT 6,
+      capacity INTEGER NOT NULL DEFAULT 7,
       bedrooms INTEGER NOT NULL DEFAULT 2,
       area_sqm INTEGER NOT NULL DEFAULT 165,
       amenities_json TEXT NOT NULL DEFAULT '[]',
@@ -368,6 +369,16 @@ export function initDatabase(): void {
     insertSettingStmt.run(k, JSON.stringify(v));
   }
 
+  // One-time migration: update only the original villa's untouched legacy default.
+  // The marker prevents a manager's later capacity choice from being overwritten on restart.
+  const capacityMigration = db
+    .prepare(`SELECT value_json FROM settings WHERE key = 'migration_default_villa_capacity_7'`)
+    .get() as { value_json: string } | undefined;
+  if (!capacityMigration) {
+    db.prepare(`UPDATE villas SET capacity = 7 WHERE slug = 'mashhad-firoozeh-villa' AND capacity = 6`).run();
+    insertSettingStmt.run('migration_default_villa_capacity_7', JSON.stringify(true));
+  }
+
   const villaCountRow = db.prepare(`SELECT COUNT(*) AS cnt FROM villas`).get() as { cnt: number };
   if (villaCountRow.cnt === 0) {
     db.prepare(`
@@ -381,7 +392,7 @@ export function initDatabase(): void {
       'اقامتگاه حیاط‌دار با معماری ایرانی و دسترسی سریع به حرم مطهر',
       'مشهد مقدس، خیابان امام رضا (ع)، کوچه شهیدان سعادتمند، پلاک ۱۴',
       '۸ دقیقه تا باب‌الرضا (ع)',
-      6,
+      7,
       2,
       185,
       JSON.stringify([

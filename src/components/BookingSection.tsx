@@ -371,12 +371,20 @@ export function BookingSection({
     const companionNamesList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
     const companionIdsList = companionNationalIds.split(/[،,;؛\n\r]+/).map((value) => normalizeNationalId(value)).filter(Boolean);
     const expectedCompanions = Math.max(0, guestsCount - 1);
-    if (settings.booking_fields.companion_national_id_required && (expectedCompanions > 0 || companionNamesList.length > 0 || companionIdsList.length > 0) && (companionNamesList.length !== expectedCompanions || companionIdsList.length !== expectedCompanions)) {
-      setFormError(`برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.`);
+    if (settings.booking_fields.companion_name_required && companionNamesList.length !== expectedCompanions) {
+      setFormError(`نام و نام خانوادگی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.`);
       return;
     }
-    if (!settings.booking_fields.companion_national_id_required && companionIdsList.length !== companionNamesList.length && companionIdsList.length > 0) {
-      setFormError('برای هر همراه، دقیقاً یک کد ملی وارد کنید.');
+    if (settings.booking_fields.companion_national_id_required && companionIdsList.length !== expectedCompanions) {
+      setFormError(`کد ملی هر ${toPersianDigits(expectedCompanions)} همراه را وارد کنید.`);
+      return;
+    }
+    if (companionIdsList.length > 0 && companionIdsList.length !== expectedCompanions) {
+      setFormError('برای هر همراه دقیقاً یک کد ملی وارد کنید یا همه کدهای ملی را خالی بگذارید.');
+      return;
+    }
+    if (companionNamesList.length > 0 && companionNamesList.length !== expectedCompanions) {
+      setFormError('تعداد نام همراهان باید با تعداد همراهان انتخاب‌شده مطابقت داشته باشد.');
       return;
     }
     if (hasDuplicateNationalIds(companionIdsList, normalizedNid)) {
@@ -777,18 +785,16 @@ export function BookingSection({
                   const isSelected = Boolean(pkg && pkg.id === selectedPackageId);
                   const isToday = cell.iso === today.iso;
                   const isFull = Boolean(pkg && (pkg.confirmed_count ?? 0) > 0);
-                  const hasApplicants = Boolean(pkg && (pkg.applicant_count ?? 0) > 0);
                   const blocked = cell.status === 'past' || cell.status === 'beyond' || cell.status === 'blackout' || cell.status === 'occupied';
                   const disabled = !pkg || isFull || blocked;
                   let subLabel = pkg ? (pkg.checkin_iso === cell.iso ? 'ورود' : 'اقامت') : '—';
                   let cellStyle = 'bg-[#FAF8F5]/60 border-[#E6E0D6] text-[#A8A29E] cursor-not-allowed';
                   if (pkg && isFull) { cellStyle = 'border-[#DC2626] text-[#991B1B] cursor-not-allowed'; subLabel = 'تکمیل ظرفیت'; }
                   else if (pkg && blocked) { cellStyle = 'bg-[#FEE2E2] border-[#DC2626] text-[#991B1B] cursor-not-allowed'; subLabel = cell.status === 'blackout' ? settings.site_content.calendar_day_blackout_label : 'اشغال'; }
-                  else if (pkg && hasApplicants) { cellStyle = 'border-[#D97706] text-[#92400E] hover:border-[#B45309] cursor-pointer'; subLabel = 'در انتظار قرعه‌کشی'; }
                   else if (pkg) { cellStyle = 'bg-[#EAF5EC] border-[#8FBC98] text-[#244F35] hover:border-[#287A4B] cursor-pointer'; }
                   const hatch = isFull || cell.status === 'occupied'
                     ? { backgroundImage: 'repeating-linear-gradient(135deg, rgba(185,28,28,.28) 0px, rgba(185,28,28,.28) 4px, rgba(254,226,226,.7) 4px, rgba(254,226,226,.7) 8px)' }
-                    : hasApplicants ? { backgroundImage: 'repeating-linear-gradient(135deg, rgba(217,119,6,.2) 0px, rgba(217,119,6,.2) 4px, rgba(255,251,235,.8) 4px, rgba(255,251,235,.8) 8px)' } : undefined;
+                    : undefined;
                   return (
                     <button key={cell.iso} type="button" disabled={disabled} onClick={() => handleDayClick(cell)} style={hatch}
                       title={pkg ? `${pkg.title} · ${formatJalaliReadable(pkg.checkin_jalali, true)} تا ${formatJalaliReadable(pkg.checkout_jalali, true)}` : undefined}
@@ -923,7 +929,7 @@ export function BookingSection({
                     type="text"
                     dir="ltr"
                     value={personnelCode}
-                    onChange={(e) => setPersonnelCode(normalizeDigits(e.target.value))}
+                    onChange={(e) => setPersonnelCode(e.target.value)}
                     placeholder={settings.site_content.booking_personnel_code_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
@@ -938,7 +944,7 @@ export function BookingSection({
                     dir="ltr"
                     maxLength={13}
                     value={mobile}
-                    onChange={(e) => setMobile(normalizeDigits(e.target.value))}
+                    onChange={(e) => setMobile(e.target.value)}
                     placeholder={settings.site_content.booking_mobile_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required
@@ -1013,25 +1019,34 @@ export function BookingSection({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  {settings.site_content.booking_companions_label} ({settings.site_content.booking_optional_label})
-                </label>
-                <input
-                  type="text"
-                  value={companionNames}
-                  onChange={(e) => setCompanionNames(e.target.value)}
-                  placeholder={settings.site_content.booking_companions_placeholder}
-                  className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  کد ملی همراهان {settings.booking_fields.companion_national_id_required && guestsCount > 1 ? '*' : ''}
-                </label>
-                <textarea rows={2} dir="ltr" required={settings.booking_fields.companion_national_id_required && guestsCount > 1} value={companionNationalIds} onChange={(e) => setCompanionNationalIds(normalizeDigits(e.target.value))} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
-                <p className="mt-1 text-[11px] text-[#647067]">{settings.booking_fields.companion_national_id_required ? 'با فعال بودن این الزام، برای هر همراه یک کد ملی معتبر لازم است؛ تعداد همراهان باید با تعداد نفرات رزرو مطابقت داشته باشد.' : 'در صورت ثبت کد ملی همراهان، ترتیب کدها باید با ترتیب نام همراهان یکسان باشد.'}</p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
+                    اطلاعات همراهان {settings.booking_fields.companion_name_required || settings.booking_fields.companion_national_id_required ? '*' : `(${settings.site_content.booking_optional_label})`}
+                  </label>
+                  <p className="text-[11px] text-[#647067]">برای هر نفر، نام و نام خانوادگی و کد ملی در یک ردیف وارد می‌شود.</p>
+                </div>
+                {Array.from({ length: Math.max(0, guestsCount - 1) }, (_, index) => {
+                  const names = companionNames.split(/[،,;؛\n\r]+/);
+                  const ids = companionNationalIds.split(/[،,;؛\n\r]+/);
+                  return (
+                    <div key={index} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[#DCE9DE] bg-[#F8FBF8] p-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#315D3D] mb-1">نام و نام خانوادگی همراه {toPersianDigits(index + 1)} {settings.booking_fields.companion_name_required ? '*' : ''}</label>
+                        <input type="text" value={names[index] ?? ''} required={settings.booking_fields.companion_name_required}
+                          onChange={(e) => { const next = [...names]; next[index] = e.target.value; setCompanionNames(next.slice(0, guestsCount - 1).join('،')); }}
+                          placeholder="نام و نام خانوادگی" className="w-full px-3 py-2 text-sm bg-white border border-[#DCE9DE] rounded-lg focus:outline-none focus:border-[#287A4B]" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#315D3D] mb-1">کد ملی همراه {toPersianDigits(index + 1)} {settings.booking_fields.companion_national_id_required ? '*' : ''}</label>
+                        <input type="text" inputMode="numeric" dir="ltr" value={ids[index] ?? ''} required={settings.booking_fields.companion_national_id_required}
+                          onChange={(e) => { const next = [...ids]; next[index] = normalizeNationalId(e.target.value); setCompanionNationalIds(next.slice(0, guestsCount - 1).join('،')); }}
+                          placeholder="۱۰ رقم" maxLength={10} className="w-full px-3 py-2 text-sm font-code bg-white border border-[#DCE9DE] rounded-lg focus:outline-none focus:border-[#287A4B]" />
+                      </div>
+                    </div>
+                  );
+                })}
+                {guestsCount <= 1 && <p className="text-xs text-[#647067]">برای این رزرو همراهی انتخاب نشده است.</p>}
               </div>
 
               <div>
