@@ -369,6 +369,10 @@ export function initDatabase(): void {
     insertSettingStmt.run(k, JSON.stringify(v));
   }
 
+  // Apply the requested seven-person limit to the original default Mashhad villa only
+  // when it still has the untouched legacy default capacity of six.
+  db.prepare(`UPDATE villas SET capacity = 7 WHERE slug = 'mashhad-firoozeh-villa' AND capacity = 6`).run();
+
   const villaCountRow = db.prepare(`SELECT COUNT(*) AS cnt FROM villas`).get() as { cnt: number };
   if (villaCountRow.cnt === 0) {
     db.prepare(`
@@ -382,7 +386,7 @@ export function initDatabase(): void {
       'اقامتگاه حیاط‌دار با معماری ایرانی و دسترسی سریع به حرم مطهر',
       'مشهد مقدس، خیابان امام رضا (ع)، کوچه شهیدان سعادتمند، پلاک ۱۴',
       '۸ دقیقه تا باب‌الرضا (ع)',
-      6,
+      7,
       2,
       185,
       JSON.stringify([
