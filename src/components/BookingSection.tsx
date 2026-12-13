@@ -369,7 +369,12 @@ export function BookingSection({
     }
     const companionNamesList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
     const companionIdsList = companionNationalIds.split(/[،,;؛\n\r]+/).map((value) => normalizeNationalId(value)).filter(Boolean);
-    if (companionIdsList.length !== companionNamesList.length && (settings.booking_fields.companion_national_id_required || companionIdsList.length > 0)) {
+    const expectedCompanions = Math.max(0, guestsCount - 1);
+    if (settings.booking_fields.companion_national_id_required && expectedCompanions > 0 && (companionNamesList.length !== expectedCompanions || companionIdsList.length !== expectedCompanions)) {
+      setFormError(`برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.`);
+      return;
+    }
+    if (!settings.booking_fields.companion_national_id_required && companionIdsList.length !== companionNamesList.length && companionIdsList.length > 0) {
       setFormError('برای هر همراه، دقیقاً یک کد ملی وارد کنید.');
       return;
     }
@@ -532,14 +537,14 @@ export function BookingSection({
               <p className="text-xs text-[#57534E]">{settings.site_content.receipt_checkin_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
                 {formatJalaliReadable(confirmedReceipt.checkin_jalali, true)} · {settings.site_content.booking_time_prefix}{' '}
-                {confirmedReceipt.checkin_time}
+                {toPersianDigits(confirmedReceipt.checkin_time)}
               </p>
             </div>
             <div>
               <p className="text-xs text-[#57534E]">{settings.site_content.receipt_checkout_label}</p>
               <p className="font-semibold text-[#1C1917] mt-1 tabular-nums">
                 {formatJalaliReadable(confirmedReceipt.checkout_jalali, true)} · {settings.site_content.booking_time_prefix}{' '}
-                {confirmedReceipt.checkout_time}
+                {toPersianDigits(confirmedReceipt.checkout_time)}
               </p>
             </div>
             <div>
@@ -1018,10 +1023,10 @@ export function BookingSection({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
-                  کد ملی همراهان {settings.booking_fields.companion_national_id_required ? '(برای هر همراه الزامی)' : `(${settings.site_content.booking_optional_label})`}
+                  کد ملی همراهان {settings.booking_fields.companion_national_id_required && guestsCount > 1 ? '*' : ''}
                 </label>
-                <textarea rows={2} dir="ltr" value={toPersianDigits(companionNationalIds)} onChange={(e) => setCompanionNationalIds(normalizeDigits(e.target.value))} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
-                <p className="mt-1 text-[11px] text-[#647067]">ترتیب کدهای ملی باید با ترتیب نام همراهان یکسان باشد.</p>
+                <textarea rows={2} dir="ltr" required={settings.booking_fields.companion_national_id_required && guestsCount > 1} value={toPersianDigits(companionNationalIds)} onChange={(e) => setCompanionNationalIds(normalizeDigits(e.target.value))} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
+                <p className="mt-1 text-[11px] text-[#647067]">{settings.booking_fields.companion_national_id_required ? 'با فعال بودن این الزام، برای هر همراه یک کد ملی معتبر لازم است؛ تعداد همراهان باید با تعداد نفرات رزرو مطابقت داشته باشد.' : 'در صورت ثبت کد ملی همراهان، ترتیب کدها باید با ترتیب نام همراهان یکسان باشد.'}</p>
               </div>
 
               <div>
