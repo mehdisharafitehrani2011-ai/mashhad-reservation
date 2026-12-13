@@ -136,11 +136,12 @@ export default function App() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 space-y-5">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#526B58]">
             <p className="font-semibold">
-              {settings.site_content.organization_header_title} · سال {toPersianDigits(today.jy)}
+              {settings.site_content.footer_heading_title} · سال {toPersianDigits(today.jy)}
             </p>
             <p className="inline-flex items-center gap-2 rounded-full border border-[#D5E5D7] bg-white/75 px-4 py-2 font-semibold shadow-sm">
               <span>{settings.site_content.footer_support_prefix}</span>
-              <bdi dir="ltr" className="inline-block tabular-nums font-bold text-[#244F35]">{settings.support_phone}</bdi>
+              {settings.site_content.footer_support_name && <strong className="font-bold text-[#244F35]">{settings.site_content.footer_support_name}</strong>}
+              <bdi dir="rtl" lang="fa" className="inline-block tabular-nums font-bold text-[#244F35]">{toPersianDigits(settings.support_phone)}</bdi>
             </p>
           </div>
           {settings.site_content.footer_legal_text && (
