@@ -48,7 +48,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
 
     const nid = normalizeNationalId(nationalId);
     if (!isValidIranianNationalId(nid)) {
-      setError(settings.site_content.tracking_error_invalid_national_id);
+      setError('کد ملی باید دقیقاً ۱۰ رقم باشد.');
       return;
     }
 
@@ -150,7 +150,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
               <input
                 type="text"
                 dir="ltr"
-                value={toPersianDigits(nationalId)}
+                value={nationalId}
                 onChange={(e) => setNationalId(normalizeNationalId(e.target.value))}
                 placeholder={settings.site_content.tracking_national_id_placeholder}
                 className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
@@ -164,7 +164,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
               <input
                 type="text"
                 dir="ltr"
-                value={toPersianDigits(trackingCode)}
+                value={trackingCode}
                 onChange={(e) => setTrackingCode(normalizeDigits(e.target.value))}
                 placeholder={settings.site_content.tracking_code_placeholder}
                 className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
@@ -177,7 +177,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
               <input
                 type="tel"
                 dir="ltr"
-                value={toPersianDigits(mobile)}
+                value={mobile}
                 onChange={(e) => setMobile(normalizeDigits(e.target.value))}
                 placeholder={settings.site_content.tracking_mobile_placeholder}
                 required
@@ -334,7 +334,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
                               <input
                                 type="tel"
                                 dir="ltr"
-                                value={toPersianDigits(inlineCancelMobileValue)}
+                                value={inlineCancelMobileValue}
                                 onChange={(e) => setInlineCancelMobileValue(normalizeDigits(e.target.value))}
                                 placeholder={settings.site_content.tracking_mobile_placeholder}
                                 className="px-2.5 py-1.5 text-xs font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded"

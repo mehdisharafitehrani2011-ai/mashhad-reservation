@@ -27,6 +27,7 @@ import {
   toPersianDigits,
 } from '../shared/jalali.ts';
 import {
+  hasDuplicateNationalIds,
   isValidIranianMobile,
   isValidIranianNationalId,
   normalizeDigits,
@@ -292,7 +293,7 @@ export function BookingSection({
       setEligibilityState({
         checked: true,
         eligible: false,
-        message: settings.site_content.booking_error_quota_nid,
+        message: 'کد ملی باید دقیقاً ۱۰ رقم باشد.',
       });
       return;
     }
@@ -349,7 +350,7 @@ export function BookingSection({
       return;
     }
     if (!nidFormatValid) {
-      setFormError(settings.site_content.booking_error_national_id);
+      setFormError('کد ملی باید دقیقاً ۱۰ رقم باشد.');
       return;
     }
     if (
@@ -376,6 +377,10 @@ export function BookingSection({
     }
     if (!settings.booking_fields.companion_national_id_required && companionIdsList.length !== companionNamesList.length && companionIdsList.length > 0) {
       setFormError('برای هر همراه، دقیقاً یک کد ملی وارد کنید.');
+      return;
+    }
+    if (hasDuplicateNationalIds(companionIdsList, normalizedNid)) {
+      setFormError('کد ملی همراهان تکراری است یا با کد ملی متقاضی یکسان است.');
       return;
     }
     if (companionIdsList.some((id) => !isValidIranianNationalId(id))) {
@@ -870,7 +875,7 @@ export function BookingSection({
                     inputMode="numeric"
                     dir="ltr"
                     maxLength={12}
-                    value={toPersianDigits(nationalId)}
+                    value={nationalId}
                     onChange={(e) => {
                       setNationalId(normalizeDigits(e.target.value));
                       setEligibilityState(null);
@@ -890,7 +895,7 @@ export function BookingSection({
                 </div>
                 {normalizedNid.length >= 10 && !nidFormatValid && (
                   <p className="mt-1 text-xs text-[#B91C1C]">
-                    {settings.site_content.booking_national_id_invalid_hint}
+                    {'کد ملی باید دقیقاً ۱۰ رقم باشد.'}
                   </p>
                 )}
                 {eligibilityState && (
@@ -917,7 +922,7 @@ export function BookingSection({
                   <input
                     type="text"
                     dir="ltr"
-                    value={toPersianDigits(personnelCode)}
+                    value={personnelCode}
                     onChange={(e) => setPersonnelCode(normalizeDigits(e.target.value))}
                     placeholder={settings.site_content.booking_personnel_code_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
@@ -932,7 +937,7 @@ export function BookingSection({
                     type="tel"
                     dir="ltr"
                     maxLength={13}
-                    value={toPersianDigits(mobile)}
+                    value={mobile}
                     onChange={(e) => setMobile(normalizeDigits(e.target.value))}
                     placeholder={settings.site_content.booking_mobile_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
@@ -1025,7 +1030,7 @@ export function BookingSection({
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
                   کد ملی همراهان {settings.booking_fields.companion_national_id_required && guestsCount > 1 ? '*' : ''}
                 </label>
-                <textarea rows={2} dir="ltr" required={settings.booking_fields.companion_national_id_required && guestsCount > 1} value={toPersianDigits(companionNationalIds)} onChange={(e) => setCompanionNationalIds(normalizeDigits(e.target.value))} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
+                <textarea rows={2} dir="ltr" required={settings.booking_fields.companion_national_id_required && guestsCount > 1} value={companionNationalIds} onChange={(e) => setCompanionNationalIds(normalizeDigits(e.target.value))} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
                 <p className="mt-1 text-[11px] text-[#647067]">{settings.booking_fields.companion_national_id_required ? 'با فعال بودن این الزام، برای هر همراه یک کد ملی معتبر لازم است؛ تعداد همراهان باید با تعداد نفرات رزرو مطابقت داشته باشد.' : 'در صورت ثبت کد ملی همراهان، ترتیب کدها باید با ترتیب نام همراهان یکسان باشد.'}</p>
               </div>
 

@@ -1381,13 +1381,13 @@ export function AdminPanel({
                       <input required value={newAdminBooking.full_name} onChange={(e)=>setNewAdminBooking({...newAdminBooking,full_name:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
                     </label>
                     <label className="text-xs font-semibold">کد ملی همکار
-                      <input required dir="ltr" maxLength={10} value={toPersianDigits(newAdminBooking.national_id)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,national_id:normalizeNationalId(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                      <input required dir="ltr" maxLength={10} value={newAdminBooking.national_id} onChange={(e)=>setNewAdminBooking({...newAdminBooking,national_id:normalizeNationalId(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
                     </label>
                     <label className="text-xs font-semibold">کد پرسنلی
-                      <input dir="ltr" value={toPersianDigits(newAdminBooking.personnel_code)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,personnel_code:normalizeDigits(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                      <input dir="ltr" value={newAdminBooking.personnel_code} onChange={(e)=>setNewAdminBooking({...newAdminBooking,personnel_code:normalizeDigits(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
                     </label>
                     <label className="text-xs font-semibold">شماره همراه
-                      <input required dir="ltr" value={toPersianDigits(newAdminBooking.mobile)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,mobile:normalizeDigits(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                      <input required dir="ltr" value={newAdminBooking.mobile} onChange={(e)=>setNewAdminBooking({...newAdminBooking,mobile:normalizeDigits(e.target.value)})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
                     </label>
                     <label className="text-xs font-semibold">استان محل خدمت
                       <select value={newAdminBooking.province} onChange={(e)=>setNewAdminBooking({...newAdminBooking,province:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm">
@@ -1405,7 +1405,7 @@ export function AdminPanel({
                       <input value={newAdminBooking.companion_names} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_names:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
                     </label>
                     <label className="text-xs font-semibold sm:col-span-2">کد ملی همراهان (به همان ترتیب)
-                      <input dir="ltr" value={toPersianDigits(newAdminBooking.companion_national_ids)} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_national_ids:normalizeDigits(e.target.value)})} placeholder="کدها را با ویرگول یا خط جدید جدا کنید" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
+                      <input dir="ltr" value={newAdminBooking.companion_national_ids} onChange={(e)=>setNewAdminBooking({...newAdminBooking,companion_national_ids:normalizeDigits(e.target.value)})} placeholder="کدها را با ویرگول یا خط جدید جدا کنید" className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm font-code"/>
                     </label>
                     <label className="text-xs font-semibold lg:col-span-3">توضیحات
                       <textarea rows={2} value={newAdminBooking.notes} onChange={(e)=>setNewAdminBooking({...newAdminBooking,notes:e.target.value})} className="mt-1 w-full rounded-lg border border-[#DCE9DE] bg-white px-3 py-2 text-sm"/>
@@ -1932,7 +1932,7 @@ export function AdminPanel({
                   <input
                     type="text"
                     dir="ltr"
-                    value={toPersianDigits(newEmp.national_id)}
+                    value={newEmp.national_id}
                     onChange={(e) => setNewEmp({ ...newEmp, national_id: normalizeNationalId(e.target.value) })}
                     placeholder="کد ملی (۱۰ رقمی) *"
                     className="px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
@@ -2125,7 +2125,7 @@ export function AdminPanel({
                     <input
                       type="text"
                       dir="ltr"
-                      value={toPersianDigits(newException.national_id)}
+                      value={newException.national_id}
                       onChange={(e) =>
                         setNewException({ ...newException, national_id: normalizeNationalId(e.target.value) })
                       }
