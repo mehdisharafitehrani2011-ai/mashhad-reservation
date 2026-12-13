@@ -2624,7 +2624,7 @@ app.patch(
 );
 
 // Predefined accommodation packages managed by administrators
-app.get('/api/admin/stay-packages', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update'), (req, res) => {
+app.get('/api/admin/stay-packages', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update', 'bookings.create'), (req, res) => {
   const year = Number(req.query.year || getTodayTehranJalali().jy);
   if (!Number.isInteger(year) || year < 1380 || year > 9998) {
     res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
@@ -3163,7 +3163,7 @@ app.delete('/api/admin/employees/:id', requireAdmin, requirePermission('employee
 });
 
 // Villas management (multi-villa scalability)
-app.get('/api/admin/villas', requireAdmin, requireAnyPermission('villas.view', 'villas.update'), (_req, res) => {
+app.get('/api/admin/villas', requireAdmin, requireAnyPermission('villas.view', 'villas.update', 'bookings.create'), (_req, res) => {
   const rows = db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all();
   res.json({ villas: rows.map(mapVillaRow) });
 });
