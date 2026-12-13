@@ -2475,7 +2475,7 @@ export function AdminPanel({
                     dir="ltr"
                     inputMode="numeric"
                     placeholder="۱۰:۰۰"
-                    value={toPersianDigits(settingsForm.checkin_time)}
+                    value={settingsForm.checkin_time}
                     onChange={(e) =>
                       setSettingsForm({ ...settingsForm, checkin_time: normalizeDigits(e.target.value) })
                     }
