@@ -48,7 +48,7 @@ export function TrackingSection({ settings }: TrackingSectionProps) {
 
     const nid = normalizeNationalId(nationalId);
     if (!isValidIranianNationalId(nid)) {
-      setError(settings.site_content.tracking_error_invalid_national_id);
+      setError('کد ملی باید دقیقاً ۱۰ رقم باشد.');
       return;
     }
 
