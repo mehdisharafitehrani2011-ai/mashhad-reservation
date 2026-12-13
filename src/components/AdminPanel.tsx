@@ -416,18 +416,19 @@ export function AdminPanel({
         const data = await api.overview(selectedYear);
         setStats(data);
       } else if (activeTab === 'bookings') {
+        const canViewBookings = hasPermission('bookings.view') || hasPermission('bookings.update');
         const [bRes, vRes, lRes, pRes] = await Promise.all([
-          api.listBookings({
+          canViewBookings ? api.listBookings({
             year: selectedYear,
             status: bookingStatusFilter,
             villaId: bookingVillaFilter !== 'all' ? Number(bookingVillaFilter) : undefined,
             province: bookingProvinceFilter !== 'all' ? bookingProvinceFilter : undefined,
             search: bookingSearch,
-          }),
-          hasPermission('villas.view') || hasPermission('villas.update')
+          }) : Promise.resolve({ bookings: [] as AdminBookingRecord[] }),
+          hasPermission('villas.view') || hasPermission('villas.update') || hasPermission('bookings.create')
             ? api.listVillas()
             : Promise.resolve({ villas: [] as Villa[] }),
-          api.listDateLotteries(selectedYear),
+          canViewBookings ? api.listDateLotteries(selectedYear) : Promise.resolve({ dates: [] }),
           hasPermission('bookings.create') ? api.listStayPackages(selectedYear) : Promise.resolve({ packages: [] }),
         ]);
         setBookings(bRes.bookings);
@@ -1131,7 +1132,7 @@ export function AdminPanel({
 
   const navItems: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     ...(hasPermission('overview.view') ? [{ id: 'overview' as AdminTab, label: 'داشبورد و آمار', icon: <BarChart3 className="w-4 h-4" /> }] : []),
-    ...(hasPermission('bookings.view') || hasPermission('bookings.update') ? [{ id: 'bookings' as AdminTab, label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> }] : []),
+    ...(hasPermission('bookings.view') || hasPermission('bookings.update') || hasPermission('bookings.create') ? [{ id: 'bookings' as AdminTab, label: 'مدیریت رزروها', icon: <ClipboardList className="w-4 h-4" /> }] : []),
     ...(hasPermission('employees.view') || hasPermission('employees.update') ? [{ id: 'employees' as AdminTab, label: 'همکاران و اکسل گروهی', icon: <Users className="w-4 h-4" /> }] : []),
     ...(hasPermission('exceptions.view') || hasPermission('exceptions.update') ? [{ id: 'exceptions' as AdminTab, label: 'استثناهای سهمیه', icon: <ShieldAlert className="w-4 h-4" /> }] : []),
     ...(hasPermission('content.view') || hasPermission('content.update') ? [{ id: 'cms' as AdminTab, label: 'محتوا، متون و تصاویر', icon: <FileText className="w-4 h-4" /> }] : []),
