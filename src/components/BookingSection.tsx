@@ -865,9 +865,9 @@ export function BookingSection({
                     inputMode="numeric"
                     dir="ltr"
                     maxLength={12}
-                    value={nationalId}
+                    value={toPersianDigits(nationalId)}
                     onChange={(e) => {
-                      setNationalId(e.target.value);
+                      setNationalId(normalizeDigits(e.target.value));
                       setEligibilityState(null);
                     }}
                     placeholder={settings.site_content.booking_national_id_placeholder}
@@ -912,8 +912,8 @@ export function BookingSection({
                   <input
                     type="text"
                     dir="ltr"
-                    value={personnelCode}
-                    onChange={(e) => setPersonnelCode(e.target.value)}
+                    value={toPersianDigits(personnelCode)}
+                    onChange={(e) => setPersonnelCode(normalizeDigits(e.target.value))}
                     placeholder={settings.site_content.booking_personnel_code_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
@@ -927,8 +927,8 @@ export function BookingSection({
                     type="tel"
                     dir="ltr"
                     maxLength={13}
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
+                    value={toPersianDigits(mobile)}
+                    onChange={(e) => setMobile(normalizeDigits(e.target.value))}
                     placeholder={settings.site_content.booking_mobile_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required
@@ -1020,7 +1020,7 @@ export function BookingSection({
                 <label className="block text-xs font-semibold text-[#1C1917] mb-1.5">
                   کد ملی همراهان {settings.booking_fields.companion_national_id_required ? '(برای هر همراه الزامی)' : `(${settings.site_content.booking_optional_label})`}
                 </label>
-                <textarea rows={2} dir="ltr" value={companionNationalIds} onChange={(e) => setCompanionNationalIds(e.target.value)} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
+                <textarea rows={2} dir="ltr" value={toPersianDigits(companionNationalIds)} onChange={(e) => setCompanionNationalIds(normalizeDigits(e.target.value))} placeholder="برای هر نام، یک کد ملی؛ با ویرگول یا خط جدید جدا کنید" className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]" />
                 <p className="mt-1 text-[11px] text-[#647067]">ترتیب کدهای ملی باید با ترتیب نام همراهان یکسان باشد.</p>
               </div>
 
