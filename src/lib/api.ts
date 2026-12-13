@@ -15,6 +15,7 @@ import type {
   OccupiedRange,
   QuotaExceptionRecord,
   SystemSettings,
+  StayPackageRecord,
   Villa,
 } from '../shared/types.ts';
 
@@ -74,6 +75,7 @@ async function downloadBinary(url: string, headers: Record<string, string>, fall
 
 export const publicApi = {
   bootstrap: () => requestJson<BootstrapResponse>('/api/bootstrap'),
+  listStayPackages: (year: number) => requestJson<{ packages: StayPackageRecord[] }>(`/api/stay-packages?year=${year}`),
   availability: (villaId: number, year: number) =>
     requestJson<AvailabilityResponse>(`/api/availability?villaId=${villaId}&year=${year}`),
   checkEligibility: (payload: {
@@ -93,6 +95,7 @@ export const publicApi = {
     }),
   createBooking: (payload: {
     villa_id: number;
+    package_id: number;
     checkin_jalali: string;
     nights: number;
     full_name: string;
@@ -224,6 +227,11 @@ export function createAdminApi(token: string | null) {
         { headers: authHeader },
       );
     },
+    listStayPackages: (year: number) => requestJson<{ packages: StayPackageRecord[] }>(`/api/admin/stay-packages?year=${year}`, { headers: authHeader }),
+    createStayPackage: (payload: { title: string; checkin_jalali: string; checkout_jalali: string }) => requestJson<{ id: number }>('/api/admin/stay-packages', { method: 'POST', headers: authHeader, body: JSON.stringify(payload) }),
+    generateStayPackages: (payload: { title_prefix: string; start_jalali: string; nights: number; count: number }) => requestJson<{ created_count: number; packages: StayPackageRecord[] }>('/api/admin/stay-packages/generate', { method: 'POST', headers: authHeader, body: JSON.stringify(payload) }),
+    setStayPackageStatus: (id: number, status: 'open' | 'closed') => requestJson<{ ok: boolean }>(`/api/admin/stay-packages/${id}/status`, { method: 'PATCH', headers: authHeader, body: JSON.stringify({ status }) }),
+    deleteStayPackage: (id: number) => requestJson<{ ok: boolean }>(`/api/admin/stay-packages/${id}`, { method: 'DELETE', headers: authHeader }),
     listDateLotteries: (year: number) =>
       requestJson<{
         dates: Array<{
@@ -244,6 +252,8 @@ export function createAdminApi(token: string | null) {
           }>;
         }>;
       }>(`/api/admin/lotteries?year=${year}`, { headers: authHeader }),
+    approveSingleApplicant: (checkinIso: string) =>
+      requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(`/api/admin/lotteries/${encodeURIComponent(checkinIso)}/approve-single`, { method: 'POST', headers: authHeader }),
     drawDateLottery: (checkinIso: string) =>
       requestJson<{ ok: boolean; applicant_count: number; winner: { id: number; tracking_code: string; full_name: string; villa_id: number } }>(`/api/admin/lotteries/${encodeURIComponent(checkinIso)}/draw`, { method: 'POST', headers: authHeader }),
     selectDateLotteryWinner: (checkinIso: string, winnerId: number) =>

@@ -2,9 +2,9 @@
 
 @layer base {
   :root {
-    --font-sans: 'Vazirmatn', system-ui, -apple-system, sans-serif;
-    --font-serif-display: 'Amiri', 'Vazirmatn', serif;
-    --font-mono-code: 'JetBrains Mono', ui-monospace, monospace;
+    --font-sans: Tahoma, Arial, system-ui, sans-serif;
+    --font-serif-display: Georgia, Tahoma, serif;
+    --font-mono-code: Consolas, 'Courier New', monospace;
   }
 
   html {

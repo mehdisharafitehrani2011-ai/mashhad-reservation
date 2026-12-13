@@ -94,6 +94,7 @@ export function initDatabase(): void {
     CREATE TABLE IF NOT EXISTS bookings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tracking_code TEXT NOT NULL UNIQUE,
+      package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL,
       villa_id INTEGER NOT NULL REFERENCES villas(id) ON DELETE RESTRICT,
       jalali_year INTEGER NOT NULL,
       checkin_jalali TEXT NOT NULL,
@@ -129,6 +130,7 @@ export function initDatabase(): void {
     (!bookingsTableMeta.sql.includes("'rejected'") || !bookingsTableMeta.sql.includes("'lottery_pending'") || !bookingsTableMeta.sql.includes('idempotency_key'))
   ) {
     const hasIdemCol = bookingsTableMeta.sql.includes('idempotency_key');
+    const hasPackageCol = bookingsTableMeta.sql.includes('package_id');
     db.exec(`PRAGMA foreign_keys = OFF;`);
     db.exec(`BEGIN IMMEDIATE;`);
     try {
@@ -136,6 +138,7 @@ export function initDatabase(): void {
         CREATE TABLE bookings_migrated (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           tracking_code TEXT NOT NULL UNIQUE,
+          package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL,
           villa_id INTEGER NOT NULL REFERENCES villas(id) ON DELETE RESTRICT,
           jalali_year INTEGER NOT NULL,
           checkin_jalali TEXT NOT NULL,
@@ -161,13 +164,13 @@ export function initDatabase(): void {
         );
 
         INSERT INTO bookings_migrated (
-          id, tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          id, tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
           checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
           mobile, province, department, guests_count, companion_names, notes,
           status, cancel_reason, idempotency_key, client_ip, created_at, updated_at
         )
         SELECT
-          id, tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          id, tracking_code, ${hasPackageCol ? 'package_id' : 'NULL'}, villa_id, jalali_year, checkin_jalali, checkout_jalali,
           checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
           mobile, province, department, guests_count, companion_names, notes,
           status, cancel_reason, ${hasIdemCol ? 'idempotency_key' : 'NULL'}, client_ip, created_at, updated_at
@@ -253,6 +256,23 @@ export function initDatabase(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS stay_packages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      jalali_year INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      checkin_jalali TEXT NOT NULL,
+      checkout_jalali TEXT NOT NULL,
+      checkin_iso TEXT NOT NULL,
+      checkout_iso TEXT NOT NULL,
+      nights INTEGER NOT NULL CHECK (nights > 0),
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+      created_by TEXT NOT NULL DEFAULT 'admin',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_stay_packages_year_status_dates
+      ON stay_packages (jalali_year, status, checkin_iso, checkout_iso);
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       event_type TEXT NOT NULL,
@@ -297,6 +317,10 @@ export function initDatabase(): void {
   }
   if (!villaColumns.some((column) => column.name === 'longitude')) {
     db.exec(`ALTER TABLE villas ADD COLUMN longitude REAL`);
+  }
+  const bookingColumns = db.prepare(`PRAGMA table_info(bookings)`).all() as Array<{ name: string }>;
+  if (!bookingColumns.some((column) => column.name === 'package_id')) {
+    db.exec(`ALTER TABLE bookings ADD COLUMN package_id INTEGER REFERENCES stay_packages(id) ON DELETE SET NULL`);
   }
   const adminColumns = db.prepare(`PRAGMA table_info(admin_users)`).all() as Array<{ name: string }>;
   if (!adminColumns.some((column) => column.name === 'permissions_json')) {
