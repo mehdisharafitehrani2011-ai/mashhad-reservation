@@ -3468,8 +3468,8 @@ app.post(
       const insertVilla = db.prepare(`
         INSERT INTO villas (
           id, slug, name, subtitle, address, distance_to_haram, location_url, latitude, longitude,
-          capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, is_active, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          capacity, bedrooms, area_sqm, amenities_json, image_url, gallery_json, video_url, is_active, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const v of backup.villas) {
         insertVilla.run(
@@ -3488,6 +3488,7 @@ app.post(
           JSON.stringify(Array.isArray(v.amenities) ? v.amenities : []),
           isSafeAssetUrl(v.image_url) ? v.image_url : '',
           JSON.stringify(Array.isArray(v.gallery) ? v.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u) : '')) : []),
+          isSafeAssetUrl(v.video_url) ? String(v.video_url) : '',
           v.is_active === false || v.is_active === 0 ? 0 : 1,
           String(v.created_at || new Date().toISOString()),
         );
