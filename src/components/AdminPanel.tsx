@@ -264,6 +264,7 @@ export function AdminPanel({
     amenitiesText: '۲ خواب مستر، آشپزخانه کامل، پارکینگ مسقف، اینترنت پرسرعت',
     image_url: '',
     gallery: ['', '', ''] as [string, string, string],
+    video_url: '',
   });
   const [editingVilla, setEditingVilla] = useState<{
     id: number;
@@ -280,6 +281,7 @@ export function AdminPanel({
     amenitiesText: string;
     image_url: string;
     gallery: [string, string, string];
+    video_url: string;
   } | null>(null);
 
   // Booking edit/reschedule modal
@@ -619,6 +621,20 @@ export function AdminPanel({
     }
   }
 
+  async function handleUploadVideo(targetKey: string, file: File | undefined, onSuccess: (url: string) => void) {
+    if (!file) return;
+    setUploadingTarget(targetKey);
+    setActionError(null);
+    try {
+      const result = await api.uploadVideo(file);
+      onSuccess(result.url);
+    } catch (err: any) {
+      setActionError(err?.message || 'خطا در بارگذاری ویدئو');
+    } finally {
+      setUploadingTarget(null);
+    }
+  }
+
   function updateSiteContent<K extends keyof SiteContent>(key: K, value: SiteContent[K]) {
     setSettingsForm((prev) =>
       prev
@@ -758,6 +774,7 @@ export function AdminPanel({
           .filter(Boolean),
         image_url: primaryImg,
         gallery: galleryClean,
+        video_url: newVilla.video_url,
       });
       setNewVilla({
         name: '',
@@ -773,6 +790,7 @@ export function AdminPanel({
         amenitiesText: '۲ خواب مستر، آشپزخانه کامل، پارکینگ مسقف، اینترنت پرسرعت',
         image_url: '',
         gallery: ['', '', ''],
+        video_url: '',
       });
       await loadTabData();
       await onGlobalDataRefresh();
@@ -805,6 +823,7 @@ export function AdminPanel({
           .filter(Boolean),
         image_url: primaryImg,
         gallery: galleryClean,
+        video_url: editingVilla.video_url,
       });
       setEditingVilla(null);
       await loadTabData();
@@ -3505,6 +3524,15 @@ export function AdminPanel({
                     className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
                   />
 
+                  <div className="sm:col-span-2 rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
+                    <p className="text-sm font-extrabold text-[#244F35]">ویدئوی معرفی اقامتگاه (اختیاری)</p>
+                    {newVilla.video_url && <video src={sanitizeClientAssetUrl(newVilla.video_url)} controls preload="metadata" className="w-full max-h-64 rounded-lg bg-black" />}
+                    <input type="text" dir="ltr" value={newVilla.video_url} onChange={(e) => setNewVilla({ ...newVilla, video_url: e.target.value })} placeholder="/uploads/villa-....mp4" className="w-full px-3 py-2 text-xs font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                    <label className="inline-flex items-center gap-2 rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] cursor-pointer">
+                      <Upload className="h-4 w-4" /> {uploadingTarget === 'new-villa-video' ? 'در حال بارگذاری ویدئو...' : 'بارگذاری ویدئوی MP4 یا WebM (حداکثر ۵۰ مگابایت)'}
+                      <input type="file" accept="video/mp4,video/webm" className="hidden" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadVideo('new-villa-video',file,(url)=>setNewVilla((prev)=>({...prev,video_url:url}))); }} />
+                    </label>
+                  </div>
                   <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
                     <div className="space-y-1">
                       <p className="text-sm font-extrabold text-[#244F35]">سه تصویر اقامتگاه</p>
@@ -3656,6 +3684,7 @@ export function AdminPanel({
                               v.gallery[1] || '',
                               v.gallery[2] || '',
                             ],
+                            video_url: v.video_url || '',
                           })
                         }
                         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F2EFE9] cursor-pointer"
@@ -4350,6 +4379,16 @@ export function AdminPanel({
                 className="sm:col-span-2 px-3 py-2 bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg"
               />
 
+              <div className="rounded-xl border border-[#CFE2D2] bg-[#F4F9F4] p-3 space-y-2">
+                <p className="text-sm font-extrabold text-[#244F35]">ویدئوی معرفی اقامتگاه</p>
+                {editingVilla.video_url && <video src={sanitizeClientAssetUrl(editingVilla.video_url)} controls preload="metadata" className="w-full max-h-64 rounded-lg bg-black" />}
+                <input type="text" dir="ltr" value={editingVilla.video_url} onChange={(e) => setEditingVilla({ ...editingVilla, video_url: e.target.value })} placeholder="/uploads/villa-....mp4" className="w-full px-3 py-2 text-xs font-code bg-white border border-[#D5E4D7] rounded-lg" />
+                <label className="inline-flex items-center gap-2 rounded-lg border border-[#BFD8C3] bg-white px-3 py-2 text-xs font-bold text-[#236B40] cursor-pointer">
+                  <Upload className="h-4 w-4" /> {uploadingTarget === 'edit-villa-video' ? 'در حال بارگذاری ویدئو...' : 'جایگزینی ویدئوی MP4 یا WebM (حداکثر ۵۰ مگابایت)'}
+                  <input type="file" accept="video/mp4,video/webm" className="hidden" onChange={(e) => { const file=e.target.files?.[0]; e.target.value=''; handleUploadVideo('edit-villa-video',file,(url)=>setEditingVilla((prev)=>prev?({...prev,video_url:url}):prev)); }} />
+                </label>
+                {editingVilla.video_url && <button type="button" onClick={() => setEditingVilla({...editingVilla,video_url:''})} className="text-xs font-semibold text-red-700">حذف ویدئو از مشخصات اقامتگاه</button>}
+              </div>
               <div className="sm:col-span-2 border-t border-[#E6E0D6] pt-3 space-y-2.5">
                 <p className="text-sm font-extrabold text-[#244F35]">
                   تغییر سه تصویر گالری اقامتگاه
