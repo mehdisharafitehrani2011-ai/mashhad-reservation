@@ -200,7 +200,7 @@ export function AdminPanel({
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
-  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; notes: string; villa_name: string }> }>>([]);
+  const [lotteryDates, setLotteryDates] = useState<Array<{ checkin_iso: string; checkin_jalali: string; checkout_jalali: string; package_title: string; applicant_count: number; applicants: Array<{ id: number; tracking_code: string; full_name: string; personnel_code: string; province: string; department: string; guests_count: number; companion_names: string; companion_national_ids: string; notes: string; villa_name: string }> }>>([]);
   const [lotteryWinnerSelections, setLotteryWinnerSelections] = useState<Record<string, string>>({});
   const [lotterySelectionModes, setLotterySelectionModes] = useState<Record<string, 'random' | 'manual'>>({});
   const [packageRefreshSignal, setPackageRefreshSignal] = useState(0);
@@ -1391,6 +1391,7 @@ export function AdminPanel({
                               <div>کد پرسنلی: {applicant.personnel_code || 'ثبت نشده'} | اقامتگاه: {applicant.villa_name}</div>
                               <div>واحد: {applicant.department || 'ثبت نشده'} | تعداد همراهان: {toPersianDigits(applicant.guests_count)}</div>
                               {applicant.companion_names && <div>اسامی همراهان: {applicant.companion_names}</div>}
+                              {applicant.companion_national_ids && <div>کد ملی همراهان: {applicant.companion_national_ids.split(',').map((id) => toPersianDigits(id)).join('، ')}</div>}
                               {applicant.notes && <div className="text-[#92400E]">توضیحات متقاضی: {applicant.notes}</div>}
                               <div className="text-[#78716C]">کد رهگیری: {applicant.tracking_code}</div>
                             </div>
@@ -4520,6 +4521,12 @@ export function AdminPanel({
               <div className="text-xs bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-3">
                 <span className="font-semibold text-[#57534E]">اسامی همراهان: </span>
                 <span className="text-[#1C1917]">{detailsModalBooking.companion_names}</span>
+              </div>
+            )}
+            {detailsModalBooking.companion_national_ids && (
+              <div className="text-xs bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg p-3">
+                <span className="font-semibold text-[#57534E]">کد ملی همراهان: </span>
+                <span className="text-[#1C1917] font-code">{detailsModalBooking.companion_national_ids.split(',').map((id) => toPersianDigits(id)).join('، ')}</span>
               </div>
             )}
 
