@@ -293,7 +293,7 @@ export function BookingSection({
       setEligibilityState({
         checked: true,
         eligible: false,
-        message: settings.site_content.booking_error_quota_nid,
+        message: 'کد ملی باید دقیقاً ۱۰ رقم باشد.',
       });
       return;
     }
@@ -350,7 +350,7 @@ export function BookingSection({
       return;
     }
     if (!nidFormatValid) {
-      setFormError(settings.site_content.booking_error_national_id);
+      setFormError('کد ملی باید دقیقاً ۱۰ رقم باشد.');
       return;
     }
     if (
@@ -895,7 +895,7 @@ export function BookingSection({
                 </div>
                 {normalizedNid.length >= 10 && !nidFormatValid && (
                   <p className="mt-1 text-xs text-[#B91C1C]">
-                    {settings.site_content.booking_national_id_invalid_hint}
+                    {'کد ملی باید دقیقاً ۱۰ رقم باشد.'}
                   </p>
                 )}
                 {eligibilityState && (
