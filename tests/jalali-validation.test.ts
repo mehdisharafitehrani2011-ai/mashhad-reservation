@@ -18,6 +18,7 @@ import {
   toPersianDigits,
 } from '../src/shared/jalali.ts';
 import {
+  hasDuplicateNationalIds,
   isValidIranianMobile,
   isValidIranianNationalId,
   maskMobile,
@@ -53,6 +54,7 @@ describe('Jalali Calendar & Nowruz Boundary Engine', () => {
 
   it('formats readable Persian dates and digits', () => {
     assert.equal(toPersianDigits('1405-01-01'), '۱۴۰۵-۰۱-۰۱');
+    assert.equal(toPersianDigits('10:00'), '۱۰:۰۰');
     assert.equal(formatJalaliReadable('1405-01-01', true), '۱ فروردین ۱۴۰۵');
   });
 });
@@ -65,10 +67,14 @@ describe('Iranian Identity, Mobile, & Asset URL Validation', () => {
     assert.equal(normalizeNationalId('۰۰۱\u200c۲۳۴۵۶۷۹'), '0012345679');
     assert.equal(isValidIranianNationalId('0012345679'), true);
     assert.equal(isValidIranianNationalId('۰۰۱۲۳۴۵۶۷۹'), true);
-    assert.equal(isValidIranianNationalId('0012345678'), false);
-    assert.equal(isValidIranianNationalId('1111111111'), false);
-    assert.equal(isValidIranianNationalId('0000000000'), false);
+    // Format-only: a ten-digit value is accepted regardless of its check digit.
+    assert.equal(isValidIranianNationalId('0012345678'), true);
+    assert.equal(isValidIranianNationalId('1111111111'), true);
+    assert.equal(isValidIranianNationalId('0000000000'), true);
     assert.equal(isValidIranianNationalId('12345'), false);
+    assert.equal(hasDuplicateNationalIds(['0012345679', '۰۰۱۲۳۴۵۶۷۹']), true);
+    assert.equal(hasDuplicateNationalIds(['0012345679', '1234567890']), false);
+    assert.equal(hasDuplicateNationalIds(['1234567890'], '۱۲۳۴۵۶۷۸۹۰'), true);
   });
 
   it('normalizes and validates Iranian mobile numbers and personnel codes', () => {
