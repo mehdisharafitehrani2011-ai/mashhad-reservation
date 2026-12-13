@@ -60,6 +60,9 @@ describe('Jalali Calendar & Nowruz Boundary Engine', () => {
 describe('Iranian Identity, Mobile, & Asset URL Validation', () => {
   it('validates Iranian 10-digit National IDs and normalizes Persian/Arabic digits', () => {
     assert.equal(normalizeNationalId('۰۰۱-۲۳۴۵۶۷-۹'), '0012345679');
+    assert.equal(normalizeNationalId('٠٠١٢٣٤٥٦٧٩'), '0012345679');
+    assert.equal(normalizeNationalId('００１２３４５６７９'), '0012345679');
+    assert.equal(normalizeNationalId('۰۰۱\u200c۲۳۴۵۶۷۹'), '0012345679');
     assert.equal(isValidIranianNationalId('0012345679'), true);
     assert.equal(isValidIranianNationalId('۰۰۱۲۳۴۵۶۷۹'), true);
     assert.equal(isValidIranianNationalId('0012345678'), false);
