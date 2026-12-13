@@ -1504,7 +1504,7 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
     ...date,
     applicants: db.prepare(
       `SELECT b.id, b.tracking_code, b.full_name, b.personnel_code, b.province,
-              b.department, b.guests_count, b.companion_names, b.notes, v.name AS villa_name
+              b.department, b.guests_count, b.companion_names, b.companion_national_ids, b.notes, v.name AS villa_name
        FROM bookings b JOIN villas v ON v.id = b.villa_id
        WHERE b.checkin_iso = ? AND b.status = 'lottery_pending'
        ORDER BY b.created_at ASC, b.id ASC`,
@@ -3327,9 +3327,9 @@ app.post(
         INSERT INTO bookings (
           tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
           checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
-          mobile, province, department, guests_count, companion_names, notes,
+          mobile, province, department, guests_count, companion_names, companion_national_ids, notes,
           status, cancel_reason, client_ip, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const bk of backup.bookings) {
         const st = ALL_BOOKING_STATUSES.includes(bk.status) ? bk.status : 'confirmed';
@@ -3351,6 +3351,7 @@ app.post(
           String(bk.department ?? ''),
           Number(bk.guests_count || 1),
           String(bk.companion_names ?? ''),
+          String(bk.companion_national_ids ?? ''),
           String(bk.notes ?? ''),
           st,
           bk.cancel_reason ? String(bk.cancel_reason) : null,
