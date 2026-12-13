@@ -38,6 +38,7 @@ import type {
   BookingPublicReceipt,
   OccupiedRange,
   SystemSettings,
+  StayPackageRecord,
   Villa,
 } from '../shared/types.ts';
 
@@ -80,6 +81,10 @@ export function BookingSection({
   const [loadingCal, setLoadingCal] = useState(false);
 
   const [selectedCheckinIso, setSelectedCheckinIso] = useState<string | null>(null);
+  const [stayPackages, setStayPackages] = useState<StayPackageRecord[]>([]);
+  const [loadingPackages, setLoadingPackages] = useState(false);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  const selectedPackage = useMemo(() => stayPackages.find((item) => item.id === selectedPackageId) ?? null, [stayPackages, selectedPackageId]);
   const [calendarFeedback, setCalendarFeedback] = useState<string | null>(null);
 
   // Form state
@@ -141,12 +146,27 @@ export function BookingSection({
     loadAvailability();
   }, [loadAvailability]);
 
-  // Clear selected date and rotate attempt key when nights or villa changes
+  useEffect(() => {
+    let active = true;
+    setLoadingPackages(true);
+    publicApi.listStayPackages(calYear)
+      .then((result) => {
+        if (!active) return;
+        setStayPackages(result.packages);
+        setSelectedPackageId((current) => result.packages.some((item) => item.id === current) ? current : null);
+      })
+      .catch(() => { if (active) setStayPackages([]); })
+      .finally(() => { if (active) setLoadingPackages(false); });
+    return () => { active = false; };
+  }, [calYear]);
+
+  // Clear package selection when the selected villa changes.
   useEffect(() => {
     setSelectedCheckinIso(null);
+    setSelectedPackageId(null);
     setCalendarFeedback(null);
     setIdempotencyKey(generateAttemptKey());
-  }, [selectedVillaId, nights]);
+  }, [selectedVillaId]);
 
   const checkNightStatus = useCallback(
     (nightIso: string): 'past' | 'beyond' | 'blackout' | 'occupied' | 'available' => {
@@ -316,7 +336,7 @@ export function BookingSection({
     setFormError(null);
 
     if (!activeVilla) return;
-    if (!selectedCheckinJalali || !selectedCheckinIso) {
+    if (!selectedCheckinJalali || !selectedCheckinIso || !selectedPackageId) {
       setFormError(settings.site_content.booking_error_select_date);
       return;
     }
@@ -351,6 +371,7 @@ export function BookingSection({
     try {
       const res = await publicApi.createBooking({
         villa_id: activeVilla.id,
+        package_id: selectedPackageId!,
         checkin_jalali: selectedCheckinJalali,
         nights,
         full_name: fullName.trim(),
@@ -366,6 +387,7 @@ export function BookingSection({
       });
       setConfirmedReceipt(res.booking);
       setSelectedCheckinIso(null);
+      setSelectedPackageId(null);
       setIdempotencyKey(generateAttemptKey());
       await loadAvailability();
     } catch (err: any) {
@@ -575,7 +597,7 @@ export function BookingSection({
             )}
 
             {settings.allow_custom_nights && (
-              <div className="flex items-center gap-2 bg-white border border-[#E6E0D6] rounded-lg px-3 py-1.5 text-sm">
+              <div className="hidden">
                 <span className="text-[#57534E]">{settings.site_content.calendar_duration_label}</span>
                 <select
                   value={nights}
@@ -609,6 +631,7 @@ export function BookingSection({
                     if (Number.isInteger(year) && year >= today.jy && year <= 9998) {
                       setCalYear(year);
                       setSelectedCheckinIso(null);
+                      setSelectedPackageId(null);
                       setCalendarFeedback(null);
                     }
                   }}
@@ -636,9 +659,44 @@ export function BookingSection({
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Calendar Column */}
+            {/* Predefined stay packages: colleagues cannot choose arbitrary dates. */}
             <div className="lg:col-span-7 bg-white/95 border border-[#DCE9DE] rounded-2xl p-5 sm:p-6 shadow-[0_16px_45px_rgba(27,74,43,0.08)]">
-              {/* 12 Months Bar */}
+              <div className="mb-4">
+                <h3 className="text-base font-bold text-[#1C1917]">انتخاب نوبت اقامت</h3>
+                <p className="mt-1 text-xs leading-6 text-[#647067]">تاریخ‌ها و مدت اقامت از پیش توسط مدیریت تعیین شده‌اند. لطفاً یکی از بسته‌های فعال را انتخاب کنید.</p>
+              </div>
+              {loadingPackages ? (
+                <p className="rounded-lg bg-[#F4F8F3] p-4 text-sm text-[#647067]">در حال دریافت نوبت‌های اقامت...</p>
+              ) : stayPackages.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#BFD9C4] bg-[#F8FBF7] p-6 text-center">
+                  <CalendarIcon className="mx-auto mb-2 h-8 w-8 text-[#7B9C80]" />
+                  <p className="text-sm font-bold text-[#315D3D]">در حال حاضر نوبت اقامت فعالی برای این سال تعریف نشده است.</p>
+                  <p className="mt-1 text-xs text-[#647067]">پس از برنامه‌ریزی و باز کردن نوبت‌ها توسط مدیریت، فهرست در همین بخش نمایش داده می‌شود.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {stayPackages.map((pkg) => (
+                    <button key={pkg.id} type="button" onClick={() => {
+                      setSelectedPackageId(pkg.id);
+                      setSelectedCheckinIso(pkg.checkin_iso);
+                      setNights(pkg.nights);
+                      setEligibilityState(null);
+                      setFormError(null);
+                      setIdempotencyKey(generateAttemptKey());
+                    }} className={`rounded-xl border p-4 text-right transition-all cursor-pointer ${selectedPackageId === pkg.id ? 'border-[#287A4B] bg-[#EAF5EC] ring-2 ring-[#287A4B]/15 shadow-sm' : 'border-[#DCE9DE] bg-white hover:border-[#8FBC98] hover:bg-[#F8FBF7]'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#244F35]">{pkg.title}</span>
+                        <span className="rounded-full bg-[#EAF5EC] px-2 py-1 text-[11px] font-bold text-[#287A4B]">{toPersianDigits(pkg.nights)} شب</span>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-[#1C1917]">{formatJalaliReadable(pkg.checkin_jalali, true)} تا {formatJalaliReadable(pkg.checkout_jalali, true)}</p>
+                      <p className="mt-1 text-[11px] text-[#647067]">{toPersianDigits(pkg.nights + 1)} روز اقامت</p>
+                      {selectedPackageId === pkg.id && <p className="mt-3 text-xs font-bold text-[#287A4B]">این نوبت انتخاب شده است</p>}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {selectedPackage && <div className="mt-4 rounded-lg border border-[#BFD9C4] bg-[#F4F8F3] p-3 text-xs leading-6 text-[#315D3D]">نوبت انتخاب‌شده: <strong>{selectedPackage.title}</strong> · {formatJalaliReadable(selectedPackage.checkin_jalali, true)} تا {formatJalaliReadable(selectedPackage.checkout_jalali, true)} · {toPersianDigits(selectedPackage.nights)} شب</div>}
+              <div className="hidden">
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 mb-5">
                 {JALALI_MONTH_NAMES.map((mName, idx) => {
                   const mNum = idx + 1;
@@ -818,6 +876,7 @@ export function BookingSection({
                   </p>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Booking Form Column */}
@@ -1019,7 +1078,7 @@ export function BookingSection({
 
               <button
                 type="submit"
-                disabled={submitting || !selectedCheckinIso}
+                disabled={submitting || !selectedCheckinIso || !selectedPackageId}
                 className="w-full py-3 px-4 text-sm font-semibold text-white bg-[#287A4B] rounded-lg hover:bg-[#1D6039] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {submitting

@@ -63,6 +63,7 @@ import {
   normalizeNationalId,
   normalizePersonnelCode,
 } from './src/shared/validation.ts';
+import { buildStayPackageRange, stayPackageRangesOverlap } from './src/shared/stayPackages.ts';
 import type {
   AdminBookingRecord,
   AdminRole,
@@ -283,6 +284,25 @@ app.get('/api/bootstrap', (_req, res) => {
   });
 });
 
+app.get('/api/stay-packages', (req, res) => {
+  const year = Number(req.query.year || getTodayTehranJalali().jy);
+  if (!Number.isInteger(year) || year < 1380 || year > 9998) {
+    res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
+    return;
+  }
+  const settings = getSettings();
+  const today = getTodayTehranJalali();
+  const earliest = addDaysIso(today.iso, settings.min_advance_days);
+  const latest = addDaysIso(today.iso, settings.booking_horizon_days);
+  const packages = db.prepare(
+    `SELECT id, jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights
+     FROM stay_packages
+     WHERE jalali_year = ? AND status = 'open' AND checkin_iso >= ? AND checkin_iso <= ?
+     ORDER BY checkin_iso ASC, id ASC`,
+  ).all(year, earliest, latest);
+  res.json({ packages });
+});
+
 app.get('/api/availability', (req, res) => {
   const villaId = Number(req.query.villaId || 1);
   const today = getTodayTehranJalali();
@@ -434,8 +454,16 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
 
   const body = req.body ?? {};
   const villaId = Number(body.villa_id);
-  const checkinJalaliInput = normalizeDigits(String(body.checkin_jalali ?? '')).trim();
-  const requestedNights = Number(body.nights ?? settings.default_nights);
+  const packageId = Number(body.package_id);
+  const stayPackage = Number.isInteger(packageId) && packageId > 0
+    ? db.prepare(`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'`).get(packageId) as Record<string, any> | undefined
+    : undefined;
+  if (!stayPackage) {
+    res.status(400).json({ error: 'لطفاً یکی از بسته‌های اقامتی فعال را انتخاب کنید.' });
+    return;
+  }
+  const checkinJalaliInput = String(stayPackage.checkin_jalali);
+  const requestedNights = Number(stayPackage.nights);
   const fullName = String(body.full_name ?? '').trim();
   const nationalId = normalizeNationalId(String(body.national_id ?? ''));
   const personnelCode = normalizePersonnelCode(String(body.personnel_code ?? ''));
@@ -460,16 +488,15 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     return;
   }
 
-  const effectiveNights = settings.allow_custom_nights
-    ? requestedNights
-    : settings.default_nights;
+  const effectiveNights = requestedNights;
 
   if (
     !Number.isInteger(effectiveNights) ||
-    effectiveNights < (settings.allow_custom_nights ? settings.min_nights : settings.default_nights) ||
-    effectiveNights > (settings.allow_custom_nights ? settings.max_nights : settings.default_nights)
+    effectiveNights < 1 ||
+    effectiveNights > 30 ||
+    addDaysIso(jalaliToIso(parsedCheckin.jy, parsedCheckin.jm, parsedCheckin.jd), effectiveNights) !== String(stayPackage.checkout_iso)
   ) {
-    res.status(400).json({ error: 'مدت اقامت انتخاب‌شده با ضوابط فعلی سامانه مطابقت ندارد.' });
+    res.status(400).json({ error: 'مدت اقامت بسته انتخاب‌شده معتبر نیست.' });
     return;
   }
 
@@ -565,6 +592,13 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
         });
         return;
       }
+    }
+
+    const currentPackage = db.prepare(`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'`).get(packageId) as Record<string, any> | undefined;
+    if (!currentPackage || String(currentPackage.checkin_iso) !== String(stayPackage.checkin_iso) || String(currentPackage.checkout_iso) !== String(stayPackage.checkout_iso)) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'این بسته اقامتی دیگر فعال نیست یا تغییر کرده است؛ فهرست بسته‌ها را تازه‌سازی کنید.' });
+      return;
     }
 
     const villa = db
@@ -773,14 +807,15 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     const insertRes = db
       .prepare(
         `INSERT INTO bookings (
-          tracking_code, villa_id, jalali_year,
+          tracking_code, package_id, villa_id, jalali_year,
           checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights,
           full_name, national_id, personnel_code, mobile, province, department,
           guests_count, companion_names, notes, status, idempotency_key, client_ip
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         trackingCode,
+        packageId,
         villaId,
         jalaliYear,
         checkinJalaliInput,
@@ -1428,6 +1463,46 @@ app.get('/api/admin/lotteries', requireAdmin, requireAnyPermission('bookings.vie
   res.json({ dates });
 });
 
+app.post('/api/admin/lotteries/:checkinIso/approve-single', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const checkinIso = String(req.params.checkinIso ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkinIso)) {
+    res.status(400).json({ error: 'تاریخ بسته اقامتی نامعتبر است.' });
+    return;
+  }
+  const actor = req.adminUser!;
+  const ip = getClientIp(req);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const applicants = db.prepare(`SELECT * FROM bookings WHERE checkin_iso = ? AND status = 'lottery_pending' ORDER BY id ASC`).all(checkinIso) as Array<Record<string, any>>;
+    if (applicants.length !== 1) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: applicants.length === 0 ? 'درخواست در انتظار تأیید وجود ندارد.' : 'این بسته چند متقاضی دارد و باید قرعه‌کشی یا انتخاب دستی انجام شود.' });
+      return;
+    }
+    const winner = applicants[0];
+    const alreadyWon = db.prepare(`SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed', 'checked_in', 'completed') LIMIT 1`).get(checkinIso);
+    if (alreadyWon) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'نتیجه این بسته قبلاً نهایی شده است.' });
+      return;
+    }
+    const conflict = hasDateConflict({ villaId: Number(winner.villa_id), checkinIso: String(winner.checkin_iso), checkoutIso: String(winner.checkout_iso), allowSameDayTurnover: getSettings().allow_same_day_turnover, excludeBookingId: Number(winner.id) });
+    if (conflict.conflictType) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `رزرو با وضعیت فعلی تقویم تداخل دارد: ${conflict.reason}` });
+      return;
+    }
+    db.prepare(`UPDATE bookings SET status = 'confirmed', cancel_reason = NULL, updated_at = datetime('now') WHERE id = ?`).run(Number(winner.id));
+    writeAuditLog({ event_type: 'BOOKING_SINGLE_APPLICANT_APPROVED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, national_id_masked: maskNationalId(String(winner.national_id)), ip_address: ip, details: `درخواست یگانه بسته ${checkinIso} پس از بررسی مدیر تأیید شد؛ کد رهگیری ${winner.tracking_code}.` });
+    db.exec('COMMIT');
+    res.json({ ok: true, applicant_count: 1, winner: { id: Number(winner.id), tracking_code: String(winner.tracking_code), full_name: String(winner.full_name), villa_id: Number(winner.villa_id) } });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Single applicant approval error:', err);
+    res.status(500).json({ error: 'تأیید درخواست با خطا مواجه شد؛ هیچ نتیجه‌ای ثبت نشد.' });
+  }
+});
+
 app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermission('bookings.update'), (req, res) => {
   const checkinIso = String(req.params.checkinIso ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkinIso)) {
@@ -1442,6 +1517,11 @@ app.post('/api/admin/lotteries/:checkinIso/draw', requireAdmin, requirePermissio
     if (applicants.length === 0) {
       db.exec('ROLLBACK');
       res.status(404).json({ error: 'برای این تاریخ درخواستِ در انتظار قرعه‌کشی وجود ندارد.' });
+      return;
+    }
+    if (applicants.length === 1) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'برای یک متقاضی، قرعه‌کشی انجام نمی‌شود؛ درخواست باید جداگانه توسط مدیر تأیید یا رد شود.' });
       return;
     }
     const alreadyWon = db.prepare(`SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed', 'checked_in', 'completed') LIMIT 1`).get(checkinIso);
@@ -2248,6 +2328,184 @@ app.patch(
   },
 );
 
+// Predefined accommodation packages managed by administrators
+app.get('/api/admin/stay-packages', requireAdmin, requireAnyPermission('bookings.view', 'bookings.update'), (req, res) => {
+  const year = Number(req.query.year || getTodayTehranJalali().jy);
+  if (!Number.isInteger(year) || year < 1380 || year > 9998) {
+    res.status(400).json({ error: 'سال شمسی نامعتبر است.' });
+    return;
+  }
+  const rows = db.prepare(
+    `SELECT p.*,
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status = 'lottery_pending') AS applicant_count,
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id AND b.status IN ('confirmed','checked_in','completed')) AS confirmed_count,
+       (SELECT COUNT(*) FROM bookings b WHERE b.package_id = p.id) AS booking_count
+     FROM stay_packages p WHERE p.jalali_year = ? ORDER BY p.checkin_iso ASC, p.id ASC`,
+  ).all(year);
+  res.json({ packages: rows });
+});
+
+app.post('/api/admin/stay-packages', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const title = String(req.body?.title ?? '').trim().slice(0, 100);
+  const startJalali = normalizeDigits(String(req.body?.checkin_jalali ?? '')).trim();
+  const endJalali = normalizeDigits(String(req.body?.checkout_jalali ?? '')).trim();
+  const range = buildStayPackageRange(startJalali, endJalali);
+  if (!title || !range) {
+    res.status(400).json({ error: 'عنوان بسته و بازه معتبر یک تا ۳۰ شب الزامی است.' });
+    return;
+  }
+  const actor = req.adminUser!;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existingPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages`).all() as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
+    const overlap = existingPackages.find((item) => stayPackageRangesOverlap(range, item));
+    if (overlap) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `این بازه با بسته «${overlap.title}» تداخل دارد.` });
+      return;
+    }
+    const result = db.prepare(
+      `INSERT INTO stay_packages (jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, `${actor.username} (${actor.role})`);
+    writeAuditLog({ event_type: 'STAY_PACKAGE_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${title}» از ${range.checkin_jalali} تا ${range.checkout_jalali} با ${range.nights} شب ایجاد شد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.status(201).json({ id: Number(result.lastInsertRowid) });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package creation error:', err);
+    res.status(500).json({ error: 'ایجاد بسته اقامتی با خطا مواجه شد؛ هیچ تغییری ثبت نشد.' });
+  }
+});
+
+app.post('/api/admin/stay-packages/generate', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const titlePrefix = String(req.body?.title_prefix ?? 'نوبت اقامت').trim().slice(0, 80) || 'نوبت اقامت';
+  const startJalaliInput = normalizeDigits(String(req.body?.start_jalali ?? '')).trim();
+  const start = parseJalaliString(startJalaliInput);
+  const nights = Number(req.body?.nights);
+  const count = Number(req.body?.count);
+  if (!start || !Number.isInteger(nights) || nights < 1 || nights > 30 || !Number.isInteger(count) || count < 1 || count > 100) {
+    res.status(400).json({ error: 'تاریخ شروع، مدت ۱ تا ۳۰ شب و تعداد ۱ تا ۱۰۰ نوبت را به‌درستی وارد کنید.' });
+    return;
+  }
+
+  const ranges: Array<ReturnType<typeof buildStayPackageRange> & {}> = [];
+  let cursorIso = jalaliToIso(start.jy, start.jm, start.jd);
+  for (let index = 0; index < count; index += 1) {
+    const startJ = isoToJalali(cursorIso);
+    const checkoutIso = addDaysIso(cursorIso, nights);
+    const endJ = isoToJalali(checkoutIso);
+    const range = buildStayPackageRange(
+      formatJalaliString(startJ.jy, startJ.jm, startJ.jd),
+      formatJalaliString(endJ.jy, endJ.jm, endJ.jd),
+    );
+    if (!range) {
+      res.status(400).json({ error: 'محاسبه بازه یکی از نوبت‌ها معتبر نیست.' });
+      return;
+    }
+    ranges.push(range);
+    cursorIso = checkoutIso;
+  }
+
+  const actor = req.adminUser!;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const existingPackages = db.prepare(`SELECT id, title, checkin_iso, checkout_iso FROM stay_packages`).all() as Array<{ id: number; title: string; checkin_iso: string; checkout_iso: string }>;
+    const overlap = ranges.flatMap((range) => existingPackages.filter((item) => stayPackageRangesOverlap(range, item)))[0];
+    if (overlap) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: `برنامه با بسته موجود «${overlap.title}» تداخل دارد؛ هیچ نوبتی ساخته نشد.` });
+      return;
+    }
+
+    const insert = db.prepare(
+      `INSERT INTO stay_packages (jalali_year, title, checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const created: Array<{ id: number; title: string; checkin_jalali: string; checkout_jalali: string; nights: number }> = [];
+    for (let index = 0; index < ranges.length; index += 1) {
+      const range = ranges[index];
+      const title = `${titlePrefix} ${toPersianDigits(index + 1)}`;
+      const result = insert.run(range.jalali_year, title, range.checkin_jalali, range.checkout_jalali, range.checkin_iso, range.checkout_iso, range.nights, `${actor.username} (${actor.role})`);
+      created.push({ id: Number(result.lastInsertRowid), title, checkin_jalali: range.checkin_jalali, checkout_jalali: range.checkout_jalali, nights: range.nights });
+    }
+    writeAuditLog({ event_type: 'STAY_PACKAGE_SERIES_CREATED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `برنامه پیوسته ${created.length} نوبتی با مدت ${nights} شب از ${ranges[0].checkin_jalali} تا ${ranges[ranges.length - 1].checkout_jalali} ایجاد شد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.status(201).json({ created_count: created.length, packages: created });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package series creation error:', err);
+    res.status(500).json({ error: 'ساخت برنامه پیوسته با خطا مواجه شد؛ هیچ نوبتی ثبت نشد.' });
+  }
+});
+
+app.patch('/api/admin/stay-packages/:id/status', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const id = Number(req.params.id);
+  const status = String(req.body?.status ?? '');
+  if (!Number.isInteger(id) || id <= 0 || !['open', 'closed'].includes(status)) {
+    res.status(400).json({ error: 'شناسه یا وضعیت بسته معتبر نیست.' });
+    return;
+  }
+  const actor = req.adminUser!;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
+    if (!row) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
+      return;
+    }
+    if (status === 'open') {
+      const overlap = db.prepare(`SELECT id, title FROM stay_packages WHERE id != ? AND status = 'open' AND checkin_iso < ? AND checkout_iso > ? LIMIT 1`).get(id, row.checkout_iso, row.checkin_iso) as { id: number; title: string } | undefined;
+      if (overlap) {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: `امکان بازگشایی وجود ندارد؛ با بسته «${overlap.title}» تداخل دارد.` });
+        return;
+      }
+    }
+    db.prepare(`UPDATE stay_packages SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(status, id);
+    writeAuditLog({ event_type: 'STAY_PACKAGE_STATUS_CHANGED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `وضعیت بسته «${row.title}» به ${status === 'open' ? 'باز' : 'بسته'} تغییر کرد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package status error:', err);
+    res.status(500).json({ error: 'تغییر وضعیت بسته با خطا مواجه شد.' });
+  }
+});
+
+app.delete('/api/admin/stay-packages/:id', requireAdmin, requirePermission('bookings.update'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'شناسه بسته معتبر نیست.' });
+    return;
+  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare(`SELECT * FROM stay_packages WHERE id = ?`).get(id) as Record<string, any> | undefined;
+    if (!row) {
+      db.exec('ROLLBACK');
+      res.status(404).json({ error: 'بسته اقامتی پیدا نشد.' });
+      return;
+    }
+    const count = db.prepare(`SELECT COUNT(*) AS count FROM bookings WHERE package_id = ?`).get(id) as { count: number };
+    if (count.count > 0) {
+      db.exec('ROLLBACK');
+      res.status(409).json({ error: 'این بسته سابقه درخواست یا رزرو دارد؛ برای جلوگیری از حذف سوابق، آن را ببندید.' });
+      return;
+    }
+    db.prepare(`DELETE FROM stay_packages WHERE id = ?`).run(id);
+    const actor = req.adminUser!;
+    writeAuditLog({ event_type: 'STAY_PACKAGE_DELETED', actor_type: 'admin', actor_ref: `${actor.username} (${actor.role})`, details: `بسته «${row.title}» حذف شد.`, ip_address: getClientIp(req) });
+    db.exec('COMMIT');
+    res.json({ ok: true });
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already closed */ }
+    console.error('Stay package deletion error:', err);
+    res.status(500).json({ error: 'حذف بسته با خطا مواجه شد.' });
+  }
+});
+
 // Blackout dates management
 app.get('/api/admin/blackouts', requireAdmin, requireAnyPermission('blackouts.view', 'blackouts.update'), (_req, res) => {
   const rows = db
@@ -2829,10 +3087,11 @@ app.get(
   (req, res) => {
     const ip = getClientIp(req);
     const payload = {
-      schema_version: 2,
+      schema_version: 3,
       exported_at: new Date().toISOString(),
       settings: getSettings(),
       villas: db.prepare(`SELECT * FROM villas ORDER BY id ASC`).all().map(mapVillaRow),
+      stay_packages: db.prepare(`SELECT * FROM stay_packages ORDER BY checkin_iso ASC, id ASC`).all(),
       bookings: db
         .prepare(
           `SELECT b.*, v.name AS villa_name
@@ -2899,6 +3158,7 @@ app.post(
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare(`DELETE FROM bookings`).run();
+      db.prepare(`DELETE FROM stay_packages`).run();
       db.prepare(`DELETE FROM blackout_dates`).run();
       db.prepare(`DELETE FROM quota_exceptions`).run();
       db.prepare(`DELETE FROM employees`).run();
@@ -2929,6 +3189,30 @@ app.post(
           JSON.stringify(Array.isArray(v.gallery) ? v.gallery.slice(0, 3).map((u: unknown) => (isSafeAssetUrl(u) ? String(u) : '')) : []),
           v.is_active === false || v.is_active === 0 ? 0 : 1,
           String(v.created_at || new Date().toISOString()),
+        );
+      }
+
+      const backupPackages = Array.isArray(backup.stay_packages) ? backup.stay_packages : [];
+      const insertPackage = db.prepare(`
+        INSERT INTO stay_packages (
+          id, jalali_year, title, checkin_jalali, checkout_jalali,
+          checkin_iso, checkout_iso, nights, status, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const p of backupPackages) {
+        insertPackage.run(
+          Number(p.id),
+          Number(p.jalali_year),
+          String(p.title),
+          String(p.checkin_jalali),
+          String(p.checkout_jalali),
+          String(p.checkin_iso),
+          String(p.checkout_iso),
+          Number(p.nights),
+          p.status === 'open' ? 'open' : 'closed',
+          String(p.created_by ?? 'backup'),
+          String(p.created_at || new Date().toISOString()),
+          String(p.updated_at || new Date().toISOString()),
         );
       }
 
@@ -2971,16 +3255,17 @@ app.post(
 
       const insertBooking = db.prepare(`
         INSERT INTO bookings (
-          tracking_code, villa_id, jalali_year, checkin_jalali, checkout_jalali,
+          tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
           checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code,
           mobile, province, department, guests_count, companion_names, notes,
           status, cancel_reason, client_ip, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const bk of backup.bookings) {
         const st = ALL_BOOKING_STATUSES.includes(bk.status) ? bk.status : 'confirmed';
         insertBooking.run(
           String(bk.tracking_code),
+          bk.package_id === null || bk.package_id === undefined ? null : Number(bk.package_id),
           Number(bk.villa_id),
           Number(bk.jalali_year),
           String(bk.checkin_jalali),
@@ -3071,6 +3356,7 @@ app.post(
           bookings: backup.bookings.length,
           employees: backup.employees.length,
           blackouts: backup.blackouts.length,
+          stay_packages: backupPackages.length,
         },
       });
     } catch (err) {
