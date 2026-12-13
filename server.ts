@@ -157,6 +157,7 @@ function toPublicReceipt(
     department: String(row.department ?? ''),
     guests_count: Number(row.guests_count),
     companion_names: String(row.companion_names ?? ''),
+    companion_national_ids_masked: String(row.companion_national_ids ?? '').split(',').filter(Boolean).map((id: string) => maskNationalId(id)).join('، '),
     notes: String(row.notes ?? ''),
     status: row.status as BookingStatus,
     cancel_reason: row.cancel_reason ? String(row.cancel_reason) : null,
@@ -497,6 +498,11 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   const department = String(body.department ?? '').trim();
   const guestsCount = Number(body.guests_count ?? 1);
   const companionNames = String(body.companion_names ?? '').trim().slice(0, 400);
+  const companionNationalIds = String(body.companion_national_ids ?? '')
+    .split(/[،,;؛\n\r]+/)
+    .map((value) => normalizeNationalId(value))
+    .filter(Boolean);
+  const companionNameList = companionNames.split(/[،,;؛\n\r]+/).map((value) => value.trim()).filter(Boolean);
   const notes = String(body.notes ?? '').trim().slice(0, 400);
   const rawIdemKey = String(body.idempotency_key ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   const idempotencyKey = rawIdemKey.length >= 8 ? rawIdemKey : null;
@@ -531,6 +537,19 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
     fullName.length > 80
   ) {
     res.status(400).json({ error: 'نام و نام خانوادگی باید حداقل ۳ و حداکثر ۸۰ نویسه باشد.' });
+    return;
+  }
+
+  if (settings.booking_fields.companion_national_id_required && companionNameList.length === 0) {
+    res.status(400).json({ error: 'نام و کد ملی همراهان را وارد کنید.' });
+    return;
+  }
+  if (companionNationalIds.length !== companionNameList.length && (settings.booking_fields.companion_national_id_required || companionNationalIds.length > 0)) {
+    res.status(400).json({ error: 'تعداد کدهای ملی همراهان باید با تعداد نام همراهان برابر باشد.' });
+    return;
+  }
+  if (companionNationalIds.some((id) => !isValidIranianNationalId(id))) {
+    res.status(400).json({ error: 'یکی از کدهای ملی همراهان معتبر نیست.' });
     return;
   }
 
@@ -835,8 +854,8 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
           tracking_code, package_id, villa_id, jalali_year,
           checkin_jalali, checkout_jalali, checkin_iso, checkout_iso, nights,
           full_name, national_id, personnel_code, mobile, province, department,
-          guests_count, companion_names, notes, status, idempotency_key, client_ip
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          guests_count, companion_names, companion_national_ids, notes, status, idempotency_key, client_ip
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         trackingCode,
@@ -856,6 +875,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
         department,
         guestsCount,
         companionNames,
+        companionNationalIds.join(','),
         notes,
         initialStatus,
         idempotencyKey,
@@ -2127,6 +2147,10 @@ app.put(
         typeof incomingFields.department_required === 'boolean'
           ? incomingFields.department_required
           : currentFields.department_required,
+      companion_national_id_required:
+        typeof incomingFields.companion_national_id_required === 'boolean'
+          ? incomingFields.companion_national_id_required
+          : currentFields.companion_national_id_required,
     };
   }
   if (body.site_content && typeof body.site_content === 'object') {
