@@ -2405,6 +2405,10 @@ app.put(
         typeof incomingFields.department_required === 'boolean'
           ? incomingFields.department_required
           : currentFields.department_required,
+      companion_name_required:
+        typeof incomingFields.companion_name_required === 'boolean'
+          ? incomingFields.companion_name_required
+          : currentFields.companion_name_required,
       companion_national_id_required:
         typeof incomingFields.companion_national_id_required === 'boolean'
           ? incomingFields.companion_national_id_required
