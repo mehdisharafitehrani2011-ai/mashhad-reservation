@@ -541,7 +541,7 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   }
 
   const expectedCompanions = Math.max(0, guestsCount - 1);
-  if (settings.booking_fields.companion_national_id_required && expectedCompanions > 0 && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
+  if (settings.booking_fields.companion_national_id_required && (expectedCompanions > 0 || companionNameList.length > 0 || companionNationalIds.length > 0) && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
     res.status(400).json({ error: `برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.` });
     return;
   }
@@ -1578,7 +1578,7 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
     return;
   }
   const expectedCompanions = Math.max(0, guestsCount - 1);
-  if (settings.booking_fields.companion_national_id_required && expectedCompanions > 0 && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
+  if (settings.booking_fields.companion_national_id_required && (expectedCompanions > 0 || companionNameList.length > 0 || companionNationalIds.length > 0) && (companionNameList.length !== expectedCompanions || companionNationalIds.length !== expectedCompanions)) {
     res.status(400).json({ error: `برای ${toPersianDigits(expectedCompanions)} همراه، نام و کد ملی معتبر هر نفر را وارد کنید.` });
     return;
   }
