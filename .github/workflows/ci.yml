@@ -43,6 +43,7 @@ jobs:
             src/shared/jalali.ts
             src/shared/validation.ts
             src/shared/stayPackages.ts
+            src/shared/lottery.ts
             docs/API.md
             docs/DATABASE.md
             docs/Vazirmatn-OFL.txt
