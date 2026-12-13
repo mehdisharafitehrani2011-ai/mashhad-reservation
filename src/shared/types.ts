@@ -245,6 +245,26 @@ export interface SiteContent {
   tracking_cancel_success_template: string;
   tracking_error_invalid_national_id: string;
   tracking_error_not_found: string;
+  tracking_lottery_pending_message: string;
+  tracking_lottery_winner_message: string;
+  tracking_lottery_not_selected_message: string;
+}
+
+export interface StayPackageRecord {
+  id: number;
+  jalali_year: number;
+  title: string;
+  checkin_jalali: string;
+  checkout_jalali: string;
+  checkin_iso: string;
+  checkout_iso: string;
+  nights: number;
+  status: 'open' | 'closed';
+  applicant_count?: number;
+  confirmed_count?: number;
+  booking_count?: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Villa {
@@ -313,6 +333,7 @@ export interface BlackoutRange {
 
 export interface BookingPublicReceipt {
   tracking_code: string;
+  package_id?: number | null;
   villa_id: number;
   villa_name: string;
   villa_address: string;
