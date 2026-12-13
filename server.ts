@@ -1491,7 +1491,7 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
   const villaId = Number(body.villa_id);
   const packageId = Number(body.package_id);
   const stayPackage = Number.isInteger(packageId) && packageId > 0
-    ? db.prepare(\`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'\`).get(packageId) as Record<string, any> | undefined
+    ? db.prepare(`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'`).get(packageId) as Record<string, any> | undefined
     : undefined;
   const fullName = String(body.full_name ?? '').trim();
   const nationalId = normalizeNationalId(String(body.national_id ?? ''));
@@ -1572,13 +1572,13 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const currentPackage = db.prepare(\`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'\`).get(packageId) as Record<string, any> | undefined;
+    const currentPackage = db.prepare(`SELECT * FROM stay_packages WHERE id = ? AND status = 'open'`).get(packageId) as Record<string, any> | undefined;
     if (!currentPackage || String(currentPackage.checkin_iso) !== checkinIso || String(currentPackage.checkout_iso) !== checkoutIso) {
       db.exec('ROLLBACK');
       res.status(409).json({ error: 'بسته اقامتی دیگر فعال نیست؛ فهرست را تازه‌سازی کنید.' });
       return;
     }
-    const villa = db.prepare(\`SELECT * FROM villas WHERE id = ? AND is_active = 1\`).get(villaId) as Record<string, any> | undefined;
+    const villa = db.prepare(`SELECT * FROM villas WHERE id = ? AND is_active = 1`).get(villaId) as Record<string, any> | undefined;
     if (!villa) {
       db.exec('ROLLBACK');
       res.status(404).json({ error: 'اقامتگاه فعال یافت نشد.' });
@@ -1590,7 +1590,7 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
       return;
     }
 
-    const employee = db.prepare(\`SELECT * FROM employees WHERE national_id = ?\`).get(nationalId) as Record<string, any> | undefined;
+    const employee = db.prepare(`SELECT * FROM employees WHERE national_id = ?`).get(nationalId) as Record<string, any> | undefined;
     const quota = getAllowedQuotaForColleague(settings, employee, nationalId, jalaliYear);
     if (employee && Boolean(employee.is_blocked) && !quota.hasUnblock) {
       db.exec('ROLLBACK');
@@ -1603,14 +1603,14 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
       return;
     }
 
-    const nidCount = (db.prepare(\`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND national_id = ? AND status IN (\` + QUOTA_STATUS_SQL + \`)\`).get(jalaliYear, nationalId) as { cnt: number }).cnt;
+    const nidCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND national_id = ? AND status IN (` + QUOTA_STATUS_SQL + `)`).get(jalaliYear, nationalId) as { cnt: number }).cnt;
     if (nidCount >= quota.allowedQuota) {
       db.exec('ROLLBACK');
       res.status(409).json({ error: 'سهمیه سالانه این کد ملی تکمیل شده است.' });
       return;
     }
     if (settings.quota_scope === 'national_id_and_personnel' && personnelCode) {
-      const pcodeCount = (db.prepare(\`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND personnel_code = ? AND status IN (\` + QUOTA_STATUS_SQL + \`)\`).get(jalaliYear, personnelCode) as { cnt: number }).cnt;
+      const pcodeCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND personnel_code = ? AND status IN (` + QUOTA_STATUS_SQL + `)`).get(jalaliYear, personnelCode) as { cnt: number }).cnt;
       if (pcodeCount >= quota.allowedQuota) {
         db.exec('ROLLBACK');
         res.status(409).json({ error: 'سهمیه سالانه این کد پرسنلی تکمیل شده است.' });
@@ -1618,19 +1618,19 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
       }
     }
     if (settings.enforce_strict_mobile_uniqueness) {
-      const mobileCount = (db.prepare(\`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND mobile = ? AND status IN (\` + QUOTA_STATUS_SQL + \`)\`).get(jalaliYear, mobile) as { cnt: number }).cnt;
+      const mobileCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM bookings WHERE jalali_year = ? AND mobile = ? AND status IN (` + QUOTA_STATUS_SQL + `)`).get(jalaliYear, mobile) as { cnt: number }).cnt;
       if (mobileCount >= quota.allowedQuota) {
         db.exec('ROLLBACK');
         res.status(409).json({ error: 'این شماره همراه قبلاً برای رزرو فعال استفاده شده است.' });
         return;
       }
     }
-    if (db.prepare(\`SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed','checked_in','completed') LIMIT 1\`).get(checkinIso)) {
+    if (db.prepare(`SELECT id FROM bookings WHERE checkin_iso = ? AND status IN ('confirmed','checked_in','completed') LIMIT 1`).get(checkinIso)) {
       db.exec('ROLLBACK');
       res.status(409).json({ error: 'برای این تاریخ قبلاً برنده نهایی تعیین شده است.' });
       return;
     }
-    if (db.prepare(\`SELECT id FROM bookings WHERE checkin_iso = ? AND national_id = ? AND status IN (\` + QUOTA_STATUS_SQL + \`) LIMIT 1\`).get(checkinIso, nationalId)) {
+    if (db.prepare(`SELECT id FROM bookings WHERE checkin_iso = ? AND national_id = ? AND status IN (` + QUOTA_STATUS_SQL + `) LIMIT 1`).get(checkinIso, nationalId)) {
       db.exec('ROLLBACK');
       res.status(409).json({ error: 'برای این همکار در همین تاریخ درخواست قبلی ثبت شده است.' });
       return;
@@ -1643,24 +1643,24 @@ app.post('/api/admin/bookings', requireAdmin, requirePermission('bookings.create
     }
 
     let trackingCode = generateTrackingCode(jalaliYear);
-    while (db.prepare(\`SELECT id FROM bookings WHERE tracking_code = ?\`).get(trackingCode)) trackingCode = generateTrackingCode(jalaliYear);
+    while (db.prepare(`SELECT id FROM bookings WHERE tracking_code = ?`).get(trackingCode)) trackingCode = generateTrackingCode(jalaliYear);
     const checkinJalali = String(stayPackage.checkin_jalali);
     const checkoutJ = isoToJalali(checkoutIso);
     const checkoutJalali = formatJalaliString(checkoutJ.jy, checkoutJ.jm, checkoutJ.jd);
-    const insert = db.prepare(\`
+    const insert = db.prepare(`
       INSERT INTO bookings (
         tracking_code, package_id, villa_id, jalali_year, checkin_jalali, checkout_jalali,
         checkin_iso, checkout_iso, nights, full_name, national_id, personnel_code, mobile,
         province, department, guests_count, companion_names, companion_national_ids,
         notes, status, client_ip
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'lottery_pending', ?)
-    \`).run(
+    `).run(
       trackingCode, packageId, villaId, jalaliYear, checkinJalali, checkoutJalali,
       checkinIso, checkoutIso, nights, fullName, nationalId, personnelCode, mobile,
       province, department, guestsCount, companionNames, companionNationalIds.join(','),
       notes, ip,
     );
-    const created = db.prepare(\`SELECT * FROM bookings WHERE id = ?\`).get(Number(insert.lastInsertRowid)) as Record<string, any>;
+    const created = db.prepare(`SELECT * FROM bookings WHERE id = ?`).get(Number(insert.lastInsertRowid)) as Record<string, any>;
     writeAuditLog({
       event_type: 'ADMIN_BOOKING_CREATED',
       actor_type: 'admin',
