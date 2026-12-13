@@ -929,7 +929,7 @@ export function BookingSection({
                     type="text"
                     dir="ltr"
                     value={personnelCode}
-                    onChange={(e) => setPersonnelCode(normalizeDigits(e.target.value))}
+                    onChange={(e) => setPersonnelCode(e.target.value)}
                     placeholder={settings.site_content.booking_personnel_code_placeholder}
                     className="w-full px-3 py-2 text-sm font-code bg-[#FAF8F5] border border-[#E6E0D6] rounded-lg focus:outline-none focus:border-[#287A4B]"
                     required={settings.booking_fields.personnel_code_required || settings.enforce_whitelist}
