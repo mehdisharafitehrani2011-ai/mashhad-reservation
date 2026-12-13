@@ -54,6 +54,7 @@ import {
 } from './src/shared/jalali.ts';
 import {
   IRAN_PROVINCES,
+  hasDuplicateNationalIds,
   isValidIranianMobile,
   isValidIranianNationalId,
   maskMobile,
@@ -161,8 +162,8 @@ function toPublicReceipt(
     notes: String(row.notes ?? ''),
     status: row.status as BookingStatus,
     cancel_reason: row.cancel_reason ? String(row.cancel_reason) : null,
-    checkin_time: settings.checkin_time,
-    checkout_time: settings.checkout_time,
+    checkin_time: toPersianDigits(settings.checkin_time),
+    checkout_time: toPersianDigits(settings.checkout_time),
     created_at: String(row.created_at),
   };
 }
@@ -547,6 +548,10 @@ app.post('/api/bookings', bookingLimiter, (req, res) => {
   }
   if (!settings.booking_fields.companion_national_id_required && companionNationalIds.length !== companionNameList.length && companionNationalIds.length > 0) {
     res.status(400).json({ error: 'تعداد کدهای ملی همراهان باید با تعداد نام همراهان برابر باشد.' });
+    return;
+  }
+  if (hasDuplicateNationalIds(companionNationalIds, nationalId)) {
+    res.status(400).json({ error: 'کد ملی همراهان تکراری است یا با کد ملی متقاضی یکسان است.' });
     return;
   }
   if (companionNationalIds.some((id) => !isValidIranianNationalId(id))) {
