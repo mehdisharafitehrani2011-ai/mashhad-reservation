@@ -1423,7 +1423,7 @@ export function AdminPanel({
                 <div className="space-y-4 rounded-2xl border-2 border-[#C7DCCB] bg-[#F7FBF7] p-3 sm:p-5">
                   <div className="border-b border-[#D7E7D9] pb-3">
                     <h3 className="text-base font-extrabold text-[#174D2D]">بسته‌های اقامتی و قرعه‌کشی</h3>
-                    <p className="mt-1 text-xs leading-6 text-[#526B58]">فهرست درخواست‌های معلق اینجا نمایش داده می‌شود. با یک متقاضی، مدیر درخواست را تأیید یا رد می‌کند؛ با دو متقاضی یا بیشتر، گزینه قرعه‌کشی تصادفی یا انتخاب دستی فعال می‌شود. تعیین برنده به دسترسی ویرایش رزرو نیاز دارد.</p>
+                    <p className="mt-1 text-xs leading-6 text-[#526B58]">این فهرست فقط درخواست‌های «در انتظار قرعه‌کشی» سال انتخاب‌شده را نشان می‌دهد. با یک متقاضی، مدیر درخواست را تأیید یا رد می‌کند؛ با دو متقاضی یا بیشتر، گزینه قرعه‌کشی تصادفی یا انتخاب دستی فعال می‌شود. تعیین برنده به دسترسی ویرایش رزرو نیاز دارد.</p>
                   </div>
                   {hasPermission('bookings.update') && (
                     <StayPackageManager token={token} year={selectedYear} refreshSignal={packageRefreshSignal} />
